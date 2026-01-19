@@ -1,4 +1,4 @@
-package com.a406.ddib.gateway.global.auth;
+package com.a406.ddib.gateway.global.jwt;
 
 /**
  * Minimal JWT payload representation used by the gateway.

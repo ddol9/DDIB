@@ -1,5 +1,7 @@
-package com.a406.ddib.gateway.global.auth;
+package com.a406.ddib.gateway.global.filter;
 
+import com.a406.ddib.gateway.global.jwt.JwtPayload;
+import com.a406.ddib.gateway.global.jwt.JwtTokenProvider;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
@@ -23,7 +25,6 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 import java.util.stream.Collectors;
 
 /**
