@@ -24,10 +24,10 @@ public class UserService {
     private final CredentialRepository credentialRepository;
 
     @Transactional
-    public UserVO getOrCreateUser(String provider, String providerUid, String nickname, String email) {
+    public UserVO getOrCreateUser(String provider, String providerUid, String name, String email) {
         return credentialRepository.findByProviderAndProviderUid(provider, providerUid)
                 .map(credential -> UserVO.from(credential.getUser()))
-                .orElseGet(() -> UserVO.from(createNewUser(provider, providerUid, nickname, email)));
+                .orElseGet(() -> UserVO.from(createNewUser(provider, providerUid, name, email)));
     }
 
     @Transactional

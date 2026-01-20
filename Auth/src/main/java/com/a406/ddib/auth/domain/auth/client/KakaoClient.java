@@ -1,11 +1,9 @@
 package com.a406.ddib.auth.domain.auth.client;
 
-import com.a406.ddib.auth.domain.auth.client.dto.KakaoProfile;
-import com.a406.ddib.auth.domain.auth.dto.KakaoTokenResponse;
-import com.a406.ddib.auth.domain.auth.dto.KakaoUserResponse;
-import com.a406.ddib.auth.global.config.properties.KakaoProperties;
-import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+import java.util.Optional;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
@@ -15,9 +13,15 @@ import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
 
-import java.util.Optional;
+import com.a406.ddib.auth.domain.auth.client.dto.KakaoProfile;
+import com.a406.ddib.auth.domain.auth.dto.KakaoTokenResponse;
+import com.a406.ddib.auth.domain.auth.dto.KakaoUserResponse;
+import com.a406.ddib.auth.global.config.properties.KakaoProperties;
+import com.a406.ddib.auth.global.exception.CustomException;
+import com.a406.ddib.auth.global.exception.ErrorCode;
+
+import reactor.core.publisher.Mono;
 
 /**
  * 카카오 인증 코드를 이용해 사용자 프로필 정보를 통합 조회한다.
@@ -130,5 +134,12 @@ public class KakaoClient {
             log.error("Failed to fetch Kakao profile", ex);
             throw new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR);
         }
+    }
+    public String getLoginUrl() {
+        String redirect = URLEncoder.encode(kakaoProperties.redirectUri(), StandardCharsets.UTF_8);
+        return "https://kauth.kakao.com/oauth/authorize"
+                + "?client_id=" + kakaoProperties.clientId()
+                + "&redirect_uri=" + redirect
+                + "&response_type=code";
     }
 }

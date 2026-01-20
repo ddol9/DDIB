@@ -1,31 +1,27 @@
 package com.a406.ddib.auth.domain.auth.service;
 
-import java.net.URLEncoder;
-import java.nio.charset.StandardCharsets;
 
-import com.a406.ddib.auth.domain.auth.client.GoogleClient;
-import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
-import com.a406.ddib.auth.global.enums.JwtTokenType;
-import com.a406.ddib.auth.global.enums.Provider;
-import com.a406.ddib.auth.global.exception.ErrorCode;
+
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.a406.ddib.auth.domain.auth.client.GoogleClient;
 import com.a406.ddib.auth.domain.auth.client.KakaoClient;
+import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
 import com.a406.ddib.auth.domain.auth.client.dto.KakaoProfile;
-import com.a406.ddib.auth.domain.auth.dto.KakaoLoginUrlResponse;
 import com.a406.ddib.auth.domain.auth.dto.LoginResponse;
 import com.a406.ddib.auth.domain.auth.dto.TokenResponse;
 import com.a406.ddib.auth.domain.auth.dto.UserResponse;
 import com.a406.ddib.auth.global.config.properties.JwtProperties;
-import com.a406.ddib.auth.global.config.properties.KakaoProperties;
+import com.a406.ddib.auth.global.enums.JwtTokenType;
 import com.a406.ddib.auth.global.exception.CustomException;
+import com.a406.ddib.auth.global.exception.ErrorCode;
 import com.a406.ddib.auth.global.jwt.JwtPayload;
 import com.a406.ddib.auth.global.jwt.JwtTokenPair;
 import com.a406.ddib.auth.global.jwt.JwtTokenProvider;
+import com.a406.ddib.auth.global.model.UserVO;
 import com.a406.ddib.auth.global.security.AuthPrincipal;
 import com.a406.ddib.auth.global.token.TokenStore;
-import com.a406.ddib.auth.global.model.UserVO;
 
 import lombok.RequiredArgsConstructor;
 
@@ -40,7 +36,7 @@ public class AuthService {
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenStore tokenStore;
     private final JwtProperties jwtProperties;
-    private final KakaoProperties kakaoProperties;
+
 
     @Transactional
     public LoginResponse loginWithProvider(String provider, String code) {
@@ -56,7 +52,7 @@ public class AuthService {
             throw new CustomException(ErrorCode.INVALID_PROVIDER);
         }
 
-        JwtTokenPair tokenPair = jwtTokenProvider.generateTokenPair(String.valueOf(user.getUserId()), user.getName(), user.getRole());
+        JwtTokenPair tokenPair = jwtTokenProvider.generateTokenPair(user.getUserId(), user.getName(), user.getRole());
         tokenStore.saveRefreshToken(user.getUserId(), tokenPair.refreshToken(), jwtProperties.refreshTokenValiditySeconds());
 
         return LoginResponse.of(tokenPair.accessToken(), tokenPair.refreshToken(), UserResponse.from(user));
@@ -90,12 +86,13 @@ public class AuthService {
         return UserResponse.from(user);
     }
 
-    public KakaoLoginUrlResponse getKakaoLoginUrl() {
-        String redirect = URLEncoder.encode(kakaoProperties.redirectUri(), StandardCharsets.UTF_8);
-        String url = "https://kauth.kakao.com/oauth/authorize"
-                + "?client_id=" + kakaoProperties.clientId()
-                + "&redirect_uri=" + redirect
-                + "&response_type=code";
-        return KakaoLoginUrlResponse.of(url);
+    public String getLoginUrl(String provider) {
+        if ("kakao".equalsIgnoreCase(provider)) {
+            return kakaoClient.getLoginUrl();
+        } else if ("google".equalsIgnoreCase(provider)) {
+            return googleClient.getLoginUrl();
+        } else {
+            throw new CustomException(ErrorCode.INVALID_PROVIDER);
+        }
     }
 }

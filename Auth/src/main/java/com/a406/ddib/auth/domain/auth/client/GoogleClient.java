@@ -1,23 +1,25 @@
 package com.a406.ddib.auth.domain.auth.client;
 
-import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
-import com.a406.ddib.auth.domain.auth.dto.GoogleTokenResponse;
-import com.a406.ddib.auth.domain.auth.dto.GoogleUserResponse;
-import com.a406.ddib.auth.global.config.properties.GoogleProperties;
-import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.http.HttpStatusCode;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
 import org.springframework.util.LinkedMultiValueMap;
 import org.springframework.util.MultiValueMap;
 import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
 
-import java.util.Optional;
+import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
+import com.a406.ddib.auth.domain.auth.dto.GoogleTokenResponse;
+import com.a406.ddib.auth.domain.auth.dto.GoogleUserResponse;
+import com.a406.ddib.auth.global.config.properties.GoogleProperties;
+import com.a406.ddib.auth.global.exception.CustomException;
+import com.a406.ddib.auth.global.exception.ErrorCode;
+
+import reactor.core.publisher.Mono;
 
 @Component
 public class GoogleClient {
@@ -105,5 +107,13 @@ public class GoogleClient {
             log.error("Failed to fetch Google profile", ex);
             throw new CustomException(ErrorCode.GOOGLE_COMMUNICATION_ERROR);
         }
+    }
+    public String getLoginUrl() {
+        String redirect = URLEncoder.encode(googleProperties.redirectUri(), StandardCharsets.UTF_8);
+        return "https://accounts.google.com/o/oauth2/v2/auth"
+                + "?client_id=" + googleProperties.clientId()
+                + "&redirect_uri=" + redirect
+                + "&response_type=code"
+                + "&scope=email%20profile";
     }
 }
