@@ -138,7 +138,7 @@ public class Payment extends BaseTimeEntity {
 			throw new IllegalArgumentException("좌석 목록은 비어 있을 수 없습니다.");
 		}
 		if (lockExpiresAt == null) {
-			throw new IllegalArgumentException("좌석 HOLD 만료 시각은 필수입니다.");
+			throw new IllegalArgumentException("좌석 만료 시각은 필수입니다.");
 		}
 		return Payment.builder()
 			.paymentToken(paymentToken)
