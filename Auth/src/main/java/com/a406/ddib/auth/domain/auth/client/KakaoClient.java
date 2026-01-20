@@ -60,7 +60,7 @@ public class KakaoClient {
                 .map(KakaoUserResponse.Profile::nickname)
                 .orElse("kakao-user");
 
-        return new KakaoProfile(userResponse.userId(), nickname, userResponse.kakaoAccount().email());
+        return new KakaoProfile(userResponse.userId(), nickname);
     }
 
     /**

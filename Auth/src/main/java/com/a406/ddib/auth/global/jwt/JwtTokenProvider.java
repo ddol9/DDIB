@@ -70,6 +70,8 @@ public class JwtTokenProvider {
 
             // Claim 추출 시 null 체크 및 타입 변환을 수행한다.
             String roleStr = claims.get(CLAIM_ROLE, String.class);
+            Role role = (roleStr != null) ? Role.valueOf(roleStr) : null;
+
             String typeStr = claims.get(CLAIM_TOKEN_TYPE, String.class);
 
             return new JwtPayload(
@@ -81,7 +83,7 @@ public class JwtTokenProvider {
                     claims.getId(),
                     claims.getSubject(), // userId
                     claims.get(CLAIM_NAME, String.class),
-                    roleStr,
+                    role,
                     typeStr != null ? JwtTokenType.valueOf(typeStr) : null // tokenType 복원
             );
         } catch (ExpiredJwtException ex) {

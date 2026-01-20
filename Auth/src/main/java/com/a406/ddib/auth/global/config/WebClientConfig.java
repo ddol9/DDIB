@@ -1,8 +1,13 @@
 package com.a406.ddib.auth.global.config;
 
+import com.a406.ddib.auth.global.config.properties.GoogleProperties;
+import com.a406.ddib.auth.global.config.properties.JwtProperties;
+import com.a406.ddib.auth.global.config.properties.KakaoProperties;
+import com.a406.ddib.auth.global.config.properties.RedisKeyProperties;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
@@ -17,6 +22,7 @@ import java.time.Duration;
  * Connection, Read, Write 타임아웃을 정의한다.
  */
 @Configuration
+@EnableConfigurationProperties({KakaoProperties.class, GoogleProperties.class})
 public class WebClientConfig {
 
     /**

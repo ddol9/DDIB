@@ -24,18 +24,17 @@ public class UserService {
     private final CredentialRepository credentialRepository;
 
     @Transactional
-    public UserVO getOrCreateUser(String provider, String providerUid, String name, String email) {
+    public UserVO getOrCreateUser(String provider, String providerUid, String name) {
         return credentialRepository.findByProviderAndProviderUid(provider, providerUid)
                 .map(credential -> UserVO.from(credential.getUser()))
-                .orElseGet(() -> UserVO.from(createNewUser(provider, providerUid, name, email)));
+                .orElseGet(() -> UserVO.from(createNewUser(provider, providerUid, name)));
     }
 
     @Transactional
-    public User createNewUser(String provider, String providerUid, String nickname, String email) {
+    public User createNewUser(String provider, String providerUid, String nickname) {
         // 1. User 엔티티 생성 (ID는 UUID 등을 활용하여 생성)
         User user = User.builder()
                 .userId(UUID.randomUUID().toString())
-                .email(email)
                 .name(nickname)
                 .role(Role.USER)
                 .build();

@@ -2,10 +2,9 @@ package com.a406.ddib.auth.global.config.properties;
 
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
-@ConfigurationProperties(prefix = "redis-key")
+@ConfigurationProperties(prefix = "spring.data.redis")
 public record RedisKeyProperties(
         String refresh,
-        String blacklist,
-        String guest
+        String blacklist
 ) {
 }

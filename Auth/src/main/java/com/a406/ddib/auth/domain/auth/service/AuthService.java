@@ -37,17 +37,16 @@ public class AuthService {
     private final TokenStore tokenStore;
     private final JwtProperties jwtProperties;
 
-
     @Transactional
     public LoginResponse loginWithProvider(String provider, String code) {
         UserVO user;
 
         if("kakao".equalsIgnoreCase(provider)) {
             KakaoProfile profile = kakaoClient.fetchProfile(code);
-            user = userService.getOrCreateUser("kakao", profile.kakaoId(), profile.nickname(), profile.email());
+            user = userService.getOrCreateUser("kakao", profile.kakaoId(), profile.nickname());
         } else if ("google".equalsIgnoreCase(provider)) {
             GoogleProfile profile = googleClient.fetchProfile(code);
-            user = userService.getOrCreateUser("google", profile.sub(), profile.name(), profile.email());
+            user = userService.getOrCreateUser("google", profile.sub(), profile.name());
         } else {
             throw new CustomException(ErrorCode.INVALID_PROVIDER);
         }
@@ -77,8 +76,6 @@ public class AuthService {
 
         return TokenResponse.of(newTokens.accessToken(), newTokens.refreshToken());
     }
-
-
 
     public String getLoginUrl(String provider) {
         if ("kakao".equalsIgnoreCase(provider)) {

@@ -23,7 +23,7 @@ import com.a406.ddib.auth.domain.auth.service.AuthService;
 import lombok.RequiredArgsConstructor;
 
 @RestController
-@RequestMapping("/auth")
+@RequestMapping("/api/auth")
 @RequiredArgsConstructor
 public class AuthController {
 
@@ -35,7 +35,7 @@ public class AuthController {
      * @param code 카카오/구글로부터 발급받은 인증 코드
      * @return 발급된 Access Token 및 Refresh Token
      */
-    @GetMapping("/login/{provider}")
+    @PostMapping("/login/{provider}")
     public LoginResponse login(@PathVariable("provider") String provider, @RequestParam("code") String code) {
         return authService.loginWithProvider(provider, code);
     }
@@ -52,6 +52,4 @@ public class AuthController {
     public TokenResponse refresh(@Validated @RequestBody TokenRefreshRequest request) {
         return authService.refresh(request.refreshToken());
     }
-
-
 }
