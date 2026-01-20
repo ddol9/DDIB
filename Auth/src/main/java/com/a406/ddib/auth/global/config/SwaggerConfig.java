@@ -13,19 +13,22 @@ import io.swagger.v3.oas.models.security.SecurityScheme;
 public class SwaggerConfig {
 
     @Bean
-    public OpenAPI authOpenAPI() {
-        String bearerScheme = "BearerAuth";
+    public OpenAPI openAPI() {
         return new OpenAPI()
-                .info(new Info()
-                        .title("DDIB Auth API")
-                        .description("카카오/구글 로그인, JWT 발급 및 재발급 API 명세")
-                        .version("1.0.0"))
-                .addSecurityItem(new SecurityRequirement().addList(bearerScheme))
                 .components(new Components()
-                        .addSecuritySchemes(bearerScheme, new SecurityScheme()
-                                .name(bearerScheme)
+                        .addSecuritySchemes("userJWT", new SecurityScheme()
+                                .name("userJWT")
                                 .type(SecurityScheme.Type.HTTP)
                                 .scheme("bearer")
-                                .bearerFormat("JWT")));
+                                .bearerFormat("JWT"))
+                        .addSecuritySchemes("adminJWT", new SecurityScheme()
+                                .name("adminJWT")
+                                .type(SecurityScheme.Type.HTTP)
+                                .scheme("bearer")
+                                .bearerFormat("JWT")))
+                .info(new Info()
+                        .title("DDIB Auth API")
+                        .description("DDIB 인증/유저 서버 API 명세서")
+                        .version("1.0.0"));
     }
 }
