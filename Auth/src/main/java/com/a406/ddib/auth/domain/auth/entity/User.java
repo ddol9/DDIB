@@ -21,9 +21,6 @@ public class User {
     @Column(name = "user_id", length = 255)
     private String userId;
 
-    @Column(nullable = false, length = 255)
-    private String email;
-
     @Column(name = "phone_number", length = 255)
     private String phoneNumber;
 
@@ -42,9 +39,8 @@ public class User {
     private final List<Credential> credentials = new ArrayList<>();
 
     @Builder
-    public User(String userId, String email, String name, Role role, String phoneNumber) {
+    public User(String userId, String name, Role role, String phoneNumber) {
         this.userId = userId;
-        this.email = email;
         this.name = name;
         this.role = role;
         this.phoneNumber = phoneNumber;

@@ -29,7 +29,6 @@ public enum ErrorCode {
     AUTHORIZATION_FAILED(403, "AU0007", "접근 권한이 없습니다."),
     TOKEN_EXPIRED(403, "AU0008", "만료된 토큰입니다."),
     TOKEN_NOT_EXPIRED(403, "AU0009", "아직 토큰이 만료되지 않았습니다."),
-    UNABLE_TO_SEND_EMAIL(400, "AU0010", "이메일 전송에 실패했습니다."),
     INVALID_AUTH_CODE(400, "AU0011", "유효하지 않은 인증 코드입니다."),
     NOT_MATCHED_AUTH_CODE(400, "AU0012", "올바르지 않은 인증 코드입니다.");
 

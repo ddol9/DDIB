@@ -13,7 +13,6 @@ import java.util.Date;
 @Builder
 public class UserVO {
     String userId;
-    String email;
     String phoneNumber;
     String name;
     Role role;
@@ -24,7 +23,6 @@ public class UserVO {
 
         return UserVO.builder()
                 .userId(user.getUserId())
-                .email(user.getEmail())
                 .phoneNumber(user.getPhoneNumber())
                 .name(user.getName())
                 .role(user.getRole())

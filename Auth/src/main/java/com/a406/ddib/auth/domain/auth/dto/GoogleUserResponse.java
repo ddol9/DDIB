@@ -6,9 +6,7 @@ public record GoogleUserResponse(
         @JsonProperty("usb")
         String sub,
         @JsonProperty("name")
-        String name,
-        @JsonProperty("email")
-        String email
+        String name
 ) {
 //    public record GoogleAccount(
 //            String email,

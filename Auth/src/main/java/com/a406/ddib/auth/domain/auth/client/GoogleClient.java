@@ -46,8 +46,7 @@ public class GoogleClient {
 
         return new GoogleProfile(
                 userResponse.sub(),
-                userResponse.name(),
-                userResponse.email()
+                userResponse.name()
         );
     }
 
@@ -113,7 +112,6 @@ public class GoogleClient {
         return "https://accounts.google.com/o/oauth2/v2/auth"
                 + "?client_id=" + googleProperties.clientId()
                 + "&redirect_uri=" + redirect
-                + "&response_type=code"
-                + "&scope=email%20profile";
+                + "&response_type=code";
     }
 }
