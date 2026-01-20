@@ -12,7 +12,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.util.Optional;
+
 import java.util.UUID;
 
 @Service
@@ -69,5 +69,13 @@ public class UserService {
         // 엔티티의 더티 체킹(Dirty Checking) 활용
         user.updateName(nickname);
         return UserVO.from(user);
+    }
+
+    /** 회원 탈퇴 */
+    @Transactional
+    public void deleteUser(String userId) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+        userRepository.delete(user);
     }
 }

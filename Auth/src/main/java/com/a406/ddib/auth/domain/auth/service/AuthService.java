@@ -20,7 +20,7 @@ import com.a406.ddib.auth.global.jwt.JwtPayload;
 import com.a406.ddib.auth.global.jwt.JwtTokenPair;
 import com.a406.ddib.auth.global.jwt.JwtTokenProvider;
 import com.a406.ddib.auth.global.model.UserVO;
-import com.a406.ddib.auth.global.security.AuthPrincipal;
+
 import com.a406.ddib.auth.global.token.TokenStore;
 
 import lombok.RequiredArgsConstructor;
@@ -78,13 +78,7 @@ public class AuthService {
         return TokenResponse.of(newTokens.accessToken(), newTokens.refreshToken());
     }
 
-    public UserResponse me(AuthPrincipal principal) {
-        if (principal == null)
-            throw new CustomException(ErrorCode.INVALID_TOKEN);
 
-        UserVO user = userService.getByUserId(principal.getUserId());
-        return UserResponse.from(user);
-    }
 
     public String getLoginUrl(String provider) {
         if ("kakao".equalsIgnoreCase(provider)) {

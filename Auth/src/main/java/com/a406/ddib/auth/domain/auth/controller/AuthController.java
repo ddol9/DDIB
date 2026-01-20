@@ -3,7 +3,7 @@ package com.a406.ddib.auth.domain.auth.controller;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
-import org.springframework.security.core.annotation.AuthenticationPrincipal;
+
 import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -16,9 +16,9 @@ import org.springframework.web.bind.annotation.RestController;
 import com.a406.ddib.auth.domain.auth.dto.LoginResponse;
 import com.a406.ddib.auth.domain.auth.dto.TokenRefreshRequest;
 import com.a406.ddib.auth.domain.auth.dto.TokenResponse;
-import com.a406.ddib.auth.domain.auth.dto.UserResponse;
+
 import com.a406.ddib.auth.domain.auth.service.AuthService;
-import com.a406.ddib.auth.global.security.AuthPrincipal;
+
 
 import lombok.RequiredArgsConstructor;
 
@@ -53,8 +53,5 @@ public class AuthController {
         return authService.refresh(request.refreshToken());
     }
 
-    @GetMapping("/me")
-    public UserResponse me(@AuthenticationPrincipal AuthPrincipal principal) {
-        return authService.me(principal);
-    }
+
 }
