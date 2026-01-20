@@ -38,6 +38,11 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
         }
 
         String token = header.substring(7);
+        if (tokenStore.isBlacklisted(token)) {
+            writeError(response, request.getRequestURI(), new CustomException(ErrorCode.INVALID_TOKEN));
+            return;
+        }
+
         try {
             JwtPayload payload = jwtTokenProvider.parseToken(token);
             if (payload.tokenType() != JwtTokenType.ACCESS) {

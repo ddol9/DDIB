@@ -8,6 +8,7 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
@@ -43,8 +44,15 @@ public class AuthController implements AuthApiDocs {
     }
 
     @Override
-    @PostMapping("/refresh")
     public TokenResponse refresh(@Validated @RequestBody TokenRefreshRequest request) {
         return authService.refresh(request.refreshToken());
+    }
+
+    @Override
+    @PostMapping("/logout")
+    public ResponseEntity<Void> logout(@RequestHeader("Authorization") String bearerToken) {
+        String accessToken = bearerToken.substring(7);
+        authService.logout(accessToken);
+        return ResponseEntity.ok().build();
     }
 }

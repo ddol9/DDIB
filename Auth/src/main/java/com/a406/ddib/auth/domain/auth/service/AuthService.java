@@ -86,4 +86,17 @@ public class AuthService {
             throw new CustomException(ErrorCode.INVALID_PROVIDER);
         }
     }
+
+    public void logout(String accessToken) {
+        JwtPayload payload = jwtTokenProvider.parseToken(accessToken);
+        
+        // Refresh Token 삭제
+        tokenStore.deleteRefreshToken(payload.userId());
+
+        // Access Token 남은 시간만큼 블랙리스트 등록
+        long remainingSeconds = java.time.Instant.now().until(payload.expiresAt(), java.time.temporal.ChronoUnit.SECONDS);
+        if (remainingSeconds > 0) {
+            tokenStore.blacklistToken(accessToken, remainingSeconds);
+        }
+    }
 }
