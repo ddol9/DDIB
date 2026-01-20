@@ -1,5 +1,9 @@
 package com.a406.ddib.auth.global.jwt;
 
+import com.a406.ddib.auth.global.enums.JwtTokenType;
+import com.a406.ddib.auth.global.enums.Provider;
+import com.a406.ddib.auth.global.enums.Role;
+
 import java.time.Instant;
 
 public record JwtPayload(
@@ -12,7 +16,7 @@ public record JwtPayload(
 
         String userId,
         String name,
-        String role,
+        Role role,
         JwtTokenType tokenType
 ) {
 }

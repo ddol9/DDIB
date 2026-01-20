@@ -1,5 +1,7 @@
 package com.a406.ddib.auth.global.jwt;
 
+import com.a406.ddib.auth.global.enums.JwtTokenType;
+import com.a406.ddib.auth.global.enums.Provider;
 import com.a406.ddib.auth.global.enums.Role;
 import com.a406.ddib.auth.global.exception.CustomException;
 import com.a406.ddib.auth.global.exception.ErrorCode;

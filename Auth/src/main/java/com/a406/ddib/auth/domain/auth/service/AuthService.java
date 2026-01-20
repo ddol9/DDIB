@@ -5,6 +5,8 @@ import java.nio.charset.StandardCharsets;
 
 import com.a406.ddib.auth.domain.auth.client.GoogleClient;
 import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
+import com.a406.ddib.auth.global.enums.JwtTokenType;
+import com.a406.ddib.auth.global.enums.Provider;
 import com.a406.ddib.auth.global.exception.ErrorCode;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -21,7 +23,6 @@ import com.a406.ddib.auth.global.exception.CustomException;
 import com.a406.ddib.auth.global.jwt.JwtPayload;
 import com.a406.ddib.auth.global.jwt.JwtTokenPair;
 import com.a406.ddib.auth.global.jwt.JwtTokenProvider;
-import com.a406.ddib.auth.global.jwt.JwtTokenType;
 import com.a406.ddib.auth.global.security.AuthPrincipal;
 import com.a406.ddib.auth.global.token.TokenStore;
 import com.a406.ddib.auth.global.model.UserVO;

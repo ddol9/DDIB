@@ -1,15 +1,17 @@
 package com.a406.ddib.auth.global.security;
 
+import com.a406.ddib.auth.global.enums.JwtTokenType;
 import com.a406.ddib.auth.global.exception.CustomException;
+import com.a406.ddib.auth.global.exception.ErrorCode;
 import com.a406.ddib.auth.global.exception.ErrorResponse;
 import com.a406.ddib.auth.global.jwt.JwtPayload;
 import com.a406.ddib.auth.global.jwt.JwtTokenProvider;
-import com.a406.ddib.auth.global.jwt.JwtTokenType;
 import com.a406.ddib.auth.global.token.TokenStore;
 import jakarta.servlet.FilterChain;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -20,15 +22,11 @@ import org.springframework.web.filter.OncePerRequestFilter;
 import java.io.IOException;
 import java.time.LocalDateTime;
 
+@RequiredArgsConstructor
 public class JwtAuthenticationFilter extends OncePerRequestFilter {
 
     private final JwtTokenProvider jwtTokenProvider;
     private final TokenStore tokenStore;
-
-    public JwtAuthenticationFilter(JwtTokenProvider jwtTokenProvider, TokenStore tokenStore) {
-        this.jwtTokenProvider = jwtTokenProvider;
-        this.tokenStore = tokenStore;
-    }
 
     @Override
     protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain filterChain)
@@ -46,11 +44,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                 throw new CustomException(ErrorCode.INVALID_TOKEN);
             }
 
-            if (tokenStore.isBlacklisted(payload.tokenId())) {
-                throw new CustomException(ErrorCode.INVALID_TOKEN);
-            }
-
-            AuthPrincipal principal = new AuthPrincipal(payload.userId(), payload.nickname(), payload.userType());
+            AuthPrincipal principal = new AuthPrincipal(payload.userId(), payload.name(), payload.role());
             UsernamePasswordAuthenticationToken authenticationToken =
                     new UsernamePasswordAuthenticationToken(principal, null, null);
             authenticationToken.setDetails(new WebAuthenticationDetailsSource().buildDetails(request));

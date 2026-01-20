@@ -1,8 +1,12 @@
-package com.a406.ddib.auth.global.security;
+package com.a406.ddib.auth.global.config;
 
+import com.a406.ddib.auth.global.config.properties.JwtProperties;
+import com.a406.ddib.auth.global.config.properties.RedisKeyProperties;
 import com.a406.ddib.auth.global.jwt.JwtTokenProvider;
+import com.a406.ddib.auth.global.security.JwtAuthenticationFilter;
 import com.a406.ddib.auth.global.token.TokenStore;
 import lombok.RequiredArgsConstructor;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -17,6 +21,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 @Configuration
 @EnableWebSecurity
 @RequiredArgsConstructor
+@EnableConfigurationProperties({JwtProperties.class, RedisKeyProperties.class})
 public class SecurityConfig {
 
     private final JwtTokenProvider jwtTokenProvider;
