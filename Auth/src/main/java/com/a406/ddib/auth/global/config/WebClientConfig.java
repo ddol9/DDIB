@@ -1,9 +1,7 @@
 package com.a406.ddib.auth.global.config;
 
 import com.a406.ddib.auth.global.config.properties.GoogleProperties;
-import com.a406.ddib.auth.global.config.properties.JwtProperties;
 import com.a406.ddib.auth.global.config.properties.KakaoProperties;
-import com.a406.ddib.auth.global.config.properties.RedisKeyProperties;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;

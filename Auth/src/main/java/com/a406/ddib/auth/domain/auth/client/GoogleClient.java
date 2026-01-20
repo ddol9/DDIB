@@ -3,6 +3,7 @@ package com.a406.ddib.auth.domain.auth.client;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 
+import com.a406.ddib.auth.domain.auth.dto.LoginTokenResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.MediaType;
@@ -13,7 +14,6 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
-import com.a406.ddib.auth.domain.auth.dto.GoogleTokenResponse;
 import com.a406.ddib.auth.domain.auth.dto.GoogleUserResponse;
 import com.a406.ddib.auth.global.config.properties.GoogleProperties;
 import com.a406.ddib.auth.global.exception.CustomException;
@@ -41,7 +41,7 @@ public class GoogleClient {
      * 구글 인증 코드를 이용해 사용자 프로필 정보를 조회한다.
      */
     public GoogleProfile fetchProfile(String code) {
-        GoogleTokenResponse tokenResponse = exchangeToken(code);
+        LoginTokenResponse tokenResponse = exchangeToken(code);
         GoogleUserResponse userResponse = requestUserProfile(tokenResponse.accessToken());
 
         return new GoogleProfile(
@@ -53,7 +53,7 @@ public class GoogleClient {
     /**
      * 인증 코드를 구글 Access Token으로 교환한다.
      */
-    private GoogleTokenResponse exchangeToken(String code) {
+    private LoginTokenResponse exchangeToken(String code) {
         try {
             MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
             formData.add("grant_type", "authorization_code");
@@ -74,7 +74,7 @@ public class GoogleClient {
                                         return Mono.error(new CustomException(ErrorCode.GOOGLE_COMMUNICATION_ERROR));
                                     });
                         }
-                        return response.bodyToMono(GoogleTokenResponse.class);
+                        return response.bodyToMono(LoginTokenResponse.class);
                     })
                     .block();
         } catch (Exception ex) {
@@ -109,9 +109,12 @@ public class GoogleClient {
     }
     public String getLoginUrl() {
         String redirect = URLEncoder.encode(googleProperties.redirectUri(), StandardCharsets.UTF_8);
+        String scope = URLEncoder.encode("openid profile email", StandardCharsets.UTF_8);
+
         return "https://accounts.google.com/o/oauth2/v2/auth"
                 + "?client_id=" + googleProperties.clientId()
                 + "&redirect_uri=" + redirect
-                + "&response_type=code";
+                + "&response_type=code"
+                + "&scope=" + scope;
     }
 }

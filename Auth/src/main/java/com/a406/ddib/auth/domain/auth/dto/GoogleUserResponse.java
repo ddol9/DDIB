@@ -3,19 +3,9 @@ package com.a406.ddib.auth.domain.auth.dto;
 import com.fasterxml.jackson.annotation.JsonProperty;
 
 public record GoogleUserResponse(
-        @JsonProperty("usb")
+        @JsonProperty("sub")
         String sub,
         @JsonProperty("name")
         String name
 ) {
-//    public record GoogleAccount(
-//            String email,
-//            Profile profile
-//    ) {
-//    }
-//
-//    public record Profile(
-//            String nickname
-//    ) {
-//    }
 }

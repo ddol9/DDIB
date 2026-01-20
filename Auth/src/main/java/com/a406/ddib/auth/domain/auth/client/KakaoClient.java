@@ -4,6 +4,7 @@ import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.util.Optional;
 
+import com.a406.ddib.auth.domain.auth.dto.LoginTokenResponse;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatusCode;
@@ -15,7 +16,6 @@ import org.springframework.web.reactive.function.BodyInserters;
 import org.springframework.web.reactive.function.client.WebClient;
 
 import com.a406.ddib.auth.domain.auth.client.dto.KakaoProfile;
-import com.a406.ddib.auth.domain.auth.dto.KakaoTokenResponse;
 import com.a406.ddib.auth.domain.auth.dto.KakaoUserResponse;
 import com.a406.ddib.auth.global.config.properties.KakaoProperties;
 import com.a406.ddib.auth.global.exception.CustomException;
@@ -52,7 +52,7 @@ public class KakaoClient {
      * @throws CustomException 카카오 서버와의 통신 실패 시 발생
      */
     public KakaoProfile fetchProfile(String code) {
-        KakaoTokenResponse tokenResponse = exchangeToken(code);
+        LoginTokenResponse tokenResponse = exchangeToken(code);
         KakaoUserResponse userResponse = requestUserProfile(tokenResponse.accessToken());
 
         String nickname = Optional.ofNullable(userResponse.kakaoAccount())
@@ -68,7 +68,7 @@ public class KakaoClient {
      * @param code Authorization Code
      * @return 카카오 토큰 응답 객체
      */
-    private KakaoTokenResponse exchangeToken(String code) {
+    private LoginTokenResponse exchangeToken(String code) {
         try {
             MultiValueMap<String, String> formData = new LinkedMultiValueMap<>();
             formData.add("grant_type", "authorization_code");
@@ -89,10 +89,10 @@ public class KakaoClient {
                                     .defaultIfEmpty("")
                                     .flatMap(body -> {
                                         log.error("Kakao token error - status: {}, body: {}", status.value(), body);
-                                        return Mono.<KakaoTokenResponse>error(new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR));
+                                        return Mono.<LoginTokenResponse>error(new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR));
                                     });
                         }
-                        return response.bodyToMono(KakaoTokenResponse.class);
+                        return response.bodyToMono(LoginTokenResponse.class);
                     })
                     .block();
         } catch (org.springframework.web.reactive.function.client.WebClientResponseException ex) {
