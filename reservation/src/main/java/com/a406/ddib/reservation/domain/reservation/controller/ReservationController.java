@@ -15,8 +15,6 @@ public class ReservationController {
 
     private final ReservationService reservationService;
 
-    private static final int DEFAULT_PAGE_SIZE = 10;
-
     /**
      * 내 티켓 전체 조회 (Cursor 기반 페이지네이션)
      * GET /api/reservations/my?cursor=123&size=10
@@ -27,7 +25,7 @@ public class ReservationController {
      */
     @GetMapping("/my")
     public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyTickets(
-            @RequestHeader("User-Id") String userId,
+            @RequestHeader("X-User-Id") String userId,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
         CursorPageResponse<MyTicketListResponse> response = reservationService.getMyTickets(userId, cursor, size);
@@ -40,7 +38,7 @@ public class ReservationController {
      */
     @GetMapping("/my/upcoming")
     public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyUpcomingTickets(
-            @RequestHeader("User-Id") String userId,
+            @RequestHeader("X-User-Id") String userId,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
         CursorPageResponse<MyTicketListResponse> response = reservationService.getMyUpcomingTickets(userId, cursor, size);
@@ -53,7 +51,7 @@ public class ReservationController {
      */
     @GetMapping("/my/past")
     public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyPastTickets(
-            @RequestHeader("User-Id") String userId,
+            @RequestHeader("X-User-Id") String userId,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
         CursorPageResponse<MyTicketListResponse> response = reservationService.getMyPastTickets(userId, cursor, size);
@@ -66,7 +64,7 @@ public class ReservationController {
      */
     @GetMapping("/my/{reservationId}")
     public ResponseEntity<MyTicketDetailResponse> getMyTicketDetail(
-            @RequestHeader("User-Id") String userId,
+            @RequestHeader("X-User-Id") String userId,
             @PathVariable Long reservationId) {
         MyTicketDetailResponse ticket = reservationService.getMyTicketDetail(userId, reservationId);
         return ResponseEntity.ok(ticket);
