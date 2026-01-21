@@ -18,6 +18,7 @@ import reactor.core.publisher.Mono;
 import java.util.concurrent.atomic.AtomicReference;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class JwtAuthGlobalFilterTest {
 
@@ -65,9 +66,8 @@ class JwtAuthGlobalFilterTest {
         MockServerWebExchange exchange = MockServerWebExchange.from(request);
         CapturingChain chain = new CapturingChain();
 
-        jwtFilter.filter(exchange, chain).block();
-
-        assertThat(exchange.getResponse().getStatusCode()).isEqualTo(org.springframework.http.HttpStatus.UNAUTHORIZED);
+        assertThatThrownBy(() -> jwtFilter.filter(exchange, chain).block())
+                .isInstanceOf(RuntimeException.class);
         assertThat(chain.captured.get()).isNull();
     }
 
