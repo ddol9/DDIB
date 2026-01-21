@@ -1,5 +1,6 @@
 package com.a406.ddib.ticketing.domain.queue.docs;
 
+import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 
 @Tag(name = "Ticketing - Queue", description = "예매 대기열 관련 API")
