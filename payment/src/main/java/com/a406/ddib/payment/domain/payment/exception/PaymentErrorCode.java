@@ -1,8 +1,9 @@
 package com.a406.ddib.payment.domain.payment.exception;
 
+import com.a406.ddib.payment.global.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 
-public enum PaymentErrorCode {
+public enum PaymentErrorCode implements ErrorCode {
 	INVALID_REQUEST("P4000", "잘못된 요청입니다.", HttpStatus.BAD_REQUEST),
 	INVALID_AMOUNT("P4001", "결제 금액이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
 	LOCK_EXPIRED("P4002", "좌석 HOLD가 만료되었습니다.", HttpStatus.CONFLICT),
@@ -20,15 +21,18 @@ public enum PaymentErrorCode {
 		this.status = status;
 	}
 
+	@Override
 	public String getCode() {
 		return code;
 	}
 
+	@Override
 	public String getMessage() {
 		return message;
 	}
 
-	public HttpStatus getStatus() {
-		return status;
+	@Override
+	public int getStatus() {
+		return status.value();
 	}
 }

@@ -1,3 +1,26 @@
 spring:
+  config:
+    import: optional:file:.env[.properties]
   application:
     name: payment
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: ${SPRING_JPA_DDL_AUTO:validate}
+    properties:
+      hibernate:
+        format_sql: true
+        default_batch_fetch_size: 100
+    show-sql: ${SPRING_JPA_SHOW_SQL:true}
+  datasource:
+    url: ${DB_URL:jdbc:mysql://localhost:3306/payment_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul}
+    username: ${DB_USERNAME:payment}
+    password: ${DB_PASSWORD:payment}
+    driver-class-name: com.mysql.cj.jdbc.Driver
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+
+server:
+  port: ${SERVER_PORT:8080}

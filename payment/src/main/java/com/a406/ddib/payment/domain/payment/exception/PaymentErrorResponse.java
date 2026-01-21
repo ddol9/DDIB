@@ -12,7 +12,7 @@ public record PaymentErrorResponse(
 	public static PaymentErrorResponse of(PaymentErrorCode errorCode, String path) {
 		return new PaymentErrorResponse(
 			Instant.now().toString(),
-			errorCode.getStatus().value(),
+			errorCode.getStatus(),
 			errorCode.getCode(),
 			errorCode.getMessage(),
 			path

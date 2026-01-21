@@ -1,17 +1,16 @@
 package com.a406.ddib.payment.domain.payment.entity;
 
+import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
+import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.CollectionTable;
-import jakarta.persistence.ElementCollection;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.UniqueConstraint;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -50,16 +49,8 @@ public class Payment extends BaseTimeEntity {
 	@Column(name = "option_id", nullable = false)
 	private Long optionId;
 
-	@ElementCollection
-	@CollectionTable(
-		name = "payment_seat_label",
-		joinColumns = @JoinColumn(name = "payment_id"),
-		uniqueConstraints = @UniqueConstraint(
-			name = "uk_payment_seat_label_payment_id_seat_label",
-			columnNames = {"payment_id", "seat_label"}
-		)
-	)
-	@Column(name = "seat_label", nullable = false, length = 20)
+	@Convert(converter = SeatLabelsJsonConverter.class)
+	@Column(name = "seat_labels", nullable = false, columnDefinition = "json")
 	private List<String> seatLabels = new ArrayList<>();
 
 	@Column(name = "amount", nullable = false)
@@ -135,10 +126,10 @@ public class Payment extends BaseTimeEntity {
 		Instant lockExpiresAt
 	) {
 		if (seatLabels == null || seatLabels.isEmpty()) {
-			throw new IllegalArgumentException("좌석 목록은 비어 있을 수 없습니다.");
+			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		if (lockExpiresAt == null) {
-			throw new IllegalArgumentException("좌석 HOLD 만료 시각은 필수입니다.");
+			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		return Payment.builder()
 			.paymentToken(paymentToken)
