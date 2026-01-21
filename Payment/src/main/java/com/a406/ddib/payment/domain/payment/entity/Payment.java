@@ -175,6 +175,22 @@ public class Payment extends BaseTimeEntity {
 		this.status = PaymentStatus.FAILED;
 	}
 
+	public void markCanceled(int cancelAmount, String cancelReason, Instant canceledAt) {
+		if (this.status != PaymentStatus.DONE) {
+			throw new PaymentException(PaymentErrorCode.PAYMENT_CANNOT_CANCEL);
+		}
+		if (cancelAmount <= 0 || cancelAmount > this.amount) {
+			throw new PaymentException(PaymentErrorCode.INVALID_AMOUNT);
+		}
+		if (canceledAt == null) {
+			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
+		}
+		this.cancelAmount = cancelAmount;
+		this.cancelReason = cancelReason;
+		this.canceledAt = canceledAt;
+		this.status = PaymentStatus.CANCELED;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (this == o) {

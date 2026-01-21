@@ -9,8 +9,10 @@ public enum PaymentErrorCode implements ErrorCode {
 	LOCK_EXPIRED("P4002", "좌석 HOLD가 만료되었습니다.", HttpStatus.CONFLICT),
 	DUPLICATE_PAYMENT_TOKEN("P4003", "이미 결제 준비가 존재합니다.", HttpStatus.CONFLICT),
 	PAYMENT_ALREADY_PROCESSED("P4004", "이미 처리된 결제입니다.", HttpStatus.CONFLICT),
+	PAYMENT_CANNOT_CANCEL("P4005", "결제 취소가 불가능한 상태입니다.", HttpStatus.CONFLICT),
 	PAYMENT_NOT_FOUND("P4040", "결제를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
 	PG_CONFIRM_FAILED("P5020", "결제 승인에 실패했습니다.", HttpStatus.BAD_GATEWAY),
+	PG_CANCEL_FAILED("P5021", "결제 취소에 실패했습니다.", HttpStatus.BAD_GATEWAY),
 	INTERNAL_SERVER_ERROR("P5000", "서버 내부 오류입니다.", HttpStatus.INTERNAL_SERVER_ERROR);
 
 	private final String code;
