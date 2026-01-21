@@ -32,6 +32,8 @@ public class TraceIdFilter implements GlobalFilter {
                 .headers(headers -> headers.set(HDR_TRACE_ID, finalTraceId))
                 .build();
 
+        exchange.getResponse().getHeaders().set(HDR_TRACE_ID, finalTraceId);
+
         return chain.filter(exchange.mutate().request(mutated).build());
     }
 }
