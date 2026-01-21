@@ -40,3 +40,7 @@ out/
 # Codex local settings
 .codex/
 .codexrc
+
+.claude/
+
+.env

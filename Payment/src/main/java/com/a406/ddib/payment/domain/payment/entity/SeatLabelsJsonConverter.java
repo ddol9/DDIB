@@ -38,7 +38,12 @@ public class SeatLabelsJsonConverter implements AttributeConverter<List<String>,
 		try {
 			return OBJECT_MAPPER.readValue(dbData, LIST_TYPE);
 		} catch (JsonProcessingException e) {
-			throw new PaymentException(PaymentErrorCode.INTERNAL_SERVER_ERROR);
+			try {
+				String unquoted = OBJECT_MAPPER.readValue(dbData, String.class);
+				return OBJECT_MAPPER.readValue(unquoted, LIST_TYPE);
+			} catch (JsonProcessingException nested) {
+				throw new PaymentException(PaymentErrorCode.INTERNAL_SERVER_ERROR);
+			}
 		}
 	}
 }
