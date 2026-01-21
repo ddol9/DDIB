@@ -8,15 +8,16 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+
 import com.a406.ddib.auth.domain.auth.docs.AuthApiDocs;
 import com.a406.ddib.auth.domain.auth.dto.LoginResponse;
 import com.a406.ddib.auth.domain.auth.dto.TokenRefreshRequest;
 import com.a406.ddib.auth.domain.auth.dto.TokenResponse;
 import com.a406.ddib.auth.domain.auth.service.AuthService;
+import com.a406.ddib.auth.global.annotation.UserId;
 
 import lombok.RequiredArgsConstructor;
 
@@ -50,9 +51,8 @@ public class AuthController implements AuthApiDocs {
 
     @Override
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@RequestHeader("Authorization") String bearerToken) {
-        String accessToken = bearerToken.substring(7);
-        authService.logout(accessToken);
+    public ResponseEntity<Void> logout(@UserId String userId) {
+        authService.logout(userId);
         return ResponseEntity.ok().build();
     }
 }
