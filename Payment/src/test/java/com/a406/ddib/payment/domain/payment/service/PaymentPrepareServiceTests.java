@@ -6,22 +6,30 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareResponse;
 import com.a406.ddib.payment.domain.payment.exception.PaymentException;
+import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
-@Transactional
 class PaymentPrepareServiceTests {
 
 	@Autowired
 	private PaymentPrepareService paymentPrepareService;
 
+	@Autowired
+	private PaymentRepository paymentRepository;
+
+	@BeforeEach
+	void setUp() {
+		paymentRepository.deleteAll();
+	}
+
 	@Test
-	void prepareIsIdempotentForReadyStatus() {
+	void should_returnSamePayment_when_readyStatus() {
 		PaymentPrepareRequest request = new PaymentPrepareRequest(
 			"paytok_abc123",
 			456L,
@@ -41,7 +49,7 @@ class PaymentPrepareServiceTests {
 	}
 
 	@Test
-	void prepareRejectsExpiredLock() {
+	void should_throwException_when_lockExpired() {
 		PaymentPrepareRequest request = new PaymentPrepareRequest(
 			"paytok_expired",
 			456L,

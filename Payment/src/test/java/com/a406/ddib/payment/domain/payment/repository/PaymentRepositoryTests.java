@@ -5,20 +5,24 @@ import static org.assertj.core.api.Assertions.assertThat;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import java.time.Instant;
 import java.util.List;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.transaction.annotation.Transactional;
 
 @SpringBootTest
-@Transactional
 class PaymentRepositoryTests {
 
 	@Autowired
 	private PaymentRepository paymentRepository;
 
+	@BeforeEach
+	void setUp() {
+		paymentRepository.deleteAll();
+	}
+
 	@Test
-	void saveAndLookupByTokenAndOrderId() {
+	void should_findPayment_when_saved() {
 		Payment payment = Payment.createReady(
 			"paytok_abc123",
 			"ORDER-20260120-000001",

@@ -55,7 +55,7 @@ class PaymentConfirmServiceTests {
 	}
 
 	@Test
-	void confirmMarksDoneAndPublishesEvent() {
+	void should_markDoneAndPublishEvent_when_confirmSuccess() {
 		Payment payment = readyPayment();
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
 			"paytok_abc123",
@@ -79,7 +79,7 @@ class PaymentConfirmServiceTests {
 	}
 
 	@Test
-	void confirmReturnsSameResponseWhenAlreadyDone() {
+	void should_returnSameResponse_when_alreadyDone() {
 		Payment payment = readyPayment();
 		payment.markDone("toss_key", "CARD", NOW);
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
@@ -99,7 +99,7 @@ class PaymentConfirmServiceTests {
 	}
 
 	@Test
-	void confirmMarksFailedWhenPgFails() {
+	void should_markFailed_when_pgFails() {
 		Payment payment = readyPayment();
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
 			"paytok_abc123",

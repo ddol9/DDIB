@@ -7,7 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 class PaymentApplicationTests {
 
 	@Test
-	void contextLoads() {
+	void should_loadContext() {
 	}
 
 }

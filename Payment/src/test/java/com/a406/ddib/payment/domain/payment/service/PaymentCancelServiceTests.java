@@ -47,7 +47,7 @@ class PaymentCancelServiceTests {
 	}
 
 	@Test
-	void cancelMarksCanceledWhenPgSuccess() {
+	void should_markCanceled_when_cancelSuccess() {
 		Payment payment = donePayment();
 		PaymentCancelRequest request = new PaymentCancelRequest("paytok_abc123", 120000, "사용자 취소");
 
@@ -67,7 +67,7 @@ class PaymentCancelServiceTests {
 	}
 
 	@Test
-	void cancelReturnsSameResponseWhenAlreadyCanceled() {
+	void should_returnSameResponse_when_alreadyCanceled() {
 		Payment payment = donePayment();
 		payment.markCanceled(120000, "사용자 취소", NOW.minusSeconds(10));
 		PaymentCancelRequest request = new PaymentCancelRequest("paytok_abc123", 120000, "사용자 취소");
@@ -83,7 +83,7 @@ class PaymentCancelServiceTests {
 	}
 
 	@Test
-	void cancelKeepsStatusWhenPgFails() {
+	void should_keepStatusDone_when_pgFails() {
 		Payment payment = donePayment();
 		PaymentCancelRequest request = new PaymentCancelRequest("paytok_abc123", 120000, "사용자 취소");
 
