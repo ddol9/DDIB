@@ -1,19 +1,16 @@
 package com.a406.ddib.auth.domain.auth.service;
 
-import com.a406.ddib.auth.domain.auth.entity.Credential;
-import com.a406.ddib.auth.domain.auth.entity.User;
-import com.a406.ddib.auth.domain.auth.repository.CredentialRepository;
-import com.a406.ddib.auth.domain.auth.repository.UserRepository;
-import com.a406.ddib.auth.global.enums.Role;
-import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
-import com.a406.ddib.auth.global.model.UserVO;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.a406.ddib.auth.domain.auth.entity.User;
+import com.a406.ddib.auth.domain.auth.repository.UserRepository;
+import com.a406.ddib.auth.global.exception.CustomException;
+import com.a406.ddib.auth.global.exception.ErrorCode;
+import com.a406.ddib.auth.global.model.UserVO;
 
-import java.util.UUID;
+import lombok.RequiredArgsConstructor;
+
 
 @Service
 @RequiredArgsConstructor
@@ -21,37 +18,6 @@ import java.util.UUID;
 public class UserService {
 
     private final UserRepository userRepository;
-    private final CredentialRepository credentialRepository;
-
-    @Transactional
-    public UserVO getOrCreateUser(String provider, String providerUid, String name) {
-        return credentialRepository.findByProviderAndProviderUid(provider, providerUid)
-                .map(credential -> UserVO.from(credential.getUser()))
-                .orElseGet(() -> UserVO.from(createNewUser(provider, providerUid, name)));
-    }
-
-    @Transactional
-    public User createNewUser(String provider, String providerUid, String nickname) {
-        // 1. User 엔티티 생성 (ID는 UUID 등을 활용하여 생성)
-        User user = User.builder()
-                .userId(UUID.randomUUID().toString())
-                .name(nickname)
-                .role(Role.USER)
-                .build();
-
-        User savedUser = userRepository.save(user);
-
-        // 2. Credential 엔티티 생성 및 연관관계 설정
-        Credential credential = Credential.builder()
-                .user(savedUser)
-                .provider(provider)
-                .providerUid(providerUid)
-                .build();
-
-        credentialRepository.save(credential);
-
-        return savedUser;
-    }
 
     public UserVO getByUserId(String userId) {
         return userRepository.findById(userId)
