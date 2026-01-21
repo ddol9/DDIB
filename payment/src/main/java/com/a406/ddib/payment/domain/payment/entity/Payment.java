@@ -72,8 +72,14 @@ public class Payment extends BaseTimeEntity {
 	@Column(name = "cancel_reason", length = 200)
 	private String cancelReason;
 
+	@Column(name = "fail_reason", length = 500)
+	private String failReason;
+
 	@Column(name = "paid_at")
 	private Instant paidAt;
+
+	@Column(name = "failed_at")
+	private Instant failedAt;
 
 	@Column(name = "canceled_at")
 	private Instant canceledAt;
@@ -93,7 +99,9 @@ public class Payment extends BaseTimeEntity {
 		PaymentStatus status,
 		Integer cancelAmount,
 		String cancelReason,
+		String failReason,
 		Instant paidAt,
+		Instant failedAt,
 		Instant canceledAt
 	) {
 		this.paymentToken = paymentToken;
@@ -111,7 +119,9 @@ public class Payment extends BaseTimeEntity {
 		this.status = status;
 		this.cancelAmount = cancelAmount;
 		this.cancelReason = cancelReason;
+		this.failReason = failReason;
 		this.paidAt = paidAt;
+		this.failedAt = failedAt;
 		this.canceledAt = canceledAt;
 	}
 
@@ -142,6 +152,27 @@ public class Payment extends BaseTimeEntity {
 			.lockExpiresAt(lockExpiresAt)
 			.status(PaymentStatus.READY)
 			.build();
+	}
+
+	public void markDone(String paymentKey, String method, Instant paidAt) {
+		if (paymentKey == null || paymentKey.isBlank()) {
+			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
+		}
+		if (paidAt == null) {
+			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
+		}
+		this.paymentKey = paymentKey;
+		this.method = method;
+		this.paidAt = paidAt;
+		this.status = PaymentStatus.DONE;
+		this.failedAt = null;
+		this.failReason = null;
+	}
+
+	public void markFailed(String failReason, Instant failedAt) {
+		this.failReason = failReason;
+		this.failedAt = failedAt;
+		this.status = PaymentStatus.FAILED;
 	}
 
 	@Override
