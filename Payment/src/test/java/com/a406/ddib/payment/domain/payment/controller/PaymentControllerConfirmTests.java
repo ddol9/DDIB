@@ -8,6 +8,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmResponse;
 import com.a406.ddib.payment.domain.payment.exception.PaymentExceptionHandler;
+import com.a406.ddib.payment.domain.payment.service.PaymentCancelService;
 import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
 import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -34,9 +35,16 @@ class PaymentControllerConfirmTests {
 	@Mock
 	private PaymentConfirmService paymentConfirmService;
 
+	@Mock
+	private PaymentCancelService paymentCancelService;
+
 	@BeforeEach
 	void setUp() {
-		PaymentController controller = new PaymentController(paymentPrepareService, paymentConfirmService);
+		PaymentController controller = new PaymentController(
+			paymentPrepareService,
+			paymentConfirmService,
+			paymentCancelService
+		);
 		objectMapper = new ObjectMapper();
 		mockMvc = MockMvcBuilders.standaloneSetup(controller)
 			.setControllerAdvice(new PaymentExceptionHandler())
@@ -60,7 +68,7 @@ class PaymentControllerConfirmTests {
 
 		when(paymentConfirmService.confirm(request)).thenReturn(response);
 
-		mockMvc.perform(post("/payments/confirm")
+		mockMvc.perform(post("/api/payment/confirm")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isOk())
@@ -78,7 +86,7 @@ class PaymentControllerConfirmTests {
 			120000
 		);
 
-		mockMvc.perform(post("/payments/confirm")
+		mockMvc.perform(post("/api/payment/confirm")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isBadRequest())
