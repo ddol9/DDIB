@@ -1,9 +1,13 @@
 package com.a406.ddib.payment.domain.payment.controller;
 
+import com.a406.ddib.payment.domain.payment.docs.PaymentApiDocs;
+import com.a406.ddib.payment.domain.payment.dto.PaymentCancelRequest;
+import com.a406.ddib.payment.domain.payment.dto.PaymentCancelResponse;
 import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmResponse;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareResponse;
+import com.a406.ddib.payment.domain.payment.service.PaymentCancelService;
 import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
 import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
 import jakarta.validation.Valid;
@@ -17,18 +21,27 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequestMapping("/payments")
 @RequiredArgsConstructor
-public class PaymentController {
+public class PaymentController implements PaymentApiDocs {
 
 	private final PaymentPrepareService paymentPrepareService;
 	private final PaymentConfirmService paymentConfirmService;
+	private final PaymentCancelService paymentCancelService;
 
 	@PostMapping("/prepare")
+	@Override
 	public ResponseEntity<PaymentPrepareResponse> prepare(@Valid @RequestBody PaymentPrepareRequest request) {
 		return ResponseEntity.ok(paymentPrepareService.prepare(request));
 	}
 
 	@PostMapping("/confirm")
+	@Override
 	public ResponseEntity<PaymentConfirmResponse> confirm(@Valid @RequestBody PaymentConfirmRequest request) {
 		return ResponseEntity.ok(paymentConfirmService.confirm(request));
+	}
+
+	@PostMapping("/cancel")
+	@Override
+	public ResponseEntity<PaymentCancelResponse> cancel(@Valid @RequestBody PaymentCancelRequest request) {
+		return ResponseEntity.ok(paymentCancelService.cancel(request));
 	}
 }
