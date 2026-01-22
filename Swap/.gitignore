@@ -2,12 +2,6 @@
 Thumbs.db
 HELP.md
 
-# Local env (do not commit)
-.env
-.env.*
-env
-*.env
-
 .gradle
 build/
 !**/gradle/wrapper/gradle-wrapper.jar
@@ -51,3 +45,10 @@ out/
 # Codex local settings
 .codex/
 .codexrc
+
+# Local
+.env
+.env.*
+*.env
+prd_todolist
+local_docs
