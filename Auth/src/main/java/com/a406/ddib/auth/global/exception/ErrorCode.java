@@ -12,6 +12,7 @@ public enum ErrorCode {
     UNAUTHORIZED(401, "C1002", "인증이 필요합니다."),
     FORBIDDEN(403, "C1003", "접근 권한이 없습니다."),
     NOT_FOUND(404, "C1004", "리소스를 찾을 수 없습니다."),
+    UNAUTHORIZED_REQUEST(401, "C1005", "인증 정보가 없습니다."),
 
     USER_NOT_FOUND(404, "U1000", "사용자를 찾을 수 없습니다."),
 
