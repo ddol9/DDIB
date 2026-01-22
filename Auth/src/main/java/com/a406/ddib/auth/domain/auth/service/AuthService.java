@@ -94,17 +94,9 @@ public class AuthService {
         }
     }
 
-    public void logout(String accessToken) {
-        JwtPayload payload = jwtTokenProvider.parseToken(accessToken);
-        
+    public void logout(String userId) {
         // Refresh Token 삭제
-        tokenStore.deleteRefreshToken(payload.userId());
-
-        // Access Token 남은 시간만큼 블랙리스트 등록
-        long remainingSeconds = java.time.Instant.now().until(payload.expiresAt(), java.time.temporal.ChronoUnit.SECONDS);
-        if (remainingSeconds > 0) {
-            tokenStore.blacklistToken(accessToken, remainingSeconds);
-        }
+        tokenStore.deleteRefreshToken(userId);
     }
 
     private UserVO getOrCreateUser(String provider, String providerUid, String name) {

@@ -1,0 +1,95 @@
+package com.a406.ddib.payment.domain.payment.controller;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmRequest;
+import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmResponse;
+import com.a406.ddib.payment.domain.payment.exception.PaymentExceptionHandler;
+import com.a406.ddib.payment.domain.payment.service.PaymentCancelService;
+import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
+import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Instant;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+
+@ExtendWith(MockitoExtension.class)
+class PaymentControllerConfirmTests {
+
+	private MockMvc mockMvc;
+
+	private ObjectMapper objectMapper;
+
+	@Mock
+	private PaymentPrepareService paymentPrepareService;
+
+	@Mock
+	private PaymentConfirmService paymentConfirmService;
+
+	@Mock
+	private PaymentCancelService paymentCancelService;
+
+	@BeforeEach
+	void setUp() {
+		PaymentController controller = new PaymentController(
+			paymentPrepareService,
+			paymentConfirmService,
+			paymentCancelService
+		);
+		objectMapper = new ObjectMapper();
+		mockMvc = MockMvcBuilders.standaloneSetup(controller)
+			.setControllerAdvice(new PaymentExceptionHandler())
+			.build();
+	}
+
+	@Test
+	void should_returnOk_when_confirmValid() throws Exception {
+		PaymentConfirmRequest request = new PaymentConfirmRequest(
+			"paytok_abc123",
+			"ORDER-20260120-000001",
+			"toss_key",
+			120000
+		);
+		PaymentConfirmResponse response = new PaymentConfirmResponse(
+			1L,
+			"DONE",
+			Instant.parse("2026-01-20T10:25:00Z"),
+			"CARD"
+		);
+
+		when(paymentConfirmService.confirm(request)).thenReturn(response);
+
+		mockMvc.perform(post("/api/payment/confirm")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request)))
+			.andExpect(status().isOk())
+			.andExpect(jsonPath("$.paymentId").value(1L))
+			.andExpect(jsonPath("$.status").value("DONE"))
+			.andExpect(jsonPath("$.method").value("CARD"));
+	}
+
+	@Test
+	void should_returnBadRequest_when_paymentTokenMissing() throws Exception {
+		PaymentConfirmRequest request = new PaymentConfirmRequest(
+			"",
+			"ORDER-20260120-000001",
+			"toss_key",
+			120000
+		);
+
+		mockMvc.perform(post("/api/payment/confirm")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content(objectMapper.writeValueAsString(request)))
+			.andExpect(status().isBadRequest())
+			.andExpect(jsonPath("$.errorCode").value("P4000"));
+	}
+}
