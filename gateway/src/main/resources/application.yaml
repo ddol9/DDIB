@@ -1,0 +1,32 @@
+spring:
+  config:
+    import: optional:file:.env[.properties]
+  application:
+    name: gateway
+  cloud:
+    gateway:
+      server:
+        webflux:
+          routes:
+            - id: auth
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/auth/**
+              filters:
+                - StripPrefix=0
+            - id: user
+              uri: http://localhost:8081
+              predicates:
+                - Path=/api/users/**
+              filters:
+                - StripPrefix=0
+logging:
+  level:
+    org.springframework.cloud.gateway: DEBUG
+    org.springframework.cloud.gateway.filter.GlobalFilter: DEBUG
+server:
+  port: ${SERVER_PORT:8080}
+jwt:
+  secret: ${JWT_SECRET:dfjejfjfwqiophwoivhwqhhfhwehkhsvewhvqwgovphweoqphvowhf}
+  access-token-validity-seconds: ${JWT_AT_TTL:3600}
+  refresh-token-validity-seconds: ${JWT_RT_TTL:1209600} # 14d
