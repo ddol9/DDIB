@@ -30,6 +30,28 @@ public class QueueRepository {
         return reactiveRedisTemplate.opsForZSet().popMin(key, count);
     }
 
+    // 활성 사용자 수 조회 (ZSet Card)
+    public Mono<Long> countActiveUsers(String key) {
+        return reactiveRedisTemplate.opsForZSet().size(key);
+    }
+
+    // 활성 사용자 등록 (ZSet)
+    public Mono<Boolean> registerActiveUser(String key, String userId, double expireTimestamp) {
+        return reactiveRedisTemplate.opsForZSet().add(key, userId, expireTimestamp);
+    }
+
+    // 만료된 활성 사용자 제거 (ZSet)
+    public Mono<Long> removeExpiredActiveUsers(String key, double currentTimestamp) {
+        // score(만료 시간)가 현재 시간보다 작거나 같은 멤버 제거
+        return reactiveRedisTemplate.opsForZSet().removeRangeByScore(key, org.springframework.data.domain.Range.closed(0.0, currentTimestamp));
+    }
+
+    // 토큰 저장 (Value Ops)
+    public Mono<Boolean> saveToken(String tokenId, String tokenJson, Duration ttl) {
+        String key = "token:" + tokenId;
+        return reactiveRedisTemplate.opsForValue().set(key, tokenJson, ttl);
+    }
+
     // TTL 설정
     public Mono<Boolean> expire(String key, Duration timeout) {
         return reactiveRedisTemplate.expire(key, timeout);
