@@ -135,8 +135,7 @@ class PaymentConfirmServiceTests {
 			10L,
 			123L,
 			List.of("A12"),
-			120000,
-			NOW.plusSeconds(600)
+			120000
 		);
 		ReflectionTestUtils.setField(payment, "id", 1L);
 		return payment;

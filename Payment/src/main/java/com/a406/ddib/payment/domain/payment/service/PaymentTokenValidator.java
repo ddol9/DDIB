@@ -5,6 +5,8 @@ import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
 import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Objects;
@@ -22,6 +24,7 @@ public class PaymentTokenValidator {
 	private final ObjectMapper objectMapper;
 
 	public PaymentTokenPayload validateForPrepare(PaymentPrepareRequest request) {
+		validateTokenTtl(request.tokenId());
 		PaymentTokenPayload payload = fetchTokenPayload(request.tokenId());
 		validateTokenPayload(payload);
 		if (!Objects.equals(payload.performanceId(), request.performanceId())
@@ -33,6 +36,7 @@ public class PaymentTokenValidator {
 	}
 
 	public PaymentTokenPayload validateForPayment(Payment payment) {
+		validateTokenTtl(payment.getTokenId());
 		PaymentTokenPayload payload = fetchTokenPayload(payment.getTokenId());
 		validateTokenPayload(payload);
 		if (!Objects.equals(payload.userId(), payment.getUserId())
@@ -42,6 +46,19 @@ public class PaymentTokenValidator {
 		}
 		validateSeatIds(payload.seatIds(), payment.getSeatIds());
 		return payload;
+	}
+
+	public Instant resolveExpiresAt(String tokenId, Instant now) {
+		Duration ttl = fetchTokenTtl(tokenId);
+		if (ttl == null || ttl.isZero() || ttl.isNegative()) {
+			return null;
+		}
+		return now.plus(ttl);
+	}
+
+	public boolean isTokenExpired(String tokenId) {
+		Duration ttl = fetchTokenTtl(tokenId);
+		return ttl == null || ttl.isZero() || ttl.isNegative();
 	}
 
 	private PaymentTokenPayload fetchTokenPayload(String tokenId) {
@@ -56,6 +73,16 @@ public class PaymentTokenValidator {
 		} catch (Exception exception) {
 			throw new PaymentException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
+	}
+
+	private void validateTokenTtl(String tokenId) {
+		if (isTokenExpired(tokenId)) {
+			throw new PaymentException(PaymentErrorCode.TOKEN_EXPIRED);
+		}
+	}
+
+	private Duration fetchTokenTtl(String tokenId) {
+		return redisTemplate.getExpire(TOKEN_KEY_PREFIX + tokenId).block();
 	}
 
 	private void validateTokenPayload(PaymentTokenPayload payload) {

@@ -42,12 +42,6 @@ public class PaymentConfirmService {
 			throw new PaymentException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
 		}
 		Instant now = Instant.now(clock);
-		if (payment.getExpiresAt().isBefore(now)) {
-			payment.markExpired(now);
-			paymentRepository.save(payment);
-			paymentEventPublisher.publishPaymentExpired(payment);
-			throw new PaymentException(PaymentErrorCode.PAYMENT_EXPIRED);
-		}
 		if (amount == null || payment.getAmount() != amount) {
 			markInvalidated(payment, PaymentInvalidatedReason.INVALID_AMOUNT);
 			throw new PaymentException(PaymentErrorCode.INVALID_AMOUNT);

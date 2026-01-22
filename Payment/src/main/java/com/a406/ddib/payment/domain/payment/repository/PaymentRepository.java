@@ -15,5 +15,5 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
 	boolean existsByTokenId(String tokenId);
 
-	List<Payment> findByStatusAndExpiresAtBefore(PaymentStatus status, Instant now);
+	List<Payment> findByStatus(PaymentStatus status);
 }

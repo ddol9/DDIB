@@ -27,9 +27,6 @@ public class PaymentPrepareService {
 	private final PaymentTokenValidator paymentTokenValidator;
 	private final PaymentAmountCalculator paymentAmountCalculator;
 
-	@Value("${payment.order.expires-seconds:300}")
-	private long expiresSeconds;
-
 	@Value("${payment.order.currency:KRW}")
 	private String currency;
 
@@ -45,9 +42,7 @@ public class PaymentPrepareService {
 		if (seatIds.isEmpty()) {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
-		PaymentTokenPayload payload = paymentTokenValidator.validateForPrepare(
-			new PaymentPrepareRequest(request.tokenId(), request.performanceId(), request.optionId(), seatIds)
-		);
+		PaymentTokenPayload payload = paymentTokenValidator.validateForPrepare(request);
 		int amount = paymentAmountCalculator.calculateAmount(payload, seatIds);
 
 		return paymentRepository.findByTokenId(request.tokenId())
@@ -67,7 +62,6 @@ public class PaymentPrepareService {
 		int amount
 	) {
 		String orderId = orderIdGenerator.generate();
-		Instant expiresAt = Instant.now(clock).plusSeconds(expiresSeconds);
 		Payment payment = Payment.createReady(
 			request.tokenId(),
 			orderId,
@@ -75,8 +69,7 @@ public class PaymentPrepareService {
 			request.performanceId(),
 			request.optionId(),
 			seatIds,
-			amount,
-			expiresAt
+			amount
 		);
 		Payment saved = paymentRepository.save(payment);
 		return buildResponse(saved, payload.userId(), seatIds);
@@ -85,6 +78,7 @@ public class PaymentPrepareService {
 	private PaymentPrepareResponse buildResponse(Payment payment, Long userId, List<String> seatIds) {
 		String orderName = "티켓 " + seatIds.size() + "매";
 		String customerKey = "user-" + userId;
+		Instant expiresAt = paymentTokenValidator.resolveExpiresAt(payment.getTokenId(), Instant.now(clock));
 		return new PaymentPrepareResponse(
 			payment.getOrderId(),
 			payment.getAmount(),
@@ -93,7 +87,7 @@ public class PaymentPrepareService {
 			customerKey,
 			successUrl,
 			failUrl,
-			payment.getExpiresAt()
+			expiresAt
 		);
 	}
 

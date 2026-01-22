@@ -17,12 +17,19 @@ public class PaymentExpireService {
 
 	private final PaymentRepository paymentRepository;
 	private final PaymentEventPublisher paymentEventPublisher;
+	private final PaymentTokenValidator paymentTokenValidator;
 	private final Clock clock;
 
 	@Transactional
 	public int expireReadyPayments() {
 		Instant now = Instant.now(clock);
-		List<Payment> expired = paymentRepository.findByStatusAndExpiresAtBefore(PaymentStatus.READY, now);
+		List<Payment> readyPayments = paymentRepository.findByStatus(PaymentStatus.READY);
+		List<Payment> expired = readyPayments.stream()
+			.filter(payment -> paymentTokenValidator.isTokenExpired(payment.getTokenId()))
+			.toList();
+		if (expired.isEmpty()) {
+			return 0;
+		}
 		for (Payment payment : expired) {
 			payment.markExpired(now);
 		}

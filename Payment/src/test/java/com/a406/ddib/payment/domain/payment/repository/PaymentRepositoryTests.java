@@ -30,8 +30,7 @@ class PaymentRepositoryTests {
 			10L,
 			123L,
 			List.of("A-12", "A-13"),
-			120000,
-			Instant.parse("2026-01-20T10:30:00Z")
+			120000
 		);
 
 		Payment saved = paymentRepository.save(payment);
@@ -40,6 +39,5 @@ class PaymentRepositoryTests {
 		assertThat(paymentRepository.findByTokenId("paytok_abc123")).isPresent();
 		assertThat(paymentRepository.findByOrderId("ORDER-20260120-000001")).isPresent();
 		assertThat(saved.getSeatIds()).containsExactly("A-12", "A-13");
-		assertThat(saved.getExpiresAt()).isEqualTo(Instant.parse("2026-01-20T10:30:00Z"));
 	}
 }

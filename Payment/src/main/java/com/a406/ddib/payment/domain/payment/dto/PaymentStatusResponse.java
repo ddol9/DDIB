@@ -14,7 +14,7 @@ public record PaymentStatusResponse(
 	Instant expiresAt,
 	Instant lastUpdatedAt
 ) {
-	public static PaymentStatusResponse from(Payment payment) {
+	public static PaymentStatusResponse from(Payment payment, Instant expiresAt) {
 		return new PaymentStatusResponse(
 			payment.getOrderId(),
 			payment.getStatus().name(),
@@ -22,7 +22,7 @@ public record PaymentStatusResponse(
 			payment.getPerformanceId(),
 			payment.getOptionId(),
 			payment.getSeatIds(),
-			payment.getExpiresAt(),
+			expiresAt,
 			payment.getCreatedAt()
 		);
 	}

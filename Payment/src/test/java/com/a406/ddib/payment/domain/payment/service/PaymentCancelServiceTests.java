@@ -112,8 +112,7 @@ class PaymentCancelServiceTests {
 			10L,
 			123L,
 			List.of("A12"),
-			120000,
-			NOW.plusSeconds(600)
+			120000
 		);
 		payment.markSuccess("toss_key", "CARD", NOW.minusSeconds(60));
 		ReflectionTestUtils.setField(payment, "id", 1L);

@@ -29,12 +29,20 @@ class PaymentExpireServiceTests {
 	@Mock
 	private PaymentEventPublisher paymentEventPublisher;
 
+	@Mock
+	private PaymentTokenValidator paymentTokenValidator;
+
 	private PaymentExpireService paymentExpireService;
 
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-		paymentExpireService = new PaymentExpireService(paymentRepository, paymentEventPublisher, clock);
+		paymentExpireService = new PaymentExpireService(
+			paymentRepository,
+			paymentEventPublisher,
+			paymentTokenValidator,
+			clock
+		);
 	}
 
 	@Test
@@ -46,12 +54,12 @@ class PaymentExpireServiceTests {
 			10L,
 			123L,
 			List.of("A12"),
-			120000,
-			NOW.minusSeconds(10)
+			120000
 		);
 
-		when(paymentRepository.findByStatusAndExpiresAtBefore(PaymentStatus.READY, NOW))
+		when(paymentRepository.findByStatus(PaymentStatus.READY))
 			.thenReturn(List.of(payment));
+		when(paymentTokenValidator.isTokenExpired("paytok_abc123")).thenReturn(true);
 
 		int expired = paymentExpireService.expireReadyPayments();
 

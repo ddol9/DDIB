@@ -51,7 +51,6 @@ class PaymentPrepareServiceTests {
 			paymentTokenValidator,
 			paymentAmountCalculator
 		);
-		ReflectionTestUtils.setField(paymentPrepareService, "expiresSeconds", 300L);
 		ReflectionTestUtils.setField(paymentPrepareService, "currency", "KRW");
 		ReflectionTestUtils.setField(paymentPrepareService, "successUrl", "https://success");
 		ReflectionTestUtils.setField(paymentPrepareService, "failUrl", "https://fail");
@@ -69,6 +68,7 @@ class PaymentPrepareServiceTests {
 		Payment payment = readyPayment();
 
 		when(paymentTokenValidator.validateForPrepare(request)).thenReturn(payload);
+		when(paymentTokenValidator.resolveExpiresAt("paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
 		when(paymentAmountCalculator.calculateAmount(payload, request.seatIds())).thenReturn(120000);
 		when(paymentRepository.findByTokenId("paytok_abc123")).thenReturn(Optional.of(payment));
 
@@ -77,7 +77,7 @@ class PaymentPrepareServiceTests {
 		assertThat(response.orderId()).isEqualTo(payment.getOrderId());
 		assertThat(response.amount()).isEqualTo(120000);
 		assertThat(response.currency()).isEqualTo("KRW");
-		assertThat(response.expiresAt()).isEqualTo(payment.getExpiresAt());
+		assertThat(response.expiresAt()).isEqualTo(NOW.plusSeconds(300));
 	}
 
 	@Test
@@ -105,8 +105,7 @@ class PaymentPrepareServiceTests {
 			10L,
 			123L,
 			List.of("A12", "A13"),
-			120000,
-			NOW.plusSeconds(300)
+			120000
 		);
 		ReflectionTestUtils.setField(payment, "id", 1L);
 		return payment;

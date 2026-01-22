@@ -59,9 +59,6 @@ public class Payment extends BaseTimeEntity {
 	@Column(name = "method", length = 20)
 	private String method;
 
-	@Column(name = "lock_expires_at", nullable = false)
-	private Instant expiresAt;
-
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false, length = 20)
 	private PaymentStatus status;
@@ -95,7 +92,6 @@ public class Payment extends BaseTimeEntity {
 		List<String> seatIds,
 		int amount,
 		String method,
-		Instant expiresAt,
 		PaymentStatus status,
 		Integer cancelAmount,
 		String cancelReason,
@@ -115,7 +111,6 @@ public class Payment extends BaseTimeEntity {
 		}
 		this.amount = amount;
 		this.method = method;
-		this.expiresAt = expiresAt;
 		this.status = status;
 		this.cancelAmount = cancelAmount;
 		this.cancelReason = cancelReason;
@@ -132,13 +127,9 @@ public class Payment extends BaseTimeEntity {
 		Long performanceId,
 		Long optionId,
 		List<String> seatIds,
-		int amount,
-		Instant expiresAt
+		int amount
 	) {
 		if (seatIds == null || seatIds.isEmpty()) {
-			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
-		}
-		if (expiresAt == null) {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		return Payment.builder()
@@ -149,7 +140,6 @@ public class Payment extends BaseTimeEntity {
 			.optionId(optionId)
 			.seatIds(seatIds)
 			.amount(amount)
-			.expiresAt(expiresAt)
 			.status(PaymentStatus.READY)
 			.build();
 	}
