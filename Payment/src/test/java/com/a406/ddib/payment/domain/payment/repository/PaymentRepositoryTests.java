@@ -37,9 +37,9 @@ class PaymentRepositoryTests {
 		Payment saved = paymentRepository.save(payment);
 
 		assertThat(saved.getId()).isNotNull();
-		assertThat(paymentRepository.findByPaymentToken("paytok_abc123")).isPresent();
+		assertThat(paymentRepository.findByTokenId("paytok_abc123")).isPresent();
 		assertThat(paymentRepository.findByOrderId("ORDER-20260120-000001")).isPresent();
-		assertThat(saved.getSeatLabels()).containsExactly("A-12", "A-13");
-		assertThat(saved.getLockExpiresAt()).isEqualTo(Instant.parse("2026-01-20T10:30:00Z"));
+		assertThat(saved.getSeatIds()).containsExactly("A-12", "A-13");
+		assertThat(saved.getExpiresAt()).isEqualTo(Instant.parse("2026-01-20T10:30:00Z"));
 	}
 }

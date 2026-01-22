@@ -6,24 +6,24 @@ import java.util.List;
 
 public record PaymentConfirmedEvent(
 	Long paymentId,
-	String paymentToken,
+	String tokenId,
 	Long userId,
-	Long eventId,
+	Long performanceId,
 	Long optionId,
-	List<String> seatLabels,
+	List<String> seatIds,
 	int amount,
-	Instant paidAt
+	Instant approvedAt
 ) {
 	public static PaymentConfirmedEvent from(Payment payment) {
 		return new PaymentConfirmedEvent(
 			payment.getId(),
-			payment.getPaymentToken(),
+			payment.getTokenId(),
 			payment.getUserId(),
-			payment.getEventId(),
+			payment.getPerformanceId(),
 			payment.getOptionId(),
-			payment.getSeatLabels(),
+			payment.getSeatIds(),
 			payment.getAmount(),
-			payment.getPaidAt()
+			payment.getApprovedAt()
 		);
 	}
 }

@@ -11,6 +11,7 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentCancelRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentCancelResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
+import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
 import com.a406.ddib.payment.domain.payment.pg.PgCancelResult;
@@ -38,65 +39,68 @@ class PaymentCancelServiceTests {
 	@Mock
 	private PaymentPgClient paymentPgClient;
 
+	@Mock
+	private PaymentEventPublisher paymentEventPublisher;
+
 	private PaymentCancelService paymentCancelService;
 
 	@BeforeEach
 	void setUp() {
 		Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-		paymentCancelService = new PaymentCancelService(paymentRepository, paymentPgClient, clock);
+		paymentCancelService = new PaymentCancelService(paymentRepository, paymentPgClient, paymentEventPublisher, clock);
 	}
 
 	@Test
 	void should_markCanceled_when_cancelSuccess() {
 		Payment payment = donePayment();
-		PaymentCancelRequest request = new PaymentCancelRequest("paytok_abc123", 120000, "사용자 취소");
+		PaymentCancelRequest request = new PaymentCancelRequest("사용자 취소");
 
-		when(paymentRepository.findByPaymentToken("paytok_abc123")).thenReturn(Optional.of(payment));
+		when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
 		when(paymentPgClient.cancel(payment.getPaymentKey(), 120000, "사용자 취소"))
 			.thenReturn(PgCancelResult.success(NOW.plusSeconds(30)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
 
-		PaymentCancelResponse response = paymentCancelService.cancel(request);
+		PaymentCancelResponse response = paymentCancelService.cancel(1L, request);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED.name());
-		assertThat(response.cancelAmount()).isEqualTo(120000);
-		assertThat(response.cancelReason()).isEqualTo("사용자 취소");
 		assertThat(response.canceledAt()).isEqualTo(NOW.plusSeconds(30));
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.CANCELED);
 		verify(paymentRepository).save(payment);
+		verify(paymentEventPublisher).publishPaymentCanceled(payment, "사용자 취소");
 	}
 
 	@Test
 	void should_returnSameResponse_when_alreadyCanceled() {
 		Payment payment = donePayment();
 		payment.markCanceled(120000, "사용자 취소", NOW.minusSeconds(10));
-		PaymentCancelRequest request = new PaymentCancelRequest("paytok_abc123", 120000, "사용자 취소");
+		PaymentCancelRequest request = new PaymentCancelRequest("사용자 취소");
 
-		when(paymentRepository.findByPaymentToken("paytok_abc123")).thenReturn(Optional.of(payment));
+		when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
 
-		PaymentCancelResponse response = paymentCancelService.cancel(request);
+		PaymentCancelResponse response = paymentCancelService.cancel(1L, request);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED.name());
+		assertThat(response.idempotent()).isTrue();
 		verifyNoInteractions(paymentPgClient);
-		verify(paymentRepository).findByPaymentToken("paytok_abc123");
+		verify(paymentRepository).findById(1L);
 		verifyNoMoreInteractions(paymentRepository);
 	}
 
 	@Test
 	void should_keepStatusDone_when_pgFails() {
 		Payment payment = donePayment();
-		PaymentCancelRequest request = new PaymentCancelRequest("paytok_abc123", 120000, "사용자 취소");
+		PaymentCancelRequest request = new PaymentCancelRequest("사용자 취소");
 
-		when(paymentRepository.findByPaymentToken("paytok_abc123")).thenReturn(Optional.of(payment));
+		when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
 		when(paymentPgClient.cancel(payment.getPaymentKey(), 120000, "사용자 취소"))
 			.thenReturn(PgCancelResult.failure("CANCEL_DENIED"));
 
-		assertThatThrownBy(() -> paymentCancelService.cancel(request))
+		assertThatThrownBy(() -> paymentCancelService.cancel(1L, request))
 			.isInstanceOf(PaymentException.class)
-			.hasMessage("결제 취소에 실패했습니다.");
+			.hasMessage("PG 연동에 실패했습니다.");
 
-		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DONE);
-		verify(paymentRepository).findByPaymentToken("paytok_abc123");
+		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+		verify(paymentRepository).findById(1L);
 		verifyNoMoreInteractions(paymentRepository);
 	}
 
@@ -111,7 +115,7 @@ class PaymentCancelServiceTests {
 			120000,
 			NOW.plusSeconds(600)
 		);
-		payment.markDone("toss_key", "CARD", NOW.minusSeconds(60));
+		payment.markSuccess("toss_key", "CARD", NOW.minusSeconds(60));
 		ReflectionTestUtils.setField(payment, "id", 1L);
 		return payment;
 	}

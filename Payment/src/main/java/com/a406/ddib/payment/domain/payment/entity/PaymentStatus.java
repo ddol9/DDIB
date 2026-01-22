@@ -2,7 +2,10 @@ package com.a406.ddib.payment.domain.payment.entity;
 
 public enum PaymentStatus {
 	READY,
-	DONE,
+	SUCCESS,
+	INVALIDATED,
+	EXPIRED,
 	CANCELED,
-	FAILED
+	FAILED,
+	CANCELED_BEFORE_APPROVAL
 }
