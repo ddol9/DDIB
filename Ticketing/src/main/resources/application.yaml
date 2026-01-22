@@ -13,9 +13,9 @@ spring:
         default_batch_fetch_size: 100
     show-sql: ${SPRING_JPA_SHOW_SQL:true}
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/ticketing_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul}
-    username: ${DB_USERNAME:auth}
-    password: ${DB_PASSWORD:auth}
+    url: ${DB_URL:jdbc:mysql://localhost:3306/ticketing_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul&createDatabaseIfNotExist=true}
+    username: ${DB_USERNAME:root}
+    password: ${DB_PASSWORD:sang1234}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   data:
@@ -26,19 +26,4 @@ spring:
       blacklist: auth:blacklist:{tokenId}
 
 server:
-  port: ${SERVER_PORT:8081}
-
-kakao:
-  client-id: ${KAKAO_CLIENT_ID}
-  client-secret: ${KAKAO_CLIENT_SECRET}
-  redirect-uri: http://localhost:8080/api/auth/login/kakao
-
-google:
-  client-id: ${GOOGLE_CLIENT_ID}
-  client-secret: ${GOOGLE_CLIENT_SECRET}
-  redirect-uri: http://localhost:8080/api/auth/login/google
-
-jwt:
-  secret: ${JWT_SECRET:dfjejfjfwqiophwoivhwqhhfhwehkhsvewhvqwgovphweoqphvowhf}
-  access-token-validity-seconds: ${JWT_AT_TTL:3600}
-  refresh-token-validity-seconds: ${JWT_RT_TTL:1209600} # 14d
+  port: ${SERVER_PORT:8082}
