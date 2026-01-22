@@ -29,6 +29,7 @@ public class Payment extends BaseTimeEntity {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(name = "payment_id")
 	private Long id;
 
 	@Column(name = "payment_token", nullable = false, unique = true, length = 100)

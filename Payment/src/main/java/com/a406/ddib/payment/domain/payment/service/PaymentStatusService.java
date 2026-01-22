@@ -13,13 +13,13 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
+@Transactional(readOnly = true)
 public class PaymentStatusService {
 
 	private final PaymentRepository paymentRepository;
 	private final PaymentTokenValidator paymentTokenValidator;
 	private final Clock clock;
 
-	@Transactional(readOnly = true)
 	public PaymentStatusResponse getStatus(String orderId) {
 		Payment payment = paymentRepository.findByOrderId(orderId)
 			.orElseThrow(() -> new PaymentException(PaymentErrorCode.ORDER_NOT_FOUND));
