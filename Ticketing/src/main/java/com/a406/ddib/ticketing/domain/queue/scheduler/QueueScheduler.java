@@ -26,6 +26,10 @@ public class QueueScheduler {
         // A better approach in production is to query active events from DB. 
         // For now, I'll log that we are checking for event "1".
         
+        // TODO: Implement token issuance logic based on token count, not active user set.
+        // Since activeKey is removed, we need to count 'token:*' keys or similar.
+        // For now, this logic is disabled to allow compilation.
+        /*
         String eventId = "1"; // Placeholder
         String waitingKey = "queue:waiting:event:" + eventId;
         String activeKey = "queue:active:event:" + eventId;
@@ -57,5 +61,6 @@ public class QueueScheduler {
                 },
                 error -> log.error("Error in QueueScheduler", error)
             );
+        */
     }
 }

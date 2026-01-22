@@ -30,26 +30,6 @@ public class QueueRepository {
         return reactiveRedisTemplate.opsForZSet().popMin(key, count);
     }
 
-    // Set에 추가 (활성 사용자)
-    public Mono<Long> addActiveUser(String key, String value) {
-        return reactiveRedisTemplate.opsForSet().add(key, value);
-    }
-    
-    // 사용자가 Set에 있는지 확인 (활성 사용자)
-    public Mono<Boolean> isMember(String key, String value) {
-        return reactiveRedisTemplate.opsForSet().isMember(key, value);
-    }
-
-    // 활성 사용자 수 집계
-    public Mono<Long> countActiveUsers(String key) {
-        return reactiveRedisTemplate.opsForSet().size(key);
-    }
-    
-    // Set에서 제거
-    public Mono<Long> removeActiveUser(String key, String value) {
-        return reactiveRedisTemplate.opsForSet().remove(key, value);
-    }
-
     // TTL 설정
     public Mono<Boolean> expire(String key, Duration timeout) {
         return reactiveRedisTemplate.expire(key, timeout);
