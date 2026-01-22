@@ -5,18 +5,18 @@ import java.time.Instant;
 
 public record PaymentCancelResponse(
 	Long paymentId,
+	String orderId,
 	String status,
 	Instant canceledAt,
-	Integer cancelAmount,
-	String cancelReason
+	boolean idempotent
 ) {
-	public static PaymentCancelResponse from(Payment payment) {
+	public static PaymentCancelResponse from(Payment payment, boolean idempotent) {
 		return new PaymentCancelResponse(
 			payment.getId(),
+			payment.getOrderId(),
 			payment.getStatus().name(),
 			payment.getCanceledAt(),
-			payment.getCancelAmount(),
-			payment.getCancelReason()
+			idempotent
 		);
 	}
 }
