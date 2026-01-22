@@ -51,5 +51,4 @@ out/
 .env.*
 *.env
 prd_todolist
-
 local_docs
