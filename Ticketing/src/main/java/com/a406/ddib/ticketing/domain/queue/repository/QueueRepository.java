@@ -2,11 +2,11 @@ package com.a406.ddib.ticketing.domain.queue.repository;
 
 import java.time.Duration;
 
-import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Repository;
 
+import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -15,45 +15,42 @@ import reactor.core.publisher.Mono;
 public class QueueRepository {
     private final ReactiveRedisTemplate<String, String> reactiveRedisTemplate;
 
-    // Add to ZSet (Waiting Queue)
+    // ZSet에 추가 (대기열)
     public Mono<Boolean> registerWaitQueue(String key, String value, double score) {
         return reactiveRedisTemplate.opsForZSet().add(key, value, score);
     }
 
-    // Get Rank from ZSet
+    // ZSet에서 순위 조회
     public Mono<Long> getRank(String key, String value) {
         return reactiveRedisTemplate.opsForZSet().rank(key, value);
     }
 
-    // Pop min range from ZSet (Remove and Return)
-    // Note: Redis doesn't have an atomic "pop range", so we might do ZRANGE then ZREM.
-    // Or simpler: just get range, then remove those specific members.
-    // Ideally we use ZPOPMIN but that pops by score, strict FIFO is what we want (Score=Time).
+    // ZSet에서 최소값 범위 꺼내기 (제거 및 반환)
     public Flux<ZSetOperations.TypedTuple<String>> popMin(String key, long count) {
         return reactiveRedisTemplate.opsForZSet().popMin(key, count);
     }
 
-    // Add to Set (Active Users)
+    // Set에 추가 (활성 사용자)
     public Mono<Long> addActiveUser(String key, String value) {
         return reactiveRedisTemplate.opsForSet().add(key, value);
     }
     
-    // Check if user is in Set (Active Users)
+    // 사용자가 Set에 있는지 확인 (활성 사용자)
     public Mono<Boolean> isMember(String key, String value) {
         return reactiveRedisTemplate.opsForSet().isMember(key, value);
     }
 
-    // Count Active Users
+    // 활성 사용자 수 집계
     public Mono<Long> countActiveUsers(String key) {
         return reactiveRedisTemplate.opsForSet().size(key);
     }
     
-    // Remove from Set
+    // Set에서 제거
     public Mono<Long> removeActiveUser(String key, String value) {
         return reactiveRedisTemplate.opsForSet().remove(key, value);
     }
 
-    // Set TTL
+    // TTL 설정
     public Mono<Boolean> expire(String key, Duration timeout) {
         return reactiveRedisTemplate.expire(key, timeout);
     }

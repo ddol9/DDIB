@@ -17,8 +17,8 @@ import reactor.core.publisher.Mono;
 public class QueueService {
     private final QueueRepository queueRepository;
 
-    public Mono<Boolean> registerWaitQueue(String eventId, String userId) {
-        String key = "queue:waiting:event:" + eventId;
+    public Mono<Boolean> registerWaitQueue(String performanceId, String userId) {
+        String key = "queue:waiting:event:" + performanceId;
         long score = System.currentTimeMillis();
         return queueRepository.registerWaitQueue(key, userId, score);
     }
@@ -27,9 +27,9 @@ public class QueueService {
      * 대기열 상태를 실시간으로 구독합니다 (SSE).
      * 3초마다 사용자의 현재 상태(활성 여부, 대기 순번)를 확인하여 전송합니다.
      */
-    public Flux<ServerSentEvent<QueueStatusResponse>> subscribe(String eventId, String userId) {
-        String waitingKey = "queue:waiting:event:" + eventId;
-        String activeKey = "queue:active:event:" + eventId;
+    public Flux<ServerSentEvent<QueueStatusResponse>> subscribe(String performanceId, String userId) {
+        String waitingKey = "queue:waiting:event:" + performanceId;
+        String activeKey = "queue:active:event:" + performanceId;
         
         // 3초마다 이벤트 발생
         return Flux.interval(Duration.ofSeconds(3))

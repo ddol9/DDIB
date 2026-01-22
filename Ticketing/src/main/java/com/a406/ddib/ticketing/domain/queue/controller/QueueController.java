@@ -24,7 +24,7 @@ public class QueueController implements QueueApiDocs {
 
     // Register Token
     @Override
-    @PostMapping("/token")
+    @PostMapping("/in")
     public Mono<Boolean> registerQueue(@RequestParam String eventId, @RequestParam String userId) {
         return queueService.registerWaitQueue(eventId, userId);
     }
