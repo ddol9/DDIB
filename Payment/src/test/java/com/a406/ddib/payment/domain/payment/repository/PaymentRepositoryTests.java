@@ -3,14 +3,16 @@ package com.a406.ddib.payment.domain.payment.repository;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.a406.ddib.payment.domain.payment.entity.Payment;
-import java.time.Instant;
 import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
+import com.a406.ddib.payment.PaymentTestConfig;
+import org.springframework.context.annotation.Import;
 
 @SpringBootTest
+@Import(PaymentTestConfig.class)
 class PaymentRepositoryTests {
 
 	@Autowired

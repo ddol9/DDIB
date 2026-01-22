@@ -44,7 +44,7 @@ public class Payment extends BaseTimeEntity {
 	@Column(name = "user_id", nullable = false)
 	private Long userId;
 
-	@Column(name = "event_id")
+	@Column(name = "performance_id")
 	private Long performanceId;
 
 	@Column(name = "option_id", nullable = false)
