@@ -9,13 +9,13 @@ spring:
         webflux:
           routes:
             - id: auth
-              uri: http://localhost:8081
+              uri: ${AUTH_ROUTE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/auth/**
               filters:
                 - StripPrefix=0
             - id: user
-              uri: http://localhost:8081
+              uri: ${AUTH_ROUTE_URL:http://localhost:8081}
               predicates:
                 - Path=/api/users/**
               filters:
