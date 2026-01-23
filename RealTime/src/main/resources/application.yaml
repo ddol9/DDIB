@@ -1,0 +1,23 @@
+server:
+  port: 8084
+
+spring:
+  application:
+    name: realtime-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+  kafka:
+    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
+    consumer:
+      group-id: realtime-service-group
+      auto-offset-reset: latest
+
+realtime:
+  seat:
+    lock-ttl-seconds: 300
+    expiry-warning-seconds: 60
+  websocket:
+    allowed-origins:
+      - http://localhost:3000
