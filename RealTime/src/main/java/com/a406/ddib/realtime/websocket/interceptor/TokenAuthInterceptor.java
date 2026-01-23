@@ -31,13 +31,19 @@ public class TokenAuthInterceptor implements HandshakeInterceptor {
         try {
             String tokenId = extractTokenFromRequest(request);
 
-            // TODO: 개발 테스트용 - 토큰 없으면 기본값 사용
+            // TODO: 개발 테스트용 - 토큰 없으면 쿼리 파라미터 또는 기본값 사용
             if (tokenId == null) {
-                log.warn("WebSocket handshake: No token provided, using test defaults");
-                attributes.put(ATTR_USER_ID, 1L);
-                attributes.put(ATTR_PERFORMANCE_ID, 1L);
-                attributes.put(ATTR_OPTION_ID, 1L);
-                attributes.put(ATTR_TOKEN_ID, "test-token");
+                Long userId = extractLongParam(request, "userId", 1L);
+                Long performanceId = extractLongParam(request, "performanceId", 1L);
+                Long optionId = extractLongParam(request, "optionId", 1L);
+
+                log.warn("WebSocket handshake: No token provided, using test mode - userId={}, performanceId={}, optionId={}",
+                        userId, performanceId, optionId);
+
+                attributes.put(ATTR_USER_ID, userId);
+                attributes.put(ATTR_PERFORMANCE_ID, performanceId);
+                attributes.put(ATTR_OPTION_ID, optionId);
+                attributes.put(ATTR_TOKEN_ID, "test-token-" + userId);
                 return true;
             }
 
@@ -85,5 +91,34 @@ public class TokenAuthInterceptor implements HandshakeInterceptor {
         }
 
         return null;
+    }
+
+    private Long extractLongParam(ServerHttpRequest request, String paramName, Long defaultValue) {
+        if (request instanceof ServletServerHttpRequest servletRequest) {
+            String value = servletRequest.getServletRequest().getParameter(paramName);
+            if (value != null) {
+                try {
+                    return Long.parseLong(value);
+                } catch (NumberFormatException e) {
+                    return defaultValue;
+                }
+            }
+        }
+
+        String query = request.getURI().getQuery();
+        if (query != null) {
+            for (String param : query.split("&")) {
+                String[] pair = param.split("=");
+                if (pair.length == 2 && paramName.equals(pair[0])) {
+                    try {
+                        return Long.parseLong(pair[1]);
+                    } catch (NumberFormatException e) {
+                        return defaultValue;
+                    }
+                }
+            }
+        }
+
+        return defaultValue;
     }
 }
