@@ -1,0 +1,7 @@
+package com.a406.ddib.swap.domain.swap.client;
+
+import com.a406.ddib.swap.domain.swap.client.dto.SeatSnapshot;
+
+public interface SnapshotProvider {
+    SeatSnapshot getTicketSnapshot(Long ticketId);
+}
