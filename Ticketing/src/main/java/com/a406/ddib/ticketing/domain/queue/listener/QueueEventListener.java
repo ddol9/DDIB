@@ -1,0 +1,42 @@
+package com.a406.ddib.ticketing.domain.queue.listener;
+
+import java.nio.charset.StandardCharsets;
+
+import org.springframework.data.redis.connection.Message;
+import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.stereotype.Component;
+
+import com.a406.ddib.ticketing.domain.queue.service.QueueService;
+
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Slf4j
+@Component
+@RequiredArgsConstructor
+public class QueueEventListener implements MessageListener {
+
+    private final QueueService queueService;
+
+    @Override
+    public void onMessage(Message message, byte[] pattern) {
+        try {
+            String key = new String(message.getBody(), StandardCharsets.UTF_8);
+            
+            // key format: token:{performanceId}:{userId}:{tokenId}
+            if (key.startsWith("token:")) {
+                String[] parts = key.split(":");
+                // token:{performanceId}:{userId}:{tokenId}
+                if (parts.length >= 4) {
+                    String performanceId = parts[1];
+                    String userId = parts[2];
+                    queueService.userLeft(performanceId, userId)
+                        .doOnError(e -> log.error("Error handling user left for performance {} user {}", performanceId, userId, e))
+                        .subscribe();
+                }
+            }
+        } catch (Exception e) {
+            log.error("Error handling Redis message", e);
+        }
+    }
+}

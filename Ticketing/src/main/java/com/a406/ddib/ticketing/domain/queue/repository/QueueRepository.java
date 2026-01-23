@@ -46,10 +46,36 @@ public class QueueRepository {
         return reactiveRedisTemplate.opsForZSet().removeRangeByScore(key, org.springframework.data.domain.Range.closed(0.0, currentTimestamp));
     }
 
+    // 특정 활성 사용자 제거 (ZSet)
+    public Mono<Long> removeActiveUser(String key, String userId) {
+        return reactiveRedisTemplate.opsForZSet().remove(key, userId);
+    }
+
     // 토큰 저장 (Value Ops)
-    public Mono<Boolean> saveToken(String tokenId, String tokenJson, Duration ttl) {
-        String key = "token:" + tokenId;
+    // token:{performanceId}:{userId}:{tokenId}
+    public Mono<Boolean> saveToken(String performanceId, String tokenId, String userId, String tokenJson, Duration ttl) {
+        String key = "token:" + performanceId + ":" + userId + ":" + tokenId;
         return reactiveRedisTemplate.opsForValue().set(key, tokenJson, ttl);
+    }
+
+    // 사용자 ID로 토큰 ID 매핑 저장
+    public Mono<Boolean> saveUserToken(String userId, String tokenId, Duration ttl) {
+        String key = "user:token:" + userId;
+        return reactiveRedisTemplate.opsForValue().set(key, tokenId, ttl);
+    }
+
+    // 사용자 ID로 토큰 ID 조회
+    public Mono<String> getUserToken(String userId) {
+        String key = "user:token:" + userId;
+        return reactiveRedisTemplate.opsForValue().get(key);
+    }
+
+    // 대기열 키 스캔 (스케줄러용)
+    public Flux<String> scanWaitingQueues() {
+        return reactiveRedisTemplate.scan(org.springframework.data.redis.core.ScanOptions.scanOptions()
+                .match("queue:waiting:performance:*") // TODO: 상수로 관리
+                .count(100)
+                .build());
     }
 
     // TTL 설정
