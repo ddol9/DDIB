@@ -26,6 +26,9 @@ spring:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
 
+ticketing:
+  base-url: ${TICKETING_BASE_URL:}
+
 server:
   port: ${SERVER_PORT:8083}
 
