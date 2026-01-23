@@ -47,7 +47,7 @@ public class QueueIntegrationTest {
         Thread.sleep(12000);
 
         // 3. 활성 유저 수 확인 (1000명이어야 함)
-        Long activeCount = queueRepository.countActiveUsers("queue:active:performance:" + PERFORMANCE_ID).block();
+        Long activeCount = queueRepository.countActiveTokens(PERFORMANCE_ID).block();
         System.out.println("Active Users: " + activeCount);
         assertThat(activeCount).isEqualTo(1000L);
 
@@ -66,15 +66,15 @@ public class QueueIntegrationTest {
         System.out.println("Deleting token for user-1: " + token);
 
         // 토큰 키 삭제 (DEL 이벤트 발생)
-        // 키 포맷: token:{performanceId}:{userId}:{tokenId}
-        String tokenKey = "token:" + PERFORMANCE_ID + ":" + userId + ":" + token;
+        // 키 포맷: performance:{performanceId}:token:{tokenId}
+        String tokenKey = "performance:" + PERFORMANCE_ID + ":token:" + token;
         reactiveRedisTemplate.opsForValue().delete(tokenKey).block();
 
         // 6. 리스너가 반응하고 대기열에서 1명을 추가할 시간을 줌
         Thread.sleep(2000);
 
         // 7. 활성 유저 수 재확인 (여전히 1000명이어야 함 - 1명 나가고 1명 들어옴)
-        activeCount = queueRepository.countActiveUsers("queue:active:performance:" + PERFORMANCE_ID).block();
+        activeCount = queueRepository.countActiveTokens(PERFORMANCE_ID).block();
         System.out.println("Active Users after exit: " + activeCount);
         assertThat(activeCount).isEqualTo(1000L);
 

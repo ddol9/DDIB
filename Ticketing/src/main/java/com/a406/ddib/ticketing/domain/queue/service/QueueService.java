@@ -64,9 +64,9 @@ public class QueueService {
     }
 
     // Redis Event Listener에 의해 호출: 사용자 퇴장 시 (토큰 만료/삭제)
-    public Mono<Void> userLeft(String performanceId, String userId) {
-        String activeKey = "queue:active:performance:" + performanceId;
-        return queueRepository.removeActiveUser(activeKey, userId)
+    // 또는 결제 완료 후 수동 호출
+    public Mono<Void> userLeft(String performanceId, String tokenId) {
+        return queueRepository.deleteToken(performanceId, tokenId)
                 .then(replenishOne(performanceId));
     }
 
@@ -91,16 +91,11 @@ public class QueueService {
 
     private Mono<Void> processTokenIssuance(String performanceId, long maxCount) {
         String waitingKey = "queue:waiting:performance:" + performanceId;
-        String activeKey = "queue:active:performance:" + performanceId;
-        long MAX_ACTIVE_USERS = 1000L; // TODO: 상수로 이동 (Constant or Properties)
+        // Active Key(ZSet) is deprecated. Use Token Count.
+        long MAX_ACTIVE_USERS = 1000L; 
 
-        // 1. 만료된 활성 유저 제거 (Redis TTL과 Keyspace Notification으로 자동 처리되지만 이중 안전장치로 유지 가능.
-        // 여기서는 Scheduler가 호출할 때마다 만료 정리를 할 수도 있지만, Keyspace Notification에 의존한다면 생략 가능.
-        // 안전을 위해 유지합니다.)
-        double now = System.currentTimeMillis();
-
-        return queueRepository.removeExpiredActiveUsers(activeKey, now)
-                .then(queueRepository.countActiveUsers(activeKey))
+        // 1. 활성 토큰 수 확인 (Scan)
+        return queueRepository.countActiveTokens(performanceId)
                 .flatMap(currentActiveCount -> {
                     long availableSlots = MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
@@ -113,14 +108,12 @@ public class QueueService {
 
                                     String tokenId = java.util.UUID.randomUUID().toString();
                                     long createdAt = System.currentTimeMillis();
-                                    String tokenJson = String.format("{\"userId\":\"%s\",\"performanceId\":\"%s\",\"createdAt\":%d}", userId, performanceId, createdAt);
+                                    String tokenJson = String.format("{\"userId\":\"%s\",\"createdAt\":%d}", userId, createdAt);
                                     
                                     // 5분 후 만료
-                                    double expireTime = now + (5 * 60 * 1000); 
-
-                                    return queueRepository.saveToken(performanceId, tokenId, userId, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserToken(userId, tokenId, Duration.ofMinutes(5)))
-                                            .then(queueRepository.registerActiveUser(activeKey, userId, expireTime));
+                                    return queueRepository.saveToken(performanceId, tokenId, tokenJson, Duration.ofMinutes(5))
+                                            .then(queueRepository.saveUserToken(userId, tokenId, Duration.ofMinutes(5)));
+                                            // .then(queueRepository.registerActiveUser(activeKey, userId, expireTime)); // Deprecated
                                 })
                                 .then();
                     }

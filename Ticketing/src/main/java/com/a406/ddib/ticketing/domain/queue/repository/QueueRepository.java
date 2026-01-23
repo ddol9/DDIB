@@ -30,32 +30,33 @@ public class QueueRepository {
         return reactiveRedisTemplate.opsForZSet().popMin(key, count);
     }
 
-    // 활성 사용자 수 조회 (ZSet Card)
-    public Mono<Long> countActiveUsers(String key) {
-        return reactiveRedisTemplate.opsForZSet().size(key);
+    // 활성 사용자 수 조회 (Active Token 개수 Scan)
+    public Mono<Long> countActiveTokens(String performanceId) {
+        // performance:{performanceId}:token:* 패턴 매칭
+        String pattern = "performance:" + performanceId + ":token:*";
+        // keys는 블로킹이므로 scan 사용 권장.
+        // ReactiveRedisTemplate에서 scan을 사용하여 개수를 센다.
+        // 1000개 내외이므로 성능상 큰 무리는 없음.
+        return reactiveRedisTemplate.scan(org.springframework.data.redis.core.ScanOptions.scanOptions()
+                .match(pattern)
+                .count(1000)
+                .build())
+                .count();
     }
 
-    // 활성 사용자 등록 (ZSet)
-    public Mono<Boolean> registerActiveUser(String key, String userId, double expireTimestamp) {
-        return reactiveRedisTemplate.opsForZSet().add(key, userId, expireTimestamp);
-    }
 
-    // 만료된 활성 사용자 제거 (ZSet)
-    public Mono<Long> removeExpiredActiveUsers(String key, double currentTimestamp) {
-        // score(만료 시간)가 현재 시간보다 작거나 같은 멤버 제거
-        return reactiveRedisTemplate.opsForZSet().removeRangeByScore(key, org.springframework.data.domain.Range.closed(0.0, currentTimestamp));
-    }
-
-    // 특정 활성 사용자 제거 (ZSet)
-    public Mono<Long> removeActiveUser(String key, String userId) {
-        return reactiveRedisTemplate.opsForZSet().remove(key, userId);
-    }
 
     // 토큰 저장 (Value Ops)
-    // token:{performanceId}:{userId}:{tokenId}
-    public Mono<Boolean> saveToken(String performanceId, String tokenId, String userId, String tokenJson, Duration ttl) {
-        String key = "token:" + performanceId + ":" + userId + ":" + tokenId;
+    // performance:{performanceId}:token:{tokenId}
+    public Mono<Boolean> saveToken(String performanceId, String tokenId, String tokenJson, Duration ttl) {
+        String key = "performance:" + performanceId + ":token:" + tokenId;
         return reactiveRedisTemplate.opsForValue().set(key, tokenJson, ttl);
+    }
+
+    // 토큰 삭제 (수동 삭제용)
+    public Mono<Boolean> deleteToken(String performanceId, String tokenId) {
+        String key = "performance:" + performanceId + ":token:" + tokenId;
+        return reactiveRedisTemplate.opsForValue().delete(key);
     }
 
     // 사용자 ID로 토큰 ID 매핑 저장

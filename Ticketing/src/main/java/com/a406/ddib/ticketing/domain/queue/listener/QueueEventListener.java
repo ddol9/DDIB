@@ -23,15 +23,15 @@ public class QueueEventListener implements MessageListener {
         try {
             String key = new String(message.getBody(), StandardCharsets.UTF_8);
             
-            // key format: token:{performanceId}:{userId}:{tokenId}
-            if (key.startsWith("token:")) {
+            // key format: performance:{performanceId}:token:{tokenId}
+            if (key.startsWith("performance:")) {
                 String[] parts = key.split(":");
-                // token:{performanceId}:{userId}:{tokenId}
+                // performance:{performanceId}:token:{tokenId}
                 if (parts.length >= 4) {
                     String performanceId = parts[1];
-                    String userId = parts[2];
-                    queueService.userLeft(performanceId, userId)
-                        .doOnError(e -> log.error("Error handling user left for performance {} user {}", performanceId, userId, e))
+                    String tokenId = parts[3];
+                    queueService.userLeft(performanceId, tokenId)
+                        .doOnError(e -> log.error("Error handling user left for performance {} user {}", performanceId, e))
                         .subscribe();
                 }
             }
