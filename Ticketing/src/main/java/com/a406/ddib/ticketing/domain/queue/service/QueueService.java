@@ -31,14 +31,15 @@ public class QueueService {
         String waitingKey = "queue:waiting:performance:" + performanceId;
 
         return Flux.interval(Duration.ofSeconds(3))
+                // flatMap 메서드 : 입력받은 데이터를 바탕으로 새로운 비동기 스트림(Mono|Flux)을 생성하고, 그 결과들을 하나의 스트림으로 합침
                 .flatMap(tick -> {
-                    return queueRepository.getUserToken(userId) // 이미 발급된 토큰이 있는지 확인
+                    return queueRepository.getUserToken(userId) // 1. 발급된 토큰이 있으면, 토큰 전달(rank = 0)
                             .map(token -> QueueStatusResponse.builder()
-                                    .rank(0L) // 0 means active
+                                    .rank(0L)
                                     .token(token)
-                                    .build()) // 토큰 발급 -> 클라이언트 전달
-                            .switchIfEmpty(
-                                    // 2. 대기열에서의 순번 조회
+                                    .build())
+                            // switchIfEmpty 메서드 : 상위 스트림이 데이터를 하나도 발행하지 않고 종료(onComplete)되었을 때, 미리 준비한 다른 스트림으로 갈아탄다
+                            .switchIfEmpty( // 2. 토큰이 없다면 랭크 계산
                                     queueRepository.getRank(waitingKey, userId)
                                             .map(rank -> {
                                                 long displayRank = rank + 1;
@@ -46,12 +47,13 @@ public class QueueService {
                                                         .rank(displayRank)
                                                         .build();
                                             })
-                                            // 대기열에 없는 경우
+                                            // 2-1. 대기열에 없는 경우(rank = -1)
                                             .switchIfEmpty(Mono.just(QueueStatusResponse.builder()
                                                     .rank(-1L)
                                                     .build()))
                             );
                 })
+                // 조회된 상태를 SSE 패키지에 담기
                 .map(status -> ServerSentEvent.<QueueStatusResponse>builder()
                         .data(status)
                         .event("queue-status")
