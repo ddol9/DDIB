@@ -1,5 +1,6 @@
 package com.a406.ddib.swap.domain.swap.controller;
 
+import com.a406.ddib.swap.domain.swap.docs.SwapApiDocs;
 import com.a406.ddib.swap.domain.swap.entity.SwapStatus;
 import com.a406.ddib.swap.domain.swap.service.SwapToggleService;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapToggleResponse;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 @RestController
 @RequestMapping("/api/swap")
+@SwapApiDocs.SwapTag
 public class SwapToggleController {
 
     private final SwapToggleService swapToggleService;
@@ -23,11 +25,13 @@ public class SwapToggleController {
     }
 
     @PostMapping("/{ticketId}/{status}")
+    @SwapApiDocs.Toggle
     public ResponseEntity<SwapToggleResponse> toggle(
             @PathVariable Long ticketId,
             @PathVariable String status,
             @UserId Long ownerUserId
     ) {
+        // 문자열을 Enum으로 변환 (잘못된 문자열이면 null 반환)
         SwapStatus swapStatus = SwapStatus.from(status);
         if (swapStatus == null) {
             throw new CustomException(CommonErrorCode.INVALID_REQUEST);
