@@ -37,6 +37,9 @@ deploy-auth:
   rules:
     - when: always
   script: |
+    whoami
+    echo "KUBECONFIG=$KUBECONFIG"
+    ls -l $KUBECONFIG
     echo "Deploying Auth"
     sed -i "s|image:.*auth.*|image: $DOCKERHUB_USERNAME/auth:$IMAGE_TAG|" k8s/auth/04-deployment.yaml
     echo "Set Auth Image"
