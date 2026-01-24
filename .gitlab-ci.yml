@@ -37,6 +37,7 @@ deploy-auth:
     - changes:
         - Auth/**/*
         - k8s/auth/**/*
+        - .gitlab-ci.yml
       when: on_success
     - when: never
   script: |
@@ -100,6 +101,7 @@ deploy-gateway:
     - changes:
         - gateway/**/*
         - k8s/gateway/**/*
+        - .gitlab-ci.yml
       when: on_success
     - when: never
   script: |
