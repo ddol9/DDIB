@@ -1,7 +1,7 @@
 package com.a406.ddib.swap.domain.swap.service;
 
-import com.a406.ddib.swap.domain.swap.client.SnapshotProvider;
-import com.a406.ddib.swap.domain.swap.client.dto.SeatSnapshot;
+import com.a406.ddib.swap.domain.swap.client.TicketingSeatSnapshotProvider;
+import com.a406.ddib.swap.domain.swap.client.dto.TicketingSeatSnapshot;
 import com.a406.ddib.swap.domain.swap.entity.Swap;
 import com.a406.ddib.swap.domain.swap.entity.SwapRequest;
 import com.a406.ddib.swap.domain.swap.entity.SwapRequestStatus;
@@ -21,12 +21,12 @@ public class SwapRequestService {
 
     private final SwapRepository swapRepository;
     private final SwapRequestRepository swapRequestRepository;
-    private final SnapshotProvider snapshotProvider;
+    private final TicketingSeatSnapshotProvider snapshotProvider;
 
     public SwapRequestService(
             SwapRepository swapRepository,
             SwapRequestRepository swapRequestRepository,
-            SnapshotProvider snapshotProvider
+            TicketingSeatSnapshotProvider snapshotProvider
     ) {
         this.swapRepository = swapRepository;
         this.swapRequestRepository = swapRequestRepository;
@@ -69,7 +69,7 @@ public class SwapRequestService {
             throw new SwapException(SwapErrorCode.SWAP_REQUEST_LIMIT_EXCEEDED);
         }
 
-        SeatSnapshot offerSnapshot = snapshotProvider.getTicketSnapshot(offerTicketId);
+        TicketingSeatSnapshot offerSnapshot = snapshotProvider.getTicketSeatSnapshot(offerTicketId);
 
         SwapRequest swapRequest = SwapRequest.create(
                 swap,
