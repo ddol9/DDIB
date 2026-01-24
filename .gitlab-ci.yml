@@ -1,3 +1,10 @@
+workflow:
+  rules:
+    # merge commit이 develop에 들어올 때만
+    - if: '$CI_COMMIT_BRANCH == "develop" && $CI_PIPELINE_SOURCE == "push"'
+      when: always
+    - when: never
+    
 stages:
   - build
   - deploy
