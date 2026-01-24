@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: auth
+  namespace: auth
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: auth
+  template:
+    metadata:
+      labels:
+        app: auth
+    spec:
+      containers:
+        - name: auth
+          image: $DOCKERHUB_USERNAME/auth:$IMAGE_TAG # .gitlab-ci.yml에서 sed로 커밋 SHA 태그로 교체됨
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8081   # 🔴 여기
+          env:
+            - name: KAKAO_CLIENT_ID
+              value: ${KAKAO_CLIENT_ID}
+            - name: KAKAO_CLIENT_SECRET
+              value: ${KAKAO_CLIENT_SECRET}
+            - name: GOOGLE_CLIENT_ID
+              value: ${GOOGLE_CLIENT_ID}
+            - name: GOOGLE_CLIENT_SECRET
+              value: ${GOOGLE_CLIENT_SECRET}
+            - name: JWT_SECRET
+              value: ${JWT_SECRET}
+            - name: AUTH_DB_URL
+              value: ${AUTH_DB_URL}
+            - name: AUTH_DB_USERNAME
+              value: ${AUTH_DB_USERNAME}
+            - name: AUTH_DB_PASSWORD
+              value: ${AUTH_DB_PASSWORD}
+            - name: AUTH_REDIS_HOST
+              value: ${AUTH_REDIS_HOST}
+            - name: AUTH_REDIS_PORT
+              value: ${AUTH_REDIS_PORT}
+
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8081           # 🔴 여기
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8081
+            initialDelaySeconds: 30
+            periodSeconds: 10
+            failureThreshold: 3

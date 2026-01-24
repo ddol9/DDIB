@@ -1,0 +1,84 @@
+stages:
+  - build
+  - deploy
+
+variables:
+  IMAGE_TAG: $CI_COMMIT_SHA
+  KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+
+# =========================
+# BUILD AUTH
+# =========================
+build-auth:
+  stage: build
+  tags:
+    - k3s
+    - docker
+  rules:
+    - when: always
+  script:
+    - echo "Building Auth image from repo source"
+    - ls -al
+    - ls -al Auth
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_PASSWORD"
+    - docker build -t $DOCKERHUB_USERNAME/auth:$IMAGE_TAG Auth
+    - docker push $DOCKERHUB_USERNAME/auth:$IMAGE_TAG
+
+# =========================
+# DEPLOY AUTH
+# =========================
+deploy-auth:
+  stage: deploy
+  tags:
+    - k3s
+    - docker
+  needs:
+    - build-auth
+  rules:
+    - when: always
+  script: |
+    echo "Deploying Auth"
+    sed -i "s|image:.*auth.*|image: $DOCKERHUB_USERNAME/auth:$IMAGE_TAG|" k8s/auth/04-deployment.yaml
+    echo "Set Auth Image"
+    kubectl apply -f k8s/auth/
+    echo "Waiting for Auth Deployment rollout to finish"
+    kubectl rollout status deployment/auth -n auth
+
+# =========================
+# BUILD GATEWAY
+# =========================
+build-gateway:
+  stage: build
+  tags:
+    - k3s
+    - docker
+  rules:
+    - when: always
+  script:
+    - echo "Building Gateway image from repo source"
+    - ls -al
+    - ls -al gateway
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_PASSWORD"
+    - docker build -t $DOCKERHUB_USERNAME/gateway:$IMAGE_TAG gateway
+    - docker push $DOCKERHUB_USERNAME/gateway:$IMAGE_TAG
+
+# =========================
+# DEPLOY GATEWAY
+# =========================
+deploy-gateway:
+  stage: deploy
+  tags:
+    - k3s
+    - docker
+  needs:
+    - build-gateway
+    - deploy-auth
+  rules:
+    - when: always
+  script: |
+    echo "Deploying Gateway"
+    sed -i "s|image:.*gateway.*|image: $DOCKERHUB_USERNAME/gateway:$IMAGE_TAG|" k8s/gateway/03-daemonset.yaml
+    echo "Set Gateway Image"
+    kubectl apply -f k8s/gateway/
+    echo "Waiting for Gateway DaemonSet rollout to finish"
+    kubectl rollout status daemonset/gateway -n gateway
