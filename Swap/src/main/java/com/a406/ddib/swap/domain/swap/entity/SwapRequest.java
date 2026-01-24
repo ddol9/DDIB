@@ -24,7 +24,7 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 @Builder(access = AccessLevel.PROTECTED)
-// 데이터베이스의 swap_request 테이블과 매핑되는 엔티티
+// 교환 요청 단위 엔티티
 public class SwapRequest extends BaseTimeEntity {
 
     @Id
