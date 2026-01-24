@@ -4,7 +4,7 @@ stages:
 
 variables:
   IMAGE_TAG: $CI_COMMIT_SHA
-  KUBECONFIG: /etc/rancher/k3s/k3s.yaml
+  KUBECONFIG: $KUBECONFIG_PATH
 
 # =========================
 # BUILD AUTH
