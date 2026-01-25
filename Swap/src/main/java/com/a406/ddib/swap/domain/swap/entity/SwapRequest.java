@@ -88,4 +88,8 @@ public class SwapRequest extends BaseTimeEntity {
                 .requestStatus(SwapRequestStatus.PENDING)
                 .build();
     }
+
+    public void changeStatus(SwapRequestStatus status) {
+        this.requestStatus = status;
+    }
 }
