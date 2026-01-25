@@ -1,7 +1,6 @@
 package com.a406.ddib.auth.global.jwt;
 
 import com.a406.ddib.auth.global.enums.JwtTokenType;
-import com.a406.ddib.auth.global.enums.Provider;
 import com.a406.ddib.auth.global.enums.Role;
 import com.a406.ddib.auth.global.exception.CustomException;
 import com.a406.ddib.auth.global.exception.ErrorCode;
@@ -34,7 +33,7 @@ public class JwtTokenProvider {
         this.signingKey = buildSigningKey(jwtProperties.secret());
     }
 
-    public JwtTokenPair generateTokenPair(String userId, String name, Role role) {
+    public JwtTokenPair generateTokenPair(Long userId, String name, Role role) {
         String accessToken = createToken(userId, name, role, JwtTokenType.ACCESS,
                 jwtProperties.accessTokenValiditySeconds());
         String refreshToken = createToken(userId, name, role, JwtTokenType.REFRESH,
@@ -42,13 +41,13 @@ public class JwtTokenProvider {
         return new JwtTokenPair(accessToken, refreshToken);
     }
 
-    public String createToken(String userId, String name, Role role, JwtTokenType tokenType, long validitySeconds) {
+    public String createToken(Long userId, String name, Role role, JwtTokenType tokenType, long validitySeconds) {
         Instant now = Instant.now();
         Instant expiry = now.plusSeconds(validitySeconds);
 
         return Jwts.builder()
                 .setIssuer(CLAIM_ISSUER)
-                .setSubject(userId)
+                .setSubject(String.valueOf(userId))
                 .setAudience(CLAIM_AUDIENCE)
                 .setIssuedAt(Date.from(now))
                 .setExpiration(Date.from(expiry))
@@ -81,7 +80,7 @@ public class JwtTokenProvider {
                     claims.getExpiration().toInstant(),
                     claims.getIssuedAt().toInstant(),
                     claims.getId(),
-                    claims.getSubject(), // userId
+                    Long.parseLong(claims.getSubject()), // userId
                     claims.get(CLAIM_NAME, String.class),
                     role,
                     typeStr != null ? JwtTokenType.valueOf(typeStr) : null // tokenType 복원

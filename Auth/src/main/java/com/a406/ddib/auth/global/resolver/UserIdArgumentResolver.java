@@ -19,7 +19,7 @@ public class UserIdArgumentResolver implements HandlerMethodArgumentResolver {
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
         return parameter.hasParameterAnnotation(UserId.class) && 
-               parameter.getParameterType().equals(String.class);
+               parameter.getParameterType().equals(Long.class);
     }
 
     @Override
@@ -33,6 +33,10 @@ public class UserIdArgumentResolver implements HandlerMethodArgumentResolver {
             throw new CustomException(ErrorCode.UNAUTHORIZED_REQUEST);
         }
 
-        return userId;
+        try {
+            return Long.parseLong(userId);
+        } catch (NumberFormatException e) {
+            throw new CustomException(ErrorCode.UNAUTHORIZED_REQUEST);
+        }
     }
 }

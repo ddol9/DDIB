@@ -9,9 +9,9 @@ import org.springframework.stereotype.Repository;
 import java.util.Optional;
 
 @Repository
-public interface UserRepository extends JpaRepository<User, String> {
+public interface UserRepository extends JpaRepository<User, Long> {
 
-    default Optional<UserVO> findByUserId(String userId) {
+    default Optional<UserVO> findByUserId(Long userId) {
         return findById(userId).map(UserVO::from);
     }
 

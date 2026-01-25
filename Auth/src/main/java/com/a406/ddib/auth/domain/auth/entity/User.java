@@ -17,8 +17,9 @@ import java.util.List;
 public class User {
 
     @Id
-    @Column(name = "user_id", length = 255)
-    private String userId;
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "user_id")
+    private Long userId;
 
     @Column(name = "phone_number", length = 255)
     private String phoneNumber;
@@ -38,7 +39,7 @@ public class User {
     private final List<Credential> credentials = new ArrayList<>();
 
     @Builder
-    public User(String userId, String name, Role role, String phoneNumber) {
+    public User(Long userId, String name, Role role, String phoneNumber) {
         this.userId = userId;
         this.name = name;
         this.role = role;
