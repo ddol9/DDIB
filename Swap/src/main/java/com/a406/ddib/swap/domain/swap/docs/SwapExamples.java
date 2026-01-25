@@ -17,7 +17,7 @@ public final class SwapExamples {
             {
               "targetTicketId": 1001,
               "offerTicketId": 2001,
-              "message": "교환 요청합니다."
+              "message": "좌석 변경 가능할까요?"
             }
             """;
 
@@ -59,7 +59,7 @@ public final class SwapExamples {
                 "offerSeatType": "S",
                 "offerSeatPrice": 110000,
                 "requestStatus": "PENDING",
-                "offerMessage": "교환 요청합니다."
+                "offerMessage": "좌석 변경 가능할까요?"
               }
             ]
             """;
@@ -70,10 +70,24 @@ public final class SwapExamples {
             }
             """;
 
-    public static final String ACTION_RESPONSE = """
+    public static final String ACTION_ACCEPT_RESPONSE = """
+            {
+              "requestId": 10,
+              "requestStatus": "ACCEPTED"
+            }
+            """;
+
+    public static final String ACTION_REJECT_RESPONSE = """
             {
               "requestId": 10,
               "requestStatus": "REJECTED"
+            }
+            """;
+
+    public static final String ACTION_CANCEL_RESPONSE = """
+            {
+              "requestId": 10,
+              "requestStatus": "CANCELED"
             }
             """;
 }
