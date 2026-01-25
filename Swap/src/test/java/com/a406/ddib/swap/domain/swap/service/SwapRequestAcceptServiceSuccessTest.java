@@ -43,6 +43,9 @@ class SwapRequestAcceptServiceSuccessTest {
     private SwapRequestActionService swapRequestActionService;
 
     @Autowired
+    private SwapRequestService swapRequestService;
+
+    @Autowired
     private SwapRepository swapRepository;
 
     @Autowired
@@ -178,5 +181,66 @@ class SwapRequestAcceptServiceSuccessTest {
         assertThat(failureCodes).containsExactly(SwapErrorCode.SWAP_ALREADY_COMPLETED);
         Swap reloaded = swapRepository.findById(swap.getSwapId()).orElseThrow();
         assertThat(reloaded.getAcceptedRequestId()).isIn(first.getSwapRequestId(), second.getSwapRequestId());
+    }
+
+    @Test
+    void should_swap_owner_and_move_received_summary() {
+        Swap targetSwap = swapRepository.save(Swap.create(301L, 10L, SwapStatus.OPEN));
+        SwapRequest acceptedRequest = swapRequestRepository.save(SwapRequest.create(
+                targetSwap,
+                301L,
+                1L,
+                4001L,
+                20L,
+                "A-10",
+                "R",
+                100000,
+                null
+        ));
+        SwapRequest remainingRequest = swapRequestRepository.save(SwapRequest.create(
+                targetSwap,
+                301L,
+                1L,
+                4002L,
+                21L,
+                "A-11",
+                "R",
+                100000,
+                null
+        ));
+
+        Swap offerSwap = swapRepository.save(Swap.create(4001L, 20L, SwapStatus.OPEN));
+        swapRequestRepository.save(SwapRequest.create(
+                offerSwap,
+                4001L,
+                1L,
+                5001L,
+                30L,
+                "B-1",
+                "S",
+                90000,
+                null
+        ));
+
+        swapRequestActionService.accept(
+                targetSwap.getSwapId(),
+                acceptedRequest.getSwapRequestId(),
+                10L
+        );
+
+        Swap updatedTargetSwap = swapRepository.findById(targetSwap.getSwapId()).orElseThrow();
+        Swap updatedOfferSwap = swapRepository.findById(offerSwap.getSwapId()).orElseThrow();
+
+        assertThat(updatedTargetSwap.getOwnerUserId()).isEqualTo(20L);
+        assertThat(updatedOfferSwap.getOwnerUserId()).isEqualTo(10L);
+
+        assertThat(swapRequestService.getReceivedSummary(10L))
+                .anyMatch(summary -> summary.swapId().equals(updatedOfferSwap.getSwapId())
+                        && summary.pendingCount() == 1);
+
+        assertThat(swapRequestService.getReceivedSummary(20L))
+                .anyMatch(summary -> summary.swapId().equals(updatedTargetSwap.getSwapId())
+                        && summary.pendingCount() == 1
+                        && summary.hasPending());
     }
 }
