@@ -6,12 +6,13 @@ import com.a406.ddib.swap.domain.swap.entity.SwapRequestStatus;
 import com.a406.ddib.swap.domain.swap.entity.SwapStatus;
 import com.a406.ddib.swap.domain.swap.repository.SwapRepository;
 import com.a406.ddib.swap.domain.swap.repository.SwapRequestRepository;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
+import jakarta.persistence.EntityManager;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.data.domain.Page;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.TestPropertySource;
 import org.springframework.transaction.annotation.Transactional;
@@ -39,12 +40,15 @@ class SwapRequestQueryServiceTest {
     @Autowired
     private SwapRequestRepository swapRequestRepository;
 
+    @Autowired
+    private EntityManager entityManager;
+
     @Test
-    void should_return_received_requests_for_owner() {
+    void should_return_received_summary_for_owner() {
         Swap ownerSwap = swapRepository.save(Swap.create(101L, 10L, SwapStatus.OPEN));
         Swap otherSwap = swapRepository.save(Swap.create(202L, 99L, SwapStatus.OPEN));
 
-        SwapRequest first = swapRequestRepository.save(SwapRequest.create(
+        swapRequestRepository.save(SwapRequest.create(
                 ownerSwap,
                 101L,
                 1L,
@@ -67,19 +71,18 @@ class SwapRequestQueryServiceTest {
                 null
         ));
 
-        Page<SwapRequestListItem> page = swapRequestService.getReceived(10L, 0, 20);
-        List<SwapRequestListItem> content = page.getContent();
+        List<SwapReceivedSummaryItem> summary = swapRequestService.getReceivedSummary(10L);
 
-        assertThat(content).hasSize(1);
-        assertThat(content.get(0).swapId()).isEqualTo(ownerSwap.getSwapId());
-        assertThat(content.get(0).requestId()).isEqualTo(first.getSwapRequestId());
+        assertThat(summary).hasSize(1);
+        assertThat(summary.get(0).swapId()).isEqualTo(ownerSwap.getSwapId());
+        assertThat(summary.get(0).pendingCount()).isEqualTo(1);
     }
 
     @Test
-    void should_return_received_sorted_by_request_id_desc() {
+    void should_return_received_summary_only_pending() {
         Swap ownerSwap = swapRepository.save(Swap.create(103L, 10L, SwapStatus.OPEN));
 
-        SwapRequest older = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest pending = swapRequestRepository.save(SwapRequest.create(
                 ownerSwap,
                 103L,
                 1L,
@@ -90,7 +93,7 @@ class SwapRequestQueryServiceTest {
                 100000,
                 null
         ));
-        SwapRequest newer = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest rejected = swapRequestRepository.save(SwapRequest.create(
                 ownerSwap,
                 103L,
                 1L,
@@ -101,13 +104,14 @@ class SwapRequestQueryServiceTest {
                 100000,
                 null
         ));
+        updateRequestStatus(rejected.getSwapRequestId(), SwapRequestStatus.REJECTED);
 
-        Page<SwapRequestListItem> page = swapRequestService.getReceived(10L, 0, 20);
-        List<SwapRequestListItem> content = page.getContent();
+        List<SwapReceivedSummaryItem> summary = swapRequestService.getReceivedSummary(10L);
 
-        assertThat(content).hasSize(2);
-        assertThat(content.get(0).requestId()).isEqualTo(newer.getSwapRequestId());
-        assertThat(content.get(1).requestId()).isEqualTo(older.getSwapRequestId());
+        assertThat(summary).hasSize(1);
+        assertThat(summary.get(0).pendingCount()).isEqualTo(1);
+        assertThat(summary.get(0).hasPending()).isTrue();
+        assertThat(pending.getSwapRequestId()).isNotNull();
     }
 
     @Test
@@ -138,19 +142,18 @@ class SwapRequestQueryServiceTest {
                 "offer"
         ));
 
-        Page<SwapRequestListItem> page = swapRequestService.getSent(30L, 0, 20);
-        List<SwapRequestListItem> content = page.getContent();
+        List<SwapRequestListItem> list = swapRequestService.getSent(30L);
 
-        assertThat(content).hasSize(1);
-        assertThat(content.get(0).requestId()).isEqualTo(sent.getSwapRequestId());
-        assertThat(content.get(0).offerUserId()).isEqualTo(30L);
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).requestId()).isEqualTo(sent.getSwapRequestId());
+        assertThat(list.get(0).offerUserId()).isEqualTo(30L);
     }
 
     @Test
-    void should_return_sent_sorted_by_request_id_desc() {
+    void should_not_include_canceled_in_sent_list() {
         Swap targetSwap = swapRepository.save(Swap.create(106L, 10L, SwapStatus.OPEN));
 
-        SwapRequest older = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest canceled = swapRequestRepository.save(SwapRequest.create(
                 targetSwap,
                 106L,
                 1L,
@@ -161,23 +164,23 @@ class SwapRequestQueryServiceTest {
                 90000,
                 null
         ));
-        SwapRequest newer = swapRequestRepository.save(SwapRequest.create(
-                targetSwap,
-                106L,
-                1L,
-                6002L,
-                40L,
-                "D-2",
-                "A",
-                90000,
-                null
-        ));
+        updateRequestStatus(canceled.getSwapRequestId(), SwapRequestStatus.CANCELED);
 
-        Page<SwapRequestListItem> page = swapRequestService.getSent(40L, 0, 20);
-        List<SwapRequestListItem> content = page.getContent();
+        List<SwapRequestListItem> list = swapRequestService.getSent(40L);
 
-        assertThat(content).hasSize(2);
-        assertThat(content.get(0).requestId()).isEqualTo(newer.getSwapRequestId());
-        assertThat(content.get(1).requestId()).isEqualTo(older.getSwapRequestId());
+        assertThat(list).isEmpty();
+    }
+
+    private void updateRequestStatus(Long requestId, SwapRequestStatus status) {
+        entityManager.createQuery("""
+                        update SwapRequest r
+                        set r.requestStatus = :status
+                        where r.swapRequestId = :requestId
+                        """)
+                .setParameter("status", status)
+                .setParameter("requestId", requestId)
+                .executeUpdate();
+        entityManager.flush();
+        entityManager.clear();
     }
 }

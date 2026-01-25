@@ -11,10 +11,9 @@ import com.a406.ddib.swap.domain.swap.exception.SwapException;
 import com.a406.ddib.swap.domain.swap.repository.SwapRepository;
 import com.a406.ddib.swap.domain.swap.repository.SwapRequestRepository;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
-import org.springframework.data.domain.Page;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -96,14 +95,12 @@ public class SwapRequestService {
     }
 
     @Transactional(readOnly = true)
-    public Page<SwapRequestListItem> getReceived(Long ownerUserId, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return swapRequestRepository.findReceivedRequests(ownerUserId, pageable);
+    public List<SwapReceivedSummaryItem> getReceivedSummary(Long ownerUserId) {
+        return swapRequestRepository.findReceivedSummary(ownerUserId);
     }
 
     @Transactional(readOnly = true)
-    public Page<SwapRequestListItem> getSent(Long offerOwnerUserId, int page, int size) {
-        Pageable pageable = PageRequest.of(page, size);
-        return swapRequestRepository.findSentRequests(offerOwnerUserId, pageable);
+    public List<SwapRequestListItem> getSent(Long offerOwnerUserId) {
+        return swapRequestRepository.findSentRequests(offerOwnerUserId);
     }
 }
