@@ -2,6 +2,7 @@ package com.a406.ddib.ticketing.domain.queue.service;
 
 import java.time.Duration;
 
+import com.a406.ddib.ticketing.domain.queue.model.constant.QueueConstants;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 
@@ -60,13 +61,12 @@ public class QueueService {
                         .build());
     }
 
-    // 스케줄러에 의해 호출: 초당 100명씩 입장 시도
+    // 스케줄러에 의해 호출: 초당 100명씩 입장 시도(토큰 발생)
     public Mono<Void> issueTokens(String performanceId) {
         return processTokenIssuance(performanceId, 100);
     }
 
-    // Redis Event Listener에 의해 호출: 사용자 퇴장 시 (토큰 만료/삭제)
-    // 또는 결제 완료 후 수동 호출
+    // Redis Event Listener에 의해 호출: 사용자 퇴장 시 (토큰 만료/삭제) 또는 결제 완료 후 수동 호출
     public Mono<Void> userLeft(String performanceId, String tokenId) {
         return queueRepository.deleteToken(performanceId, tokenId)
                 .then(replenishOne(performanceId));
@@ -93,13 +93,11 @@ public class QueueService {
 
     private Mono<Void> processTokenIssuance(String performanceId, long maxCount) {
         String waitingKey = "queue:waiting:performance:" + performanceId;
-        // Active Key(ZSet) is deprecated. Use Token Count.
-        long MAX_ACTIVE_USERS = 1000L; 
 
         // 1. 활성 토큰 수 확인 (Scan)
         return queueRepository.countActiveTokens(performanceId)
                 .flatMap(currentActiveCount -> {
-                    long availableSlots = MAX_ACTIVE_USERS - currentActiveCount;
+                    long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
 
                     if (countToIssue > 0) {
@@ -113,9 +111,8 @@ public class QueueService {
                                     String tokenJson = String.format("{\"userId\":\"%s\",\"createdAt\":%d}", userId, createdAt);
                                     
                                     // 5분 후 만료
-                                    return queueRepository.saveToken(performanceId, tokenId, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserToken(userId, tokenId, Duration.ofMinutes(5)));
-                                            // .then(queueRepository.registerActiveUser(activeKey, userId, expireTime)); // Deprecated
+                                    return queueRepository.saveToken(performanceId, tokenId, tokenJson, Duration.ofMinutes(QueueConstants.ACTIVE_USER_TIMEOUT))
+                                            .then(queueRepository.saveUserToken(userId, tokenId, Duration.ofMinutes(QueueConstants.ACTIVE_USER_TIMEOUT)));
                                 })
                                 .then();
                     }

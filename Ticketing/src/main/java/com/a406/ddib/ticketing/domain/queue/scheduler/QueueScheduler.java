@@ -1,5 +1,6 @@
 package com.a406.ddib.ticketing.domain.queue.scheduler;
 
+import com.a406.ddib.ticketing.domain.queue.service.QueueService;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -14,7 +15,7 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class QueueScheduler {
 
-    private final com.a406.ddib.ticketing.domain.queue.service.QueueService queueService;
+    private final QueueService queueService;
 
     @Scheduled(fixedRate = QueueConstants.SCHEDULER_RATE)
     public void scheduleQueue() {
