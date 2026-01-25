@@ -1,12 +1,13 @@
 package com.a406.ddib.swap.domain.swap.docs;
 
 import com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestCreateRequest;
-import com.a406.ddib.swap.domain.swap.docs.dto.SwapRequestListPageResponse;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapToggleResponse;
 import com.a406.ddib.swap.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
@@ -72,15 +73,13 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "받은 교환 요청 목록 조회",
-            description = "현재 소유한 티켓 기준으로 받은 교환 요청 목록을 페이지 형태로 조회합니다."
+            summary = "받은 교환 요청 요약 조회",
+            description = "현재 소유한 티켓 기준으로 받은 교환 요청 요약을 조회합니다."
     )
-    @Parameter(name = "page", description = "페이지 번호 (0부터 시작)", example = "0")
-    @Parameter(name = "size", description = "페이지 크기", example = "20")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
-                    content = @Content(schema = @Schema(implementation = SwapRequestListPageResponse.class),
-                            examples = @ExampleObject(value = SwapExamples.LIST_ITEM))),
+                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = SwapReceivedSummaryItem.class)),
+                            examples = @ExampleObject(value = SwapExamples.RECEIVED_SUMMARY))),
             @ApiResponse(responseCode = "400", description = "잘못된 요청",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
@@ -91,14 +90,12 @@ public final class SwapApiDocs {
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
             summary = "보낸 교환 요청 목록 조회",
-            description = "본인이 보낸 교환 요청 목록을 페이지 형태로 조회합니다."
+            description = "본인이 보낸 교환 요청 목록을 조회합니다."
     )
-    @Parameter(name = "page", description = "페이지 번호 (0부터 시작)", example = "0")
-    @Parameter(name = "size", description = "페이지 크기", example = "20")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
-                    content = @Content(schema = @Schema(implementation = SwapRequestListPageResponse.class),
-                            examples = @ExampleObject(value = SwapExamples.LIST_ITEM))),
+                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = SwapRequestListItem.class)),
+                            examples = @ExampleObject(value = SwapExamples.SENT_LIST))),
             @ApiResponse(responseCode = "400", description = "잘못된 요청",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
