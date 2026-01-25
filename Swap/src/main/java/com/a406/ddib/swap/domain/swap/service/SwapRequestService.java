@@ -11,6 +11,9 @@ import com.a406.ddib.swap.domain.swap.exception.SwapException;
 import com.a406.ddib.swap.domain.swap.repository.SwapRepository;
 import com.a406.ddib.swap.domain.swap.repository.SwapRequestRepository;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
+import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -89,5 +92,15 @@ public class SwapRequestService {
                 saved.getSwapRequestId(),
                 saved.getRequestStatus()
         );
+    }
+
+    @Transactional(readOnly = true)
+    public List<SwapReceivedSummaryItem> getReceivedSummary(Long ownerUserId) {
+        return swapRequestRepository.findReceivedSummary(ownerUserId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SwapRequestListItem> getSent(Long offerOwnerUserId) {
+        return swapRequestRepository.findSentRequests(offerOwnerUserId);
     }
 }

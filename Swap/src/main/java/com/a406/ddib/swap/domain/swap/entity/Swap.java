@@ -32,7 +32,7 @@ public class Swap extends BaseTimeEntity {
     @Column(name = "performance_id")
     private Long performanceId;
 
-    // 어떤 티켓에 대한 교환 정보인지
+    // 요청을 받는 대상 티켓
     @Column(name = "ticket_id", nullable = false, unique = true)
     private Long ticketId;
 
@@ -66,8 +66,7 @@ public class Swap extends BaseTimeEntity {
                 .build();
     }
 
-    // 상태 변경 비즈니스 로직
-    // 단순히 Setter를 열어두는 대신, 상태를 바꿀 때는 사용자(Owner) 정보도 같이 확인/변경해야 한다는 도메인 규칙
+    // 토글은 상태만 변경한다.
     public void changeStatus(SwapStatus status) {
         this.status = status;
     }
