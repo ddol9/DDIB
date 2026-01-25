@@ -66,8 +66,13 @@ public class Swap extends BaseTimeEntity {
                 .build();
     }
 
-    // 토글은 상태만 변경한다.
+    // 토글은 상태만 변경
     public void changeStatus(SwapStatus status) {
         this.status = status;
+    }
+
+    public void acceptRequest(Long requestId) {
+        this.acceptedRequestId = requestId;
+        this.completedAt = LocalDateTime.now();
     }
 }

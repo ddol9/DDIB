@@ -78,6 +78,23 @@ public class SwapRequestController {
         return ResponseEntity.ok(response);
     }
 
+    // 요청 수락 API
+    @PatchMapping("/{swapId}/accept")
+    @SwapApiDocs.AcceptRequest
+    public ResponseEntity<SwapRequestActionResponse> accept(
+            @PathVariable Long swapId,
+            @RequestBody SwapRequestActionRequest request,
+            @UserId Long currentUserId
+    ) {
+        validateActionRequest(request);
+        SwapRequestActionResponse response = swapRequestActionService.accept(
+                swapId,
+                request.requestId(),
+                currentUserId
+        );
+        return ResponseEntity.ok(response);
+    }
+
     // 요청 거절 API
     @PatchMapping("/{swapId}/reject")
     @SwapApiDocs.RejectRequest
@@ -119,3 +136,4 @@ public class SwapRequestController {
         }
     }
 }
+
