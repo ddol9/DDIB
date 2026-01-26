@@ -3,11 +3,14 @@ kind: Service
 metadata:
   name: payment
   namespace: payment
+  labels:
+    app: payment
 spec:
   selector:
     app: payment
   ports:
-    - port: 8084
+    - name: http
+      port: 8084
       targetPort: 8084
 
   

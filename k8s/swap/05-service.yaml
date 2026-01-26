@@ -3,11 +3,14 @@ kind: Service
 metadata:
   name: swap
   namespace: swap
+  labels:
+    app: swap
 spec:
   selector:
     app: swap
   ports:
-    - port: 8083
+    - name: http
+      port: 8083
       targetPort: 8083
 
   
