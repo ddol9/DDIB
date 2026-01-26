@@ -31,5 +31,5 @@ public interface AuthApiDocs {
 
     @Operation(summary = "로그아웃", description = "Refresh Token을 제거하여 로그아웃 처리합니다.")
     @ApiDoc(summary = "로그아웃", description = "Refresh Token을 제거하여 로그아웃 처리합니다.", responseSchema = Void.class)
-    ResponseEntity<Void> logout(@UserId String userId);
+    ResponseEntity<Void> logout(@UserId Long userId);
 }

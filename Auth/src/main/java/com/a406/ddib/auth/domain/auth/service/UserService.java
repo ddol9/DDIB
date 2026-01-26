@@ -19,7 +19,7 @@ public class UserService {
 
     private final UserRepository userRepository;
 
-    public UserVO getByUserId(String userId) {
+    public UserVO getByUserId(Long userId) {
         return userRepository.findById(userId)
                 .map(UserVO::from)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
@@ -27,7 +27,7 @@ public class UserService {
 
     /** 회원정보 수정 */
     @Transactional
-    public UserVO updateUser(String userId, String nickname) {
+    public UserVO updateUser(Long userId, String nickname) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
 
@@ -38,7 +38,7 @@ public class UserService {
 
     /** 회원 탈퇴 */
     @Transactional
-    public void deleteUser(String userId) {
+    public void deleteUser(Long userId) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
         userRepository.delete(user);

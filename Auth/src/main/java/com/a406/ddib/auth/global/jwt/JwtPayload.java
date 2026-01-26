@@ -14,7 +14,7 @@ public record JwtPayload(
         Instant issuedAt,
         String jti,
 
-        String userId,
+        Long userId,
         String name,
         Role role,
         JwtTokenType tokenType

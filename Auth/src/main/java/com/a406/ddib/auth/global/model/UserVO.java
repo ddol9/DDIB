@@ -4,15 +4,13 @@ import com.a406.ddib.auth.domain.auth.entity.User;
 import com.a406.ddib.auth.global.enums.Role;
 import lombok.Builder;
 import lombok.Getter;
-import lombok.Setter;
 
 import java.time.LocalDateTime;
-import java.util.Date;
 
 @Getter
 @Builder
 public class UserVO {
-    String userId;
+    Long userId;
     String phoneNumber;
     String name;
     Role role;

@@ -14,15 +14,15 @@ public class TokenStore {
     private final RedisTemplate<String, String> redisTemplate;
     private final RedisKeyProperties redisKeyProperties;
 
-    public void saveRefreshToken(String userId, String refreshToken, long ttlSeconds) {
+    public void saveRefreshToken(Long userId, String refreshToken, long ttlSeconds) {
         redisTemplate.opsForValue().set(refreshKey(userId), refreshToken, Duration.ofSeconds(ttlSeconds));
     }
 
-    public String getRefreshToken(String userId) {
+    public String getRefreshToken(Long userId) {
         return redisTemplate.opsForValue().get(refreshKey(userId));
     }
 
-    public void deleteRefreshToken(String userId) {
+    public void deleteRefreshToken(Long userId) {
         redisTemplate.delete(refreshKey(userId));
     }
 
@@ -34,8 +34,8 @@ public class TokenStore {
         return Boolean.TRUE.equals(redisTemplate.hasKey(blacklistKey(tokenId)));
     }
 
-    private String refreshKey(String userId) {
-        return redisKeyProperties.refresh().replace("{userId}", userId);
+    private String refreshKey(Long userId) {
+        return redisKeyProperties.refresh().replace("{userId}", String.valueOf(userId));
     }
 
     private String blacklistKey(String tokenId) {

@@ -25,21 +25,21 @@ public class UserController implements UserApiDocs {
     private final UserService userService;
 
     @GetMapping("/me")
-    public UserResponse me(@UserId String userId) {
+    public UserResponse me(@UserId Long userId) {
         UserVO user = userService.getByUserId(userId);
         return UserResponse.from(user);
     }
 
     @Override
     @PatchMapping("/me")
-    public UserResponse update(@UserId String userId, @RequestBody UserUpdateRequest request) {
+    public UserResponse update(@UserId Long userId, @RequestBody UserUpdateRequest request) {
         UserVO user = userService.updateUser(userId, request.nickname());
         return UserResponse.from(user);
     }
 
     @Override
     @DeleteMapping("/me")
-    public ResponseEntity<Void> withdraw(@UserId String userId) {
+    public ResponseEntity<Void> withdraw(@UserId Long userId) {
         userService.deleteUser(userId);
         return ResponseEntity.noContent().build();
     }
