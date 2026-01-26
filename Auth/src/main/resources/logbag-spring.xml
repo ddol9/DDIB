@@ -1,0 +1,9 @@
+<appender name="STDOUT" class="ch.qos.logback.core.ConsoleAppender">
+    <encoder class="net.logstash.logback.encoder.LogstashEncoder">
+        <customFields>
+            {
+                "service":"auth"
+            }
+        </customFields>
+    </encoder>
+</appender>

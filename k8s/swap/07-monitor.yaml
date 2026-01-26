@@ -1,0 +1,16 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: swap
+  namespace: observability
+spec:
+  selector:
+    matchLabels:
+      app: swap
+  namespaceSelector:
+    matchNames:
+      - swap
+  endpoints:
+    - port: http
+      path: /actuator/prometheus
+      interval: 15s
