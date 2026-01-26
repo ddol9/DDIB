@@ -18,11 +18,13 @@ import jakarta.persistence.LockTimeoutException;
 import java.time.OffsetDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.Objects;
+import lombok.RequiredArgsConstructor;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@RequiredArgsConstructor
 public class SwapRequestActionService {
 
     private static final String EVENT_TYPE = "EXECUTE_SWAP_REQUEST";
@@ -32,18 +34,6 @@ public class SwapRequestActionService {
     private final TicketingErrorMapper ticketingErrorMapper;
     private final SwapRepository swapRepository;
     private final SwapRequestRepository swapRequestRepository;
-
-    public SwapRequestActionService(
-            TicketingClient ticketingClient,
-            TicketingErrorMapper ticketingErrorMapper,
-            SwapRepository swapRepository,
-            SwapRequestRepository swapRequestRepository
-    ) {
-        this.ticketingClient = ticketingClient;
-        this.ticketingErrorMapper = ticketingErrorMapper;
-        this.swapRepository = swapRepository;
-        this.swapRequestRepository = swapRequestRepository;
-    }
 
     // 거절 - 요청 받은 사용자가 호출
     @Transactional
