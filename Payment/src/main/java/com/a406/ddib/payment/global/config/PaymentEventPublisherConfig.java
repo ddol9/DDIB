@@ -5,8 +5,8 @@ import com.a406.ddib.payment.domain.payment.event.NoOpPaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.kafka.core.KafkaTemplate;
@@ -15,7 +15,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 public class PaymentEventPublisherConfig {
 
 	@Bean
-	@ConditionalOnBean(KafkaTemplate.class)
+	@ConditionalOnProperty(name = "payment.events.enabled", havingValue = "true", matchIfMissing = true)
 	public PaymentEventPublisher kafkaPaymentEventPublisher(
 		KafkaTemplate<String, Object> kafkaTemplate,
 		@Value("${payment.events.payment-succeeded-topic:payment.succeeded}") String succeededTopic,
@@ -37,7 +37,7 @@ public class PaymentEventPublisherConfig {
 	}
 
 	@Bean
-	@ConditionalOnMissingBean(PaymentEventPublisher.class)
+	@ConditionalOnProperty(name = "payment.events.enabled", havingValue = "false")
 	public PaymentEventPublisher noOpPaymentEventPublisher() {
 		return new NoOpPaymentEventPublisher();
 	}
