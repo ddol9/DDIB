@@ -11,6 +11,8 @@ public interface SwapRequestQueryRepository {
 
     List<SwapRequestListItem> findSentRequests(Long offerOwnerUserId);
 
+    List<SwapRequestListItem> findReceivedRequests(Long ownerUserId, Long swapId);
+
     List<SwapNoticeEvent> findReceivedNotices(Long ownerUserId, int limit);
 
     List<SwapNoticeEvent> findRejectedNotices(Long offerOwnerUserId, int limit);

@@ -74,7 +74,42 @@ public class SwapRequestQueryRepositoryImpl implements SwapRequestQueryRepositor
         return typedQuery.getResultList();
     }
 
-    // 요청 받음 알림
+    @Override
+    public List<SwapRequestListItem> findReceivedRequests(Long ownerUserId, Long swapId) {
+        String query = """
+                select new com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem(
+                    s.swapId,
+                    s.performanceId,
+                    s.ticketId,
+                    s.seatLabel,
+                    s.seatType,
+                    s.seatPrice,
+                    s.status,
+                    s.createdAt,
+                    s.completedAt,
+                    r.swapRequestId,
+                    r.offerTicketId,
+                    r.offerOwnerUserId,
+                    r.offerSeatLabel,
+                    r.offerSeatType,
+                    r.offerSeatPrice,
+                    r.requestStatus,
+                    r.offerMessage
+                )
+                from SwapRequest r
+                join r.swap s
+                where s.ownerUserId = :ownerUserId
+                  and s.swapId = :swapId
+                  and r.requestStatus = :pendingStatus
+                order by r.createdAt desc, r.swapRequestId desc
+                """;
+        TypedQuery<SwapRequestListItem> typedQuery = entityManager.createQuery(query, SwapRequestListItem.class);
+        typedQuery.setParameter("ownerUserId", ownerUserId);
+        typedQuery.setParameter("swapId", swapId);
+        typedQuery.setParameter("pendingStatus", SwapRequestStatus.PENDING);
+        return typedQuery.getResultList();
+    }
+
     @Override
     public List<SwapNoticeEvent> findReceivedNotices(Long ownerUserId, int limit) {
         String query = """
@@ -109,7 +144,6 @@ public class SwapRequestQueryRepositoryImpl implements SwapRequestQueryRepositor
         return typedQuery.getResultList();
     }
 
-    // 거절 당함 알림
     @Override
     public List<SwapNoticeEvent> findRejectedNotices(Long offerOwnerUserId, int limit) {
         String query = """
@@ -144,7 +178,6 @@ public class SwapRequestQueryRepositoryImpl implements SwapRequestQueryRepositor
         return typedQuery.getResultList();
     }
 
-    // 성사됨(수락) 알림
     @Override
     public List<SwapNoticeEvent> findAcceptedNotices(Long userId, int limit) {
         String query = """
