@@ -17,6 +17,11 @@ spring:
 #    username: ${DB_USERNAME:root}
 #    password: ${DB_PASSWORD:sang1234}
 #    driver-class-name: com.mysql.cj.jdbc.Driver
+logging:
+  level:
+    root: info                          # 전체 기본 로그 레벨 (기본값: INFO)
+#    org.springframework.data.redis: debug # 특정 패키지(Redis 관련)만 상세히 출력
+    com.your.package: trace             # 본인 프로젝트 패키지만 가장 상세히 출력
 
   data:
     redis:

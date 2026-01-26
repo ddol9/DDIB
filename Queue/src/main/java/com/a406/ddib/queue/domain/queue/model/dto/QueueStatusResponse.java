@@ -11,5 +11,5 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class QueueStatusResponse {
     private Long rank;
-    private String token;
+    private String queueToken;
 }

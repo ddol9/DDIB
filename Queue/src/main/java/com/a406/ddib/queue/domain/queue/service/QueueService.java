@@ -2,6 +2,7 @@ package com.a406.ddib.queue.domain.queue.service;
 
 import java.time.Duration;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 
@@ -17,6 +18,7 @@ import reactor.util.function.Tuple2;
 import reactor.util.function.Tuples;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class QueueService {
     private final QueueRepository queueRepository;
@@ -55,17 +57,16 @@ public class QueueService {
 
         // 스트림 A: 3초마다 대기열 순번 확인
         Flux<QueueStatusResponse> intervalStream = Flux.interval(Duration.ofSeconds(3))
-                .flatMap(tick -> checkRankOrToken(waitingKey, userId));
+                .flatMap(tick -> checkRankOrQueueToken(waitingKey, userId));
 
         // 스트림 B: 토큰 발급 이벤트 구독
         // Sink에서 발생하는 이벤트 중, '내 userId'에 해당하는 것만 필터링
-        //TODO: redis로 캐시해서 해당 유저만 바로 발급할 수 있게 수정
         Flux<QueueStatusResponse> eventStream = tokenIssuanceSink.asFlux()
                 .filter(issuedUserId -> issuedUserId.equals(String.valueOf(userId)))
-                .flatMap(issuedUserId -> queueRepository.getUserToken(Long.valueOf(issuedUserId))) // 토큰 조회
-                .map(token -> QueueStatusResponse.builder()
+                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId))) // 토큰 조회
+                .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
-                        .token(token)
+                        .queueToken(queueToken)
                         .build());
 
         // 두 스트림을 합침 (Merge) -> 둘 중 하나라도 데이터가 오면 즉시 전송
@@ -83,9 +84,9 @@ public class QueueService {
      * @param userId     사용자 ID
      * @return 대기열 상태 응답
      */
-    private Mono<QueueStatusResponse> checkRankOrToken(String waitingKey, Long userId) {
-        return queueRepository.getUserToken(userId)
-                .map(token -> QueueStatusResponse.builder().rank(0L).token(token).build())
+    private Mono<QueueStatusResponse> checkRankOrQueueToken(String waitingKey, Long userId) {
+        return queueRepository.getUserQueueToken(userId)
+                .map(queueToken -> QueueStatusResponse.builder().rank(0L).queueToken(queueToken).build())
                 .switchIfEmpty(
                         queueRepository.getRank(waitingKey, String.valueOf(userId))
                                 .map(rank -> QueueStatusResponse.builder().rank(rank + 1).build())
@@ -115,8 +116,8 @@ public class QueueService {
      * @return Void
      */
     //TODO: kafka에서 결제 완료 이번트 리스너에 추가해야함
-    public Mono<Void> userLeft(Long performanceId, Long optionId, String tokenId) {
-        return queueRepository.deleteToken(performanceId, optionId, tokenId)
+    public Mono<Void> userLeft(Long performanceId, Long optionId, String queueToken) {
+        return queueRepository.deleteQueueToken(performanceId, optionId, queueToken)
                 .then(replenishOne(performanceId, optionId));
     }
 
@@ -162,7 +163,7 @@ public class QueueService {
         String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
 
         // 1. 활성 토큰 수 확인 (Scan)
-        return queueRepository.countActiveTokens(performanceId, optionId)
+        return queueRepository.countActiveQueueTokens(performanceId, optionId)
                 .flatMap(currentActiveCount -> {
                     long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
@@ -174,13 +175,13 @@ public class QueueService {
                                     String userId = tuple.getValue();
                                     if (userId == null) return Mono.empty();
 
-                                    String tokenId = java.util.UUID.randomUUID().toString();
+                                    String queueToken = java.util.UUID.randomUUID().toString();
                                     long createdAt = System.currentTimeMillis();
                                     String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
 
                                     // 토큰 저장 (Performance 기준, User 기준)
-                                    return queueRepository.saveToken(performanceId, optionId, tokenId, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserToken(Long.parseLong(userId), tokenId, Duration.ofMinutes(5)))
+                                    return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, Duration.ofMinutes(5))
+                                            .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), queueToken, Duration.ofMinutes(5)))
                                             // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
                                             .doOnSuccess(v -> {
                                                 // 단일 서버: 로컬 Sink 방출

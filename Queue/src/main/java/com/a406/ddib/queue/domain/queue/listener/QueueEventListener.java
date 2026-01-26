@@ -22,6 +22,7 @@ public class QueueEventListener implements MessageListener {
     public void onMessage(Message message, byte[] pattern) {
         try {
             String key = new String(message.getBody(), StandardCharsets.UTF_8);
+            log.debug("Redis Key Expired/Deleted Event: key={}", key);
             
             // key format: performance:{performanceId}:option:{optionId}:token:{tokenId}
             if (key.startsWith("performance:")) {
