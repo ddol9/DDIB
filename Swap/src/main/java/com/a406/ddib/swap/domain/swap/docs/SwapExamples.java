@@ -64,6 +64,32 @@ public final class SwapExamples {
             ]
             """;
 
+    public static final String NOTICE_RESPONSE = """
+            {
+              "items": [
+                {
+                  "type": "SWAP_REQUEST_RECEIVED",
+                  "eventAt": "2026-01-23T10:30:00",
+                  "sourceId": 10,
+                  "swapId": 1,
+                  "requestId": 10,
+                  "targetTicketId": 1001,
+                  "offerTicketId": 2001,
+                  "counterpartUserId": 20,
+                  "performanceId": 3001,
+                  "targetSeatLabel": "A-1",
+                  "targetSeatType": "R",
+                  "targetSeatPrice": 120000,
+                  "offerSeatLabel": "B-1",
+                  "offerSeatType": "S",
+                  "offerSeatPrice": 110000
+                }
+              ],
+              "nextCursor": "2026-01-23T10:30:00|SWAP_REQUEST_RECEIVED|10",
+              "hasNext": false
+            }
+            """;
+
     public static final String ACTION_REQUEST = """
             {
               "requestId": 10
