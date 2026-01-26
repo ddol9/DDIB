@@ -26,6 +26,12 @@ spring:
                 - Path=/api/payments/**
               filters:
                 - StripPrefix=0
+            - id: swap
+              uri: ${SWAP_ROUTE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/swap/**
+              filters:
+                - StripPrefix=0
 logging:
   level:
     org.springframework.cloud.gateway: DEBUG

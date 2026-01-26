@@ -121,6 +121,7 @@ deploy-gateway:
       --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=AUTH_ROUTE_URL="$AUTH_ROUTE_URL" \
       --from-literal=PAYMENT_ROUTE_URL="$PAYMENT_ROUTE_URL" \
+      --from-literal=SWAP_ROUTE_URL="$SWAP_ROUTE_URL" \
       --from-literal=JWT_SECRET="$JWT_SECRET" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
     sudo kubectl create secret docker-registry regcred \
