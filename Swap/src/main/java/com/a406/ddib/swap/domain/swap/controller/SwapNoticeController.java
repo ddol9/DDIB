@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/swap")
+@RequestMapping("/api/swap/notice")
 @SwapApiDocs.SwapTag
 public class SwapNoticeController {
 
@@ -22,7 +22,7 @@ public class SwapNoticeController {
     }
 
     // 알림 목록 조회 API
-    @GetMapping("/notice")
+    @GetMapping
     @SwapApiDocs.GetNotice
     public ResponseEntity<SwapNoticeResponse> getNotice(
             @UserId Long userId,
