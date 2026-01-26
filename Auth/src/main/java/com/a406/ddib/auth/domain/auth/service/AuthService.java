@@ -2,7 +2,7 @@ package com.a406.ddib.auth.domain.auth.service;
 
 
 
-import java.util.UUID;
+
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -94,7 +94,7 @@ public class AuthService {
         }
     }
 
-    public void logout(String userId) {
+    public void logout(Long userId) {
         // Refresh Token 삭제
         tokenStore.deleteRefreshToken(userId);
     }
@@ -106,9 +106,8 @@ public class AuthService {
     }
 
     private User createNewUser(String provider, String providerUid, String nickname) {
-        // 1. User 엔티티 생성 (ID는 UUID 등을 활용하여 생성)
+        // 1. User 엔티티 생성 (ID는 Auto Increment)
         User user = User.builder()
-                .userId(UUID.randomUUID().toString())
                 .name(nickname)
                 .role(Role.USER)
                 .build();
@@ -127,7 +126,7 @@ public class AuthService {
         return savedUser;
     }
 
-    private UserVO getByUserId(String userId) {
+    private UserVO getByUserId(Long userId) {
         return userRepository.findById(userId)
                 .map(UserVO::from)
                 .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));

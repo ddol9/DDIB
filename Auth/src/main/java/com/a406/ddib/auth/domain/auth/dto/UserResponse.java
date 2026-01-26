@@ -4,7 +4,7 @@ import com.a406.ddib.auth.global.enums.Role;
 import com.a406.ddib.auth.global.model.UserVO;
 
 public record UserResponse(
-        String userId,
+        Long userId,
         String nickname,
         Role role
 ) {

@@ -11,5 +11,5 @@ public interface CredentialRepository extends JpaRepository<Credential, Long> {
     Optional<Credential> findByProviderAndProviderUid(String provider, String providerUid);
 
     // 특정 사용자의 모든 연동 정보 조회
-    java.util.List<Credential> findByUser_UserId(String userId);
+    java.util.List<Credential> findByUser_UserId(Long userId);
 }

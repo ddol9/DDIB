@@ -51,7 +51,7 @@ public class AuthController implements AuthApiDocs {
 
     @Override
     @PostMapping("/logout")
-    public ResponseEntity<Void> logout(@UserId String userId) {
+    public ResponseEntity<Void> logout(@UserId Long userId) {
         authService.logout(userId);
         return ResponseEntity.ok().build();
     }
