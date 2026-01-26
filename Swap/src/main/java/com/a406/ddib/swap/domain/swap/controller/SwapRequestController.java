@@ -68,6 +68,16 @@ public class SwapRequestController {
         return ResponseEntity.ok(response);
     }
 
+    @GetMapping("/received/{swapId}")
+    @SwapApiDocs.GetReceivedDetail
+    public ResponseEntity<List<SwapRequestListItem>> getReceivedDetail(
+            @PathVariable Long swapId,
+            @UserId Long ownerUserId
+    ) {
+        List<SwapRequestListItem> response = swapRequestService.getReceivedDetail(ownerUserId, swapId);
+        return ResponseEntity.ok(response);
+    }
+
     // 보낸 요청 목록 조회 API
     @GetMapping("/sent")
     @SwapApiDocs.GetSent

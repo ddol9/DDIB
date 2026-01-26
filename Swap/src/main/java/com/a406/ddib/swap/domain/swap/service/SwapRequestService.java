@@ -103,4 +103,9 @@ public class SwapRequestService {
     public List<SwapRequestListItem> getSent(Long offerOwnerUserId) {
         return swapRequestRepository.findSentRequests(offerOwnerUserId);
     }
+
+    @Transactional(readOnly = true)
+    public List<SwapRequestListItem> getReceivedDetail(Long ownerUserId, Long swapId) {
+        return swapRequestRepository.findReceivedRequests(ownerUserId, swapId);
+    }
 }
