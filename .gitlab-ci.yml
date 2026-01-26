@@ -53,6 +53,7 @@ deploy-auth:
     echo "Create / Update auth-secret"
     sudo kubectl create secret generic auth-secret \
       -n auth \
+      --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=KAKAO_CLIENT_ID="$KAKAO_CLIENT_ID" \
       --from-literal=KAKAO_CLIENT_SECRET="$KAKAO_CLIENT_SECRET" \
       --from-literal=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
@@ -117,6 +118,7 @@ deploy-gateway:
     echo "Create / Update gateway-secret"
     sudo kubectl create secret generic gateway-secret \
       -n gateway \
+      --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=AUTH_ROUTE_URL="$AUTH_ROUTE_URL" \
       --from-literal=JWT_SECRET="$JWT_SECRET" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
@@ -174,6 +176,7 @@ deploy-payment:
     echo "Create / Update payment-secret"
     sudo kubectl create secret generic payment-secret \
       -n payment \
+      --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=PAYMENT_DB_URL="$PAYMENT_DB_URL" \
       --from-literal=PAYMENT_DB_USERNAME="$PAYMENT_DB_USERNAME" \
       --from-literal=PAYMENT_DB_PASSWORD="$PAYMENT_DB_PASSWORD" \

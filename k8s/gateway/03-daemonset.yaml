@@ -35,6 +35,11 @@ spec:
           # Environment Variables (from Secret)
           # =========================
           env:
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secret
+                  key: SPRING_PROFILES_ACTIVE
             - name: AUTH_ROUTE_URL
               valueFrom:
                 secretKeyRef:
