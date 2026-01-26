@@ -1,9 +1,10 @@
 package com.a406.ddib.swap.domain.swap.docs;
 
+import com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestActionRequest;
 import com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestCreateRequest;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
-import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestActionResponse;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapToggleResponse;
 import com.a406.ddib.swap.global.exception.ErrorResponse;
@@ -111,13 +112,13 @@ public final class SwapApiDocs {
     )
     @RequestBody(
             required = true,
-            content = @Content(schema = @Schema(implementation = com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestActionRequest.class),
+            content = @Content(schema = @Schema(implementation = SwapRequestActionRequest.class),
                     examples = @ExampleObject(value = SwapExamples.ACTION_REQUEST))
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapRequestActionResponse.class),
-                            examples = @ExampleObject(value = SwapExamples.ACTION_RESPONSE))),
+                            examples = @ExampleObject(value = SwapExamples.ACTION_REJECT_RESPONSE))),
             @ApiResponse(responseCode = "403", description = "권한 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "처리 불가",
@@ -129,18 +130,41 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "교환 요청 취소",
-            description = "보낸 교환 요청을 취소 처리합니다."
+            summary = "교환 요청 수락",
+            description = "교환 요청을 수락 처리합니다."
     )
     @RequestBody(
             required = true,
-            content = @Content(schema = @Schema(implementation = com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestActionRequest.class),
+            content = @Content(schema = @Schema(implementation = SwapRequestActionRequest.class),
                     examples = @ExampleObject(value = SwapExamples.ACTION_REQUEST))
     )
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapRequestActionResponse.class),
-                            examples = @ExampleObject(value = SwapExamples.ACTION_RESPONSE))),
+                            examples = @ExampleObject(value = SwapExamples.ACTION_ACCEPT_RESPONSE))),
+            @ApiResponse(responseCode = "403", description = "권한 없음",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "409", description = "처리 불가",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public @interface AcceptRequest {
+    }
+
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Operation(
+            summary = "교환 요청 취소",
+            description = "보낸 교환 요청을 취소 처리합니다."
+    )
+    @RequestBody(
+            required = true,
+            content = @Content(schema = @Schema(implementation = SwapRequestActionRequest.class),
+                    examples = @ExampleObject(value = SwapExamples.ACTION_REQUEST))
+    )
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "성공",
+                    content = @Content(schema = @Schema(implementation = SwapRequestActionResponse.class),
+                            examples = @ExampleObject(value = SwapExamples.ACTION_CANCEL_RESPONSE))),
             @ApiResponse(responseCode = "403", description = "권한 없음",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "409", description = "처리 불가",

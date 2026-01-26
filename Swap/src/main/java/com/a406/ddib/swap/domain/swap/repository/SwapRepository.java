@@ -1,11 +1,19 @@
 package com.a406.ddib.swap.domain.swap.repository;
 
 import com.a406.ddib.swap.domain.swap.entity.Swap;
+import jakarta.persistence.LockModeType;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.query.Param;
 
-// DB 접근자: DB에서 Swap 정보를 가져옵
 public interface SwapRepository extends JpaRepository<Swap, Long> {
-    // 티켓 ID로 이미 등록된 교환 정보가 있는지 찾음
     Optional<Swap> findByTicketId(Long ticketId);
+
+    // '비관적 락'을 사용하는 조회 메소드
+    // 이 트랜잭션이 끝날 때까지 다른 트랜잭션은 이 row를 읽거나 쓸 수 없음 (대기 상태 됨)
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select s from Swap s where s.swapId = :swapId")
+    Optional<Swap> findByIdForUpdate(@Param("swapId") Long swapId);
 }
