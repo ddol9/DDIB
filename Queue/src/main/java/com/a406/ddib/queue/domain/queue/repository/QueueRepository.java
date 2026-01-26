@@ -20,11 +20,15 @@ public class QueueRepository {
 
     // ZSet에 추가 (대기열)
     public Mono<Boolean> registerWaitQueue(String key, String value, double score) {
-        return reactiveRedisTemplate.opsForZSet().add(key, value, score);
+        log.info("ADD: Redis Waiting QueueToken: key={}", key);
+        return reactiveRedisTemplate.opsForZSet().add(key, value, score)
+                .doOnSuccess(result -> log.info("Redis ZADD Result: {}", result)) // 저장 성공 시 true, 이미 존재 시 false
+                .doOnError(e -> log.error("Redis ZADD Error: ", e));
     }
 
     // ZSet에서 순위 조회
     public Mono<Long> getRank(String key, String value) {
+        log.info("GET: Redis Waiting QueueToken: key={}, value={}", key, value);
         return reactiveRedisTemplate.opsForZSet().rank(key, value);
     }
 
@@ -51,21 +55,21 @@ public class QueueRepository {
     // performance:{performanceId}:option:{optionId}:queueToken:{queueToken}
     public Mono<Boolean> saveQueueToken(Long performanceId, Long optionId, String queueToken, String tokenJson, Duration ttl) {
         String key = "performance:" + performanceId + ":option:" + optionId + ":queueToken:" + queueToken;
-        log.debug("Redis Save QueueToken: key={}, ttl={}s", key, ttl.getSeconds());
+        log.info("Redis Save QueueToken: key={}, ttl={}s", key, ttl.getSeconds());
         return reactiveRedisTemplate.opsForValue().set(key, tokenJson, ttl);
     }
 
     // 토큰 삭제 (수동 삭제용)
     public Mono<Boolean> deleteQueueToken(Long performanceId, Long optionId, String queueToken) {
         String key = "performance:" + performanceId + ":option:" + optionId + ":queueToken:" + queueToken;
-        log.debug("Redis Delete QueueToken: key={}", key);
+        log.info("Redis Delete QueueToken: key={}", key);
         return reactiveRedisTemplate.opsForValue().delete(key);
     }
 
     // 사용자 ID로 토큰 ID 매핑 저장
     public Mono<Boolean> saveUserQueueToken(Long userId, Long performanceId, Long optionId, String queueToken, Duration ttl) {
         String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":queueToken";
-        log.debug("Redis Save UserQueueToken: key={}, queueToken={}", key, queueToken);
+        log.info("Redis Save UserQueueToken: key={}, queueToken={}", key, queueToken);
         return reactiveRedisTemplate.opsForValue().set(key, queueToken, ttl);
     }
 

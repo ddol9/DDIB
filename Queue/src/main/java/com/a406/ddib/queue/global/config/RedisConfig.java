@@ -8,6 +8,7 @@ import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.ReactiveRedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.PatternTopic;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.serializer.RedisSerializationContext;
@@ -22,13 +23,20 @@ public class RedisConfig {
      * WebFlux 기반의 대기열 로직에서 높은 동시성을 처리하기 위해 주로 사용됩니다. (ZSet, Value 연산 등)
      */
     @Bean
-    public ReactiveRedisTemplate<String, String> reactiveRedisTemplate(ReactiveRedisConnectionFactory connectionFactory) {
-        RedisSerializationContext<String, String> serializationContext = RedisSerializationContext
-                .<String, String>newSerializationContext(new StringRedisSerializer())
-                .hashKey(new StringRedisSerializer())
-                .hashValue(new StringRedisSerializer())
+    public ReactiveRedisTemplate<String, String> reactiveRedisTemplate(ReactiveRedisConnectionFactory factory) {
+        // String 기반의 Serializer 생성
+        StringRedisSerializer serializer = new StringRedisSerializer();
+
+        // 모든 데이터(Key, Value, HashKey, HashValue)를 String으로 직렬화하도록 설정
+        RedisSerializationContext<String, String> context = RedisSerializationContext
+                .<String, String>newSerializationContext(serializer)
+                .key(serializer)      // 키 직렬화 설정
+                .value(serializer)    // 값 직렬화 설정
+                .hashKey(serializer)
+                .hashValue(serializer)
                 .build();
-        return new ReactiveRedisTemplate<>(connectionFactory, serializationContext);
+
+        return new ReactiveRedisTemplate<>(factory, context);
     }
 
     /**
@@ -36,7 +44,7 @@ public class RedisConfig {
      * 대기열 시스템에서 토큰의 만료(__keyevent@*__:expired) 또는 삭제(__keyevent@*__:del) 이벤트를 감지하여
      * 실시간으로 대기 중인 사용자를 활성 상태로 전환(Replenish)하는 트리거 역할을 합니다.
      */
-    @Bean
+//    @Bean
     public RedisMessageListenerContainer redisMessageListenerContainer(RedisConnectionFactory connectionFactory, QueueEventListener queueEventListener) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);

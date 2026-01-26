@@ -27,7 +27,7 @@ public class QueueEventListener implements MessageListener {
             // key format: performance:{performanceId}:option:{optionId}:token:{tokenId}
             if (key.startsWith("performance:")) {
                 String[] parts = key.split(":");
-                // performance:{performanceId}:option:{optionId}:token:{tokenId}
+
                 if (parts.length >= 6) {
                     Long performanceId = Long.parseLong(parts[1]);
                     Long optionId = Long.parseLong(parts[3]);

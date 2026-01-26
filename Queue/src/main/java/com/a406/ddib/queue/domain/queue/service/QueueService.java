@@ -118,7 +118,7 @@ public class QueueService {
      *
      * @param performanceId 공연 ID
      * @param optionId      옵션 ID
-     * @param tokenId       토큰 ID
+     * @param queueToken       토큰
      * @return Void
      */
     //TODO: kafka에서 결제 완료 이번트 리스너에 추가해야함
@@ -128,7 +128,7 @@ public class QueueService {
     }
 
     /**
-     * 활성 사용자 퇴장 시 1명의 대기자를 입장시킵니다.
+     * (QueueEventListener) 활성 사용자 퇴장 시 1명의 대기자를 입장시킵니다.
      *
      * @param performanceId 공연 ID
      * @param optionId      옵션 ID
@@ -174,32 +174,35 @@ public class QueueService {
                     long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
 
-                    if (countToIssue > 0) {
-                        // popMin은 요청한 개수만큼 Flux<Tuple>을 반환한다고 가정
-                        return queueRepository.popMin(waitingKey, countToIssue)
-                                .flatMap(tuple -> {
-                                    String userId = tuple.getValue();
-                                    if (userId == null) return Mono.empty();
-
-                                    String queueToken = java.util.UUID.randomUUID().toString();
-                                    long createdAt = System.currentTimeMillis();
-                                    String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
-
-                                    // 토큰 저장 (Performance 기준, User 기준)
-                                    return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, Duration.ofMinutes(5)))
-                                            // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
-                                            .doOnSuccess(v -> {
-                                                // 단일 서버: 로컬 Sink 방출
-                                                tokenIssuanceSink.tryEmitNext(userId);
-
-                                                // 다중 서버(Scale-out) 환경일 경우:
-                                                // redisTemplate.convertAndSend("queue:token-issued", userId); 로 대체 필요
-                                            });
-                                })
-                                .then(); // 모든 Flux 처리가 끝나면 Mono<Void> 반환
+                    if (availableSlots <= 0) {
+                        log.warn("여유 슬롯이 없어 발급을 건너뜁니다.");
+                        return Mono.empty();
                     }
-                    return Mono.empty();
+
+                    // popMin은 요청한 개수만큼 Flux<Tuple>을 반환한다고 가정
+                    return queueRepository.popMin(waitingKey, countToIssue)
+                            .flatMap(tuple -> {
+                                String userId = tuple.getValue();
+                                if (userId == null) return Mono.empty();
+
+                                String queueToken = java.util.UUID.randomUUID().toString();
+                                long createdAt = System.currentTimeMillis();
+                                String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
+
+                                // 토큰 저장 (Performance 기준, User 기준)
+                                return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, Duration.ofMinutes(5))
+                                        .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, Duration.ofMinutes(5)))
+                                        // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
+                                        .doOnSuccess(v -> {
+                                            // 단일 서버: 로컬 Sink 방출
+                                            log.info("실제 Redis 저장 완료: userId={}, token={}", userId, queueToken);
+                                            tokenIssuanceSink.tryEmitNext(userId);
+
+                                            // 다중 서버(Scale-out) 환경일 경우:
+                                            // redisTemplate.convertAndSend("queue:token-issued", userId); 로 대체 필요
+                                        });
+                            })
+                            .then(); // 모든 Flux 처리가 끝나면 Mono<Void> 반환
                 });
     }
 }
