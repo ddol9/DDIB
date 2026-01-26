@@ -1,0 +1,68 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: payment
+  namespace: payment
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: payment
+  template:
+    metadata:
+      labels:
+        app: payment
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: payment
+          image: $DOCKERHUB_USERNAME/payment:$IMAGE_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8084
+          env:
+            - name: PAYMENT_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: PAYMENT_DB_URL
+            - name: PAYMENT_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: PAYMENT_DB_USERNAME
+            - name: PAYMENT_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: PAYMENT_DB_PASSWORD
+            - name: PAYMENT_REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: PAYMENT_REDIS_HOST
+            - name: PAYMENT_REDIS_PORT
+              value: "6379"
+            - name: PAYMENT_KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: PAYMENT_KAFKA_BOOTSTRAP_SERVERS
+            - name: TOSS_SECRET_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: TOSS_SECRET_KEY
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8084
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8084
+            initialDelaySeconds: 30
+            periodSeconds: 10
