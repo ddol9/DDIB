@@ -42,7 +42,9 @@ jwt:
   secret: ${JWT_SECRET:dfjejfjfwqiophwoivhwqhhfhwehkhsvewhvqwgovphweoqphvowhf}
   access-token-validity-seconds: ${JWT_AT_TTL:3600}
   refresh-token-validity-seconds: ${JWT_RT_TTL:1209600} # 14d
-
+springdoc:
+  api-docs:
+    path: /api/auth/v3/api-docs
 management:
   endpoints:
     web:
