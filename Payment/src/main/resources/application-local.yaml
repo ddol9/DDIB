@@ -1,7 +1,0 @@
-spring:
-  config:
-    import: optional:file:.env[.properties]
-  jpa:
-    open-in-view: false
-    hibernate:
-      ddl-auto: ${AUTH_SPRING_JPA_DDL_AUTO:update}
