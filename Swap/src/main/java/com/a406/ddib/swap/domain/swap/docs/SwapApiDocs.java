@@ -97,6 +97,23 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
+            summary = "받은 교환 요청 상세 조회",
+            description = "특정 좌석(swapId)에 달린 교환 요청 목록을 조회합니다."
+    )
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "성공",
+                    content = @Content(array = @ArraySchema(schema = @Schema(implementation = SwapRequestListItem.class)),
+                            examples = @ExampleObject(value = SwapExamples.RECEIVED_DETAIL))),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public @interface GetReceivedDetail {
+    }
+
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Operation(
             summary = "보낸 교환 요청 목록 조회",
             description = "본인이 보낸 교환 요청 목록을 조회합니다."
     )
