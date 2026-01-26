@@ -71,7 +71,7 @@ public class QueueIntegrationTest {
         // 우리는 Token Key의 Expiry/Del 이벤트를 청취함.
         // 임의의 유저 토큰을 가져와서 삭제. (userid=1)
         Long userId = 1L;
-        String queueToken = queueRepository.getUserQueueToken(userId).block();
+        String queueToken = queueRepository.getUserQueueToken(userId, PERFORMANCE_ID, OPTION_ID).block();
         assertThat(queueToken).isNotNull();
         System.out.println("Deleting queueToken for user-1: " + queueToken);
 

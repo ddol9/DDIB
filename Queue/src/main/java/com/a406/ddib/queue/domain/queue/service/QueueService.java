@@ -63,7 +63,7 @@ public class QueueService {
         // Sink에서 발생하는 이벤트 중, '내 userId'에 해당하는 것만 필터링
         Flux<QueueStatusResponse> eventStream = tokenIssuanceSink.asFlux()
                 .filter(issuedUserId -> issuedUserId.equals(String.valueOf(userId)))
-                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId))) // 토큰 조회
+                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), performanceId, optionId)) // 토큰 조회
                 .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
                         .queueToken(queueToken)
@@ -85,7 +85,13 @@ public class QueueService {
      * @return 대기열 상태 응답
      */
     private Mono<QueueStatusResponse> checkRankOrQueueToken(String waitingKey, Long userId) {
-        return queueRepository.getUserQueueToken(userId)
+        // waitingKey에서 performanceId와 optionId 추출
+        // key format: "queue:waiting:performance:" + performanceId + ":option:" + optionId
+        String[] parts = waitingKey.split(":");
+        Long performanceId = Long.parseLong(parts[3]);
+        Long optionId = Long.parseLong(parts[5]);
+
+        return queueRepository.getUserQueueToken(userId, performanceId, optionId)
                 .map(queueToken -> QueueStatusResponse.builder().rank(0L).queueToken(queueToken).build())
                 .switchIfEmpty(
                         queueRepository.getRank(waitingKey, String.valueOf(userId))
@@ -181,7 +187,7 @@ public class QueueService {
 
                                     // 토큰 저장 (Performance 기준, User 기준)
                                     return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), queueToken, Duration.ofMinutes(5)))
+                                            .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, Duration.ofMinutes(5)))
                                             // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
                                             .doOnSuccess(v -> {
                                                 // 단일 서버: 로컬 Sink 방출

@@ -63,15 +63,15 @@ public class QueueRepository {
     }
 
     // 사용자 ID로 토큰 ID 매핑 저장
-    public Mono<Boolean> saveUserQueueToken(Long userId, String queueToken, Duration ttl) {
-        String key = "user:queueToken:" + userId;
+    public Mono<Boolean> saveUserQueueToken(Long userId, Long performanceId, Long optionId, String queueToken, Duration ttl) {
+        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":queueToken";
         log.debug("Redis Save UserQueueToken: key={}, queueToken={}", key, queueToken);
         return reactiveRedisTemplate.opsForValue().set(key, queueToken, ttl);
     }
 
     // 사용자 ID로 토큰 ID 조회
-    public Mono<String> getUserQueueToken(Long userId) {
-        String key = "user:queueToken:" + userId;
+    public Mono<String> getUserQueueToken(Long userId, Long performanceId, Long optionId) {
+        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":queueToken";
         return reactiveRedisTemplate.opsForValue().get(key);
     }
 
