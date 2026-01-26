@@ -171,6 +171,41 @@ class SwapRequestQueryServiceTest {
         assertThat(list).isEmpty();
     }
 
+    @Test
+    void should_return_received_detail_for_swap() {
+        Swap ownerSwap = swapRepository.save(Swap.create(107L, 10L, SwapStatus.OPEN));
+        SwapRequest first = swapRequestRepository.save(SwapRequest.create(
+                ownerSwap,
+                107L,
+                1L,
+                7001L,
+                50L,
+                "E-1",
+                "R",
+                130000,
+                "message"
+        ));
+        swapRequestRepository.save(SwapRequest.create(
+                ownerSwap,
+                107L,
+                1L,
+                7002L,
+                51L,
+                "E-2",
+                "R",
+                130000,
+                null
+        ));
+
+        List<SwapRequestListItem> detail = swapRequestService.getReceivedDetail(10L, ownerSwap.getSwapId());
+
+        assertThat(detail).hasSize(2);
+        assertThat(detail.get(0).swapId()).isEqualTo(ownerSwap.getSwapId());
+        assertThat(detail)
+                .extracting(SwapRequestListItem::requestId)
+                .contains(first.getSwapRequestId());
+    }
+
     private void updateRequestStatus(Long requestId, SwapRequestStatus status) {
         entityManager.createQuery("""
                         update SwapRequest r
