@@ -25,14 +25,14 @@ public class QueueController implements QueueApiDocs {
     // Register Token
     @Override
     @PostMapping("/in")
-    public Mono<Boolean> registerQueue(@RequestParam String eventId, @RequestParam String userId) {
-        return queueService.registerWaitQueue(eventId, userId);
+    public Mono<Boolean> registerQueue(@RequestParam String eventId, @RequestParam Long optionId, @RequestParam String userId) {
+        return queueService.registerWaitQueue(eventId, optionId, userId);
     }
 
     // Status SSE
     @Override
     @GetMapping(value = "/status", produces = "text/event-stream")
-    public Flux<ServerSentEvent<QueueStatusResponse>> getQueueStatus(@RequestParam String eventId, @RequestParam String userId) {
-        return queueService.subscribe(eventId, userId);
+    public Flux<ServerSentEvent<QueueStatusResponse>> getQueueStatus(@RequestParam String eventId, @RequestParam Long optionId, @RequestParam String userId) {
+        return queueService.subscribe(eventId, optionId, userId);
     }
 }

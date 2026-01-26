@@ -31,9 +31,9 @@ public class QueueRepository {
     }
 
     // 활성 사용자 수 조회 (Active Token 개수 Scan)
-    public Mono<Long> countActiveTokens(String performanceId) {
-        // performance:{performanceId}:token:* 패턴 매칭
-        String pattern = "performance:" + performanceId + ":token:*";
+    public Mono<Long> countActiveTokens(String performanceId, Long optionId) {
+        // performance:{performanceId}:option:{optionId}:token:* 패턴 매칭
+        String pattern = "performance:" + performanceId + ":option:" + optionId + ":token:*";
         // keys는 블로킹이므로 scan 사용 권장.
         // ReactiveRedisTemplate에서 scan을 사용하여 개수를 센다.
         // 1000개 내외이므로 성능상 큰 무리는 없음.
@@ -47,15 +47,15 @@ public class QueueRepository {
 
 
     // 토큰 저장 (Value Ops)
-    // performance:{performanceId}:token:{tokenId}
-    public Mono<Boolean> saveToken(String performanceId, String tokenId, String tokenJson, Duration ttl) {
-        String key = "performance:" + performanceId + ":token:" + tokenId;
+    // performance:{performanceId}:option:{optionId}:token:{tokenId}
+    public Mono<Boolean> saveToken(String performanceId, Long optionId, String tokenId, String tokenJson, Duration ttl) {
+        String key = "performance:" + performanceId + ":option:" + optionId + ":token:" + tokenId;
         return reactiveRedisTemplate.opsForValue().set(key, tokenJson, ttl);
     }
 
     // 토큰 삭제 (수동 삭제용)
-    public Mono<Boolean> deleteToken(String performanceId, String tokenId) {
-        String key = "performance:" + performanceId + ":token:" + tokenId;
+    public Mono<Boolean> deleteToken(String performanceId, Long optionId, String tokenId) {
+        String key = "performance:" + performanceId + ":option:" + optionId + ":token:" + tokenId;
         return reactiveRedisTemplate.opsForValue().delete(key);
     }
 
@@ -74,7 +74,7 @@ public class QueueRepository {
     // 대기열 키 스캔 (스케줄러용)
     public Flux<String> scanWaitingQueues() {
         return reactiveRedisTemplate.scan(org.springframework.data.redis.core.ScanOptions.scanOptions()
-                .match("queue:waiting:performance:*") // TODO: 상수로 관리
+                .match("queue:waiting:performance:*:option:*") // TODO: 상수로 관리
                 .count(100)
                 .build());
     }
