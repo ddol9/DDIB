@@ -8,11 +8,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
-import com.a406.ddib.payment.PaymentTestConfig;
-import org.springframework.context.annotation.Import;
-
 @SpringBootTest
-@Import(PaymentTestConfig.class)
 class PaymentRepositoryTests {
 
 	@Autowired
