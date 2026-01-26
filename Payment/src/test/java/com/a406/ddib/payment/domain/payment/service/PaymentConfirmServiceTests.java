@@ -41,6 +41,9 @@ class PaymentConfirmServiceTests {
 	@Mock
 	private PaymentEventPublisher paymentEventPublisher;
 
+	@Mock
+	private PaymentTokenValidator paymentTokenValidator;
+
 	private PaymentConfirmService paymentConfirmService;
 
 	@BeforeEach
@@ -50,6 +53,7 @@ class PaymentConfirmServiceTests {
 			paymentRepository,
 			paymentPgClient,
 			paymentEventPublisher,
+			paymentTokenValidator,
 			clock
 		);
 	}
@@ -58,42 +62,42 @@ class PaymentConfirmServiceTests {
 	void should_markDoneAndPublishEvent_when_confirmSuccess() {
 		Payment payment = readyPayment();
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
-			"paytok_abc123",
 			"ORDER-20260120-000001",
 			"toss_key",
 			120000
 		);
 
-		when(paymentRepository.findByPaymentToken("paytok_abc123")).thenReturn(Optional.of(payment));
+		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
+		when(paymentTokenValidator.validateForPayment(payment))
+			.thenReturn(new PaymentTokenPayload(456L, 10L, 123L, List.of("A12"), 120000));
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.success("CARD", NOW.plusSeconds(10)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
 
 		PaymentConfirmResponse response = paymentConfirmService.confirm(request);
 
-		assertThat(response.status()).isEqualTo(PaymentStatus.DONE.name());
-		assertThat(response.method()).isEqualTo("CARD");
-		assertThat(response.paidAt()).isEqualTo(NOW.plusSeconds(10));
-		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.DONE);
-		verify(paymentEventPublisher).publishPaymentConfirmed(org.mockito.ArgumentMatchers.any());
+		assertThat(response.status()).isEqualTo(PaymentStatus.SUCCESS.name());
+		assertThat(response.approvedAt()).isEqualTo(NOW.plusSeconds(10));
+		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);
+		verify(paymentEventPublisher).publishPaymentSucceeded(payment);
 	}
 
 	@Test
 	void should_returnSameResponse_when_alreadyDone() {
 		Payment payment = readyPayment();
-		payment.markDone("toss_key", "CARD", NOW);
+		payment.markSuccess("toss_key", "CARD", NOW);
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
-			"paytok_abc123",
 			"ORDER-20260120-000001",
 			"toss_key",
 			120000
 		);
 
-		when(paymentRepository.findByPaymentToken("paytok_abc123")).thenReturn(Optional.of(payment));
+		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 
 		PaymentConfirmResponse response = paymentConfirmService.confirm(request);
 
-		assertThat(response.status()).isEqualTo(PaymentStatus.DONE.name());
+		assertThat(response.status()).isEqualTo(PaymentStatus.SUCCESS.name());
+		assertThat(response.idempotent()).isTrue();
 		verifyNoInteractions(paymentPgClient);
 		verifyNoInteractions(paymentEventPublisher);
 	}
@@ -102,24 +106,25 @@ class PaymentConfirmServiceTests {
 	void should_markFailed_when_pgFails() {
 		Payment payment = readyPayment();
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
-			"paytok_abc123",
 			"ORDER-20260120-000001",
 			"toss_key",
 			120000
 		);
 
-		when(paymentRepository.findByPaymentToken("paytok_abc123")).thenReturn(Optional.of(payment));
+		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
+		when(paymentTokenValidator.validateForPayment(payment))
+			.thenReturn(new PaymentTokenPayload(456L, 10L, 123L, List.of("A12"), 120000));
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.failure("DECLINED"));
 
 		assertThatThrownBy(() -> paymentConfirmService.confirm(request))
 			.isInstanceOf(PaymentException.class)
-			.hasMessage("결제 승인에 실패했습니다.");
+			.hasMessage("PG 연동에 실패했습니다.");
 
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);
 		assertThat(payment.getFailReason()).isEqualTo("DECLINED");
 		verify(paymentRepository).save(payment);
-		verifyNoInteractions(paymentEventPublisher);
+		verify(paymentEventPublisher).publishPaymentFailed(payment, "DECLINED");
 	}
 
 	private Payment readyPayment() {
@@ -130,8 +135,7 @@ class PaymentConfirmServiceTests {
 			10L,
 			123L,
 			List.of("A12"),
-			120000,
-			NOW.plusSeconds(600)
+			120000
 		);
 		ReflectionTestUtils.setField(payment, "id", 1L);
 		return payment;

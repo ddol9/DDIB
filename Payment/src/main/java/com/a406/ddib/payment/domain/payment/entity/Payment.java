@@ -29,10 +29,11 @@ public class Payment extends BaseTimeEntity {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
+	@Column(name = "payment_id")
 	private Long id;
 
 	@Column(name = "payment_token", nullable = false, unique = true, length = 100)
-	private String paymentToken;
+	private String tokenId;
 
 	@Column(name = "order_id", nullable = false, unique = true, length = 64)
 	private String orderId;
@@ -43,24 +44,21 @@ public class Payment extends BaseTimeEntity {
 	@Column(name = "user_id", nullable = false)
 	private Long userId;
 
-	@Column(name = "event_id")
-	private Long eventId;
+	@Column(name = "performance_id")
+	private Long performanceId;
 
 	@Column(name = "option_id", nullable = false)
 	private Long optionId;
 
 	@Convert(converter = SeatLabelsJsonConverter.class)
 	@Column(name = "seat_labels", nullable = false, columnDefinition = "json")
-	private List<String> seatLabels = new ArrayList<>();
+	private List<String> seatIds = new ArrayList<>();
 
 	@Column(name = "amount", nullable = false)
 	private int amount;
 
 	@Column(name = "method", length = 20)
 	private String method;
-
-	@Column(name = "lock_expires_at", nullable = false)
-	private Instant lockExpiresAt;
 
 	@Enumerated(EnumType.STRING)
 	@Column(name = "status", nullable = false, length = 20)
@@ -76,7 +74,7 @@ public class Payment extends BaseTimeEntity {
 	private String failReason;
 
 	@Column(name = "paid_at")
-	private Instant paidAt;
+	private Instant approvedAt;
 
 	@Column(name = "failed_at")
 	private Instant failedAt;
@@ -86,85 +84,78 @@ public class Payment extends BaseTimeEntity {
 
 	@Builder(access = AccessLevel.PRIVATE)
 	private Payment(
-		String paymentToken,
+		String tokenId,
 		String orderId,
 		String paymentKey,
 		Long userId,
-		Long eventId,
+		Long performanceId,
 		Long optionId,
-		List<String> seatLabels,
+		List<String> seatIds,
 		int amount,
 		String method,
-		Instant lockExpiresAt,
 		PaymentStatus status,
 		Integer cancelAmount,
 		String cancelReason,
 		String failReason,
-		Instant paidAt,
+		Instant approvedAt,
 		Instant failedAt,
 		Instant canceledAt
 	) {
-		this.paymentToken = paymentToken;
+		this.tokenId = tokenId;
 		this.orderId = orderId;
 		this.paymentKey = paymentKey;
 		this.userId = userId;
-		this.eventId = eventId;
+		this.performanceId = performanceId;
 		this.optionId = optionId;
-		if (seatLabels != null) {
-			this.seatLabels.addAll(seatLabels);
+		if (seatIds != null) {
+			this.seatIds.addAll(seatIds);
 		}
 		this.amount = amount;
 		this.method = method;
-		this.lockExpiresAt = lockExpiresAt;
 		this.status = status;
 		this.cancelAmount = cancelAmount;
 		this.cancelReason = cancelReason;
 		this.failReason = failReason;
-		this.paidAt = paidAt;
+		this.approvedAt = approvedAt;
 		this.failedAt = failedAt;
 		this.canceledAt = canceledAt;
 	}
 
 	public static Payment createReady(
-		String paymentToken,
+		String tokenId,
 		String orderId,
 		Long userId,
-		Long eventId,
+		Long performanceId,
 		Long optionId,
-		List<String> seatLabels,
-		int amount,
-		Instant lockExpiresAt
+		List<String> seatIds,
+		int amount
 	) {
-		if (seatLabels == null || seatLabels.isEmpty()) {
-			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
-		}
-		if (lockExpiresAt == null) {
+		if (seatIds == null || seatIds.isEmpty()) {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		return Payment.builder()
-			.paymentToken(paymentToken)
+			.tokenId(tokenId)
 			.orderId(orderId)
 			.userId(userId)
-			.eventId(eventId)
+			.performanceId(performanceId)
 			.optionId(optionId)
-			.seatLabels(seatLabels)
+			.seatIds(seatIds)
 			.amount(amount)
-			.lockExpiresAt(lockExpiresAt)
 			.status(PaymentStatus.READY)
 			.build();
 	}
 
-	public void markDone(String paymentKey, String method, Instant paidAt) {
+	public void markSuccess(String paymentKey, String method, Instant approvedAt) {
 		if (paymentKey == null || paymentKey.isBlank()) {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
-		if (paidAt == null) {
+		if (approvedAt == null) {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		this.paymentKey = paymentKey;
 		this.method = method;
-		this.paidAt = paidAt;
-		this.status = PaymentStatus.DONE;
+		this.approvedAt = approvedAt;
+		this.status = PaymentStatus.SUCCESS;
 		this.failedAt = null;
 		this.failReason = null;
 	}
@@ -175,9 +166,20 @@ public class Payment extends BaseTimeEntity {
 		this.status = PaymentStatus.FAILED;
 	}
 
+	public void markInvalidated(String reason, Instant invalidatedAt) {
+		this.failReason = reason;
+		this.failedAt = invalidatedAt;
+		this.status = PaymentStatus.INVALIDATED;
+	}
+
+	public void markExpired(Instant expiredAt) {
+		this.failedAt = expiredAt;
+		this.status = PaymentStatus.EXPIRED;
+	}
+
 	public void markCanceled(int cancelAmount, String cancelReason, Instant canceledAt) {
-		if (this.status != PaymentStatus.DONE) {
-			throw new PaymentException(PaymentErrorCode.PAYMENT_CANNOT_CANCEL);
+		if (this.status != PaymentStatus.SUCCESS) {
+			throw new PaymentException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
 		}
 		if (cancelAmount <= 0 || cancelAmount > this.amount) {
 			throw new PaymentException(PaymentErrorCode.INVALID_AMOUNT);

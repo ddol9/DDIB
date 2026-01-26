@@ -4,6 +4,7 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentCancelRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentCancelResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
+import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
 import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
@@ -21,39 +22,41 @@ public class PaymentCancelService {
 
 	private final PaymentRepository paymentRepository;
 	private final PaymentPgClient paymentPgClient;
+	private final PaymentEventPublisher paymentEventPublisher;
 	private final Clock clock;
 
 	@Transactional
-	public PaymentCancelResponse cancel(PaymentCancelRequest request) {
-		Payment payment = paymentRepository.findByPaymentToken(request.paymentToken())
-			.orElseThrow(() -> new PaymentException(PaymentErrorCode.PAYMENT_NOT_FOUND));
+	public PaymentCancelResponse cancel(Long paymentId, PaymentCancelRequest request) {
+		Payment payment = paymentRepository.findById(paymentId)
+			.orElseThrow(() -> new PaymentException(PaymentErrorCode.ORDER_NOT_FOUND));
+		return cancelInternal(payment, request.reason());
+	}
 
+	private PaymentCancelResponse cancelInternal(Payment payment, String reason) {
 		if (payment.getStatus() == PaymentStatus.CANCELED) {
-			return PaymentCancelResponse.from(payment);
+			return PaymentCancelResponse.from(payment, true);
 		}
-		if (payment.getStatus() != PaymentStatus.DONE) {
-			throw new PaymentException(PaymentErrorCode.PAYMENT_CANNOT_CANCEL);
+		if (payment.getStatus() != PaymentStatus.SUCCESS) {
+			throw new PaymentException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
 		}
 		if (payment.getPaymentKey() == null || payment.getPaymentKey().isBlank()) {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
-		if (request.cancelAmount() > payment.getAmount()) {
-			throw new PaymentException(PaymentErrorCode.INVALID_AMOUNT);
-		}
 
 		PgCancelResult pgResult = paymentPgClient.cancel(
 			payment.getPaymentKey(),
-			request.cancelAmount(),
-			request.cancelReason()
+			payment.getAmount(),
+			reason
 		);
 
 		if (!pgResult.success()) {
-			throw new PaymentException(PaymentErrorCode.PG_CANCEL_FAILED);
+			throw new PaymentException(PaymentErrorCode.PG_ERROR);
 		}
 
 		Instant canceledAt = pgResult.canceledAt() != null ? pgResult.canceledAt() : Instant.now(clock);
-		payment.markCanceled(request.cancelAmount(), request.cancelReason(), canceledAt);
+		payment.markCanceled(payment.getAmount(), reason, canceledAt);
 		Payment saved = paymentRepository.save(payment);
-		return PaymentCancelResponse.from(saved);
+		paymentEventPublisher.publishPaymentCanceled(saved, reason);
+		return PaymentCancelResponse.from(saved, false);
 	}
 }
