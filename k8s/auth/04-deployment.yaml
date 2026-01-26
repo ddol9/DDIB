@@ -22,6 +22,11 @@ spec:
           ports:
             - containerPort: 8081
           env:
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: SPRING_PROFILES_ACTIVE
             - name: KAKAO_CLIENT_ID
               valueFrom:
                 secretKeyRef:
