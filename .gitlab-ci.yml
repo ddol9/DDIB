@@ -12,6 +12,7 @@ stages:
 variables:
   IMAGE_TAG: $CI_COMMIT_SHA
   KUBECONFIG: $KUBECONFIG_PATH
+  SPRING_PROFILES_ACTIVE: "dev"
 
 # =========================
 # BUILD AUTH
