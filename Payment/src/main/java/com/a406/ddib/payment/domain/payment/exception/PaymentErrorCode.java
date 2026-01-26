@@ -4,15 +4,15 @@ import com.a406.ddib.payment.global.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum PaymentErrorCode implements ErrorCode {
-	INVALID_REQUEST("P4000", "잘못된 요청입니다.", HttpStatus.BAD_REQUEST),
-	INVALID_AMOUNT("P4001", "결제 금액이 올바르지 않습니다.", HttpStatus.BAD_REQUEST),
-	LOCK_EXPIRED("P4002", "좌석 HOLD가 만료되었습니다.", HttpStatus.CONFLICT),
-	DUPLICATE_PAYMENT_TOKEN("P4003", "이미 결제 준비가 존재합니다.", HttpStatus.CONFLICT),
-	PAYMENT_ALREADY_PROCESSED("P4004", "이미 처리된 결제입니다.", HttpStatus.CONFLICT),
-	PAYMENT_CANNOT_CANCEL("P4005", "결제 취소가 불가능한 상태입니다.", HttpStatus.CONFLICT),
-	PAYMENT_NOT_FOUND("P4040", "결제를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
-	PG_CONFIRM_FAILED("P5020", "결제 승인에 실패했습니다.", HttpStatus.BAD_GATEWAY),
-	PG_CANCEL_FAILED("P5021", "결제 취소에 실패했습니다.", HttpStatus.BAD_GATEWAY),
+	INVALID_REQUEST("P2001", "잘못된 요청입니다.", HttpStatus.BAD_REQUEST),
+	INVALID_AMOUNT("P2002", "금액이 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
+	TOKEN_MISMATCH("P2101", "토큰 정보와 요청이 일치하지 않습니다.", HttpStatus.UNAUTHORIZED),
+	ORDER_NOT_FOUND("P2201", "orderId를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
+	ORDER_NOT_CONFIRMABLE("P2301", "현재 상태에서 승인/취소가 불가능합니다.", HttpStatus.CONFLICT),
+	ALREADY_CONFIRMED("P2302", "이미 승인 완료되었습니다.", HttpStatus.CONFLICT),
+	PAYMENT_EXPIRED("P2401", "결제 시도가 만료되었습니다.", HttpStatus.GONE),
+	TOKEN_EXPIRED("P2402", "토큰이 만료되었습니다.", HttpStatus.GONE),
+	PG_ERROR("P2501", "PG 연동에 실패했습니다.", HttpStatus.BAD_GATEWAY),
 	INTERNAL_SERVER_ERROR("P5000", "서버 내부 오류입니다.", HttpStatus.INTERNAL_SERVER_ERROR);
 
 	private final String code;

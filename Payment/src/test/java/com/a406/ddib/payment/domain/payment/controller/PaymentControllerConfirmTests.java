@@ -11,6 +11,7 @@ import com.a406.ddib.payment.domain.payment.exception.PaymentExceptionHandler;
 import com.a406.ddib.payment.domain.payment.service.PaymentCancelService;
 import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
 import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
+import com.a406.ddib.payment.domain.payment.service.PaymentStatusService;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -38,12 +39,16 @@ class PaymentControllerConfirmTests {
 	@Mock
 	private PaymentCancelService paymentCancelService;
 
+	@Mock
+	private PaymentStatusService paymentStatusService;
+
 	@BeforeEach
 	void setUp() {
 		PaymentController controller = new PaymentController(
 			paymentPrepareService,
 			paymentConfirmService,
-			paymentCancelService
+			paymentCancelService,
+			paymentStatusService
 		);
 		objectMapper = new ObjectMapper();
 		mockMvc = MockMvcBuilders.standaloneSetup(controller)
@@ -54,42 +59,40 @@ class PaymentControllerConfirmTests {
 	@Test
 	void should_returnOk_when_confirmValid() throws Exception {
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
-			"paytok_abc123",
 			"ORDER-20260120-000001",
 			"toss_key",
 			120000
 		);
 		PaymentConfirmResponse response = new PaymentConfirmResponse(
 			1L,
-			"DONE",
+			"ORDER-20260120-000001",
+			"SUCCESS",
 			Instant.parse("2026-01-20T10:25:00Z"),
-			"CARD"
+			false
 		);
 
 		when(paymentConfirmService.confirm(request)).thenReturn(response);
 
-		mockMvc.perform(post("/api/payment/confirm")
+		mockMvc.perform(post("/api/payments/confirm")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isOk())
 			.andExpect(jsonPath("$.paymentId").value(1L))
-			.andExpect(jsonPath("$.status").value("DONE"))
-			.andExpect(jsonPath("$.method").value("CARD"));
+			.andExpect(jsonPath("$.orderId").value("ORDER-20260120-000001"));
 	}
 
 	@Test
-	void should_returnBadRequest_when_paymentTokenMissing() throws Exception {
+	void should_returnBadRequest_when_orderIdMissing() throws Exception {
 		PaymentConfirmRequest request = new PaymentConfirmRequest(
 			"",
-			"ORDER-20260120-000001",
 			"toss_key",
 			120000
 		);
 
-		mockMvc.perform(post("/api/payment/confirm")
+		mockMvc.perform(post("/api/payments/confirm")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.errorCode").value("P4000"));
+			.andExpect(jsonPath("$.errorCode").value("P2001"));
 	}
 }

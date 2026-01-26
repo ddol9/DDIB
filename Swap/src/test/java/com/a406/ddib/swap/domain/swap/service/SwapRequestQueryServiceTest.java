@@ -1,0 +1,186 @@
+package com.a406.ddib.swap.domain.swap.service;
+
+import com.a406.ddib.swap.domain.swap.entity.Swap;
+import com.a406.ddib.swap.domain.swap.entity.SwapRequest;
+import com.a406.ddib.swap.domain.swap.entity.SwapRequestStatus;
+import com.a406.ddib.swap.domain.swap.entity.SwapStatus;
+import com.a406.ddib.swap.domain.swap.repository.SwapRepository;
+import com.a406.ddib.swap.domain.swap.repository.SwapRequestRepository;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
+import jakarta.persistence.EntityManager;
+import java.util.List;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.TestPropertySource;
+import org.springframework.transaction.annotation.Transactional;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+@SpringBootTest
+@ActiveProfiles("local")
+@TestPropertySource(properties = {
+        "spring.datasource.url=jdbc:h2:mem:swapdb;MODE=MySQL;DB_CLOSE_DELAY=-1",
+        "spring.datasource.driver-class-name=org.h2.Driver",
+        "spring.datasource.username=sa",
+        "spring.datasource.password=",
+        "spring.jpa.hibernate.ddl-auto=create-drop"
+})
+@Transactional
+class SwapRequestQueryServiceTest {
+
+    @Autowired
+    private SwapRequestService swapRequestService;
+
+    @Autowired
+    private SwapRepository swapRepository;
+
+    @Autowired
+    private SwapRequestRepository swapRequestRepository;
+
+    @Autowired
+    private EntityManager entityManager;
+
+    @Test
+    void should_return_received_summary_for_owner() {
+        Swap ownerSwap = swapRepository.save(Swap.create(101L, 10L, SwapStatus.OPEN));
+        Swap otherSwap = swapRepository.save(Swap.create(202L, 99L, SwapStatus.OPEN));
+
+        swapRequestRepository.save(SwapRequest.create(
+                ownerSwap,
+                101L,
+                1L,
+                1001L,
+                20L,
+                "A-1",
+                "R",
+                100000,
+                null
+        ));
+        swapRequestRepository.save(SwapRequest.create(
+                otherSwap,
+                202L,
+                1L,
+                2002L,
+                30L,
+                "B-1",
+                "S",
+                110000,
+                null
+        ));
+
+        List<SwapReceivedSummaryItem> summary = swapRequestService.getReceivedSummary(10L);
+
+        assertThat(summary).hasSize(1);
+        assertThat(summary.get(0).swapId()).isEqualTo(ownerSwap.getSwapId());
+        assertThat(summary.get(0).pendingCount()).isEqualTo(1);
+    }
+
+    @Test
+    void should_return_received_summary_only_pending() {
+        Swap ownerSwap = swapRepository.save(Swap.create(103L, 10L, SwapStatus.OPEN));
+
+        SwapRequest pending = swapRequestRepository.save(SwapRequest.create(
+                ownerSwap,
+                103L,
+                1L,
+                1003L,
+                20L,
+                "A-2",
+                "R",
+                100000,
+                null
+        ));
+        SwapRequest rejected = swapRequestRepository.save(SwapRequest.create(
+                ownerSwap,
+                103L,
+                1L,
+                1004L,
+                21L,
+                "A-3",
+                "R",
+                100000,
+                null
+        ));
+        updateRequestStatus(rejected.getSwapRequestId(), SwapRequestStatus.REJECTED);
+
+        List<SwapReceivedSummaryItem> summary = swapRequestService.getReceivedSummary(10L);
+
+        assertThat(summary).hasSize(1);
+        assertThat(summary.get(0).pendingCount()).isEqualTo(1);
+        assertThat(summary.get(0).hasPending()).isTrue();
+        assertThat(pending.getSwapRequestId()).isNotNull();
+    }
+
+    @Test
+    void should_return_sent_requests_for_owner() {
+        Swap targetSwap = swapRepository.save(Swap.create(104L, 10L, SwapStatus.OPEN));
+        Swap otherSwap = swapRepository.save(Swap.create(105L, 11L, SwapStatus.OPEN));
+
+        SwapRequest sent = swapRequestRepository.save(SwapRequest.create(
+                targetSwap,
+                104L,
+                1L,
+                5001L,
+                30L,
+                "C-1",
+                "S",
+                120000,
+                "offer"
+        ));
+        swapRequestRepository.save(SwapRequest.create(
+                otherSwap,
+                105L,
+                1L,
+                5002L,
+                31L,
+                "C-2",
+                "S",
+                120000,
+                "offer"
+        ));
+
+        List<SwapRequestListItem> list = swapRequestService.getSent(30L);
+
+        assertThat(list).hasSize(1);
+        assertThat(list.get(0).requestId()).isEqualTo(sent.getSwapRequestId());
+        assertThat(list.get(0).offerUserId()).isEqualTo(30L);
+    }
+
+    @Test
+    void should_not_include_canceled_in_sent_list() {
+        Swap targetSwap = swapRepository.save(Swap.create(106L, 10L, SwapStatus.OPEN));
+
+        SwapRequest canceled = swapRequestRepository.save(SwapRequest.create(
+                targetSwap,
+                106L,
+                1L,
+                6001L,
+                40L,
+                "D-1",
+                "A",
+                90000,
+                null
+        ));
+        updateRequestStatus(canceled.getSwapRequestId(), SwapRequestStatus.CANCELED);
+
+        List<SwapRequestListItem> list = swapRequestService.getSent(40L);
+
+        assertThat(list).isEmpty();
+    }
+
+    private void updateRequestStatus(Long requestId, SwapRequestStatus status) {
+        entityManager.createQuery("""
+                        update SwapRequest r
+                        set r.requestStatus = :status
+                        where r.swapRequestId = :requestId
+                        """)
+                .setParameter("status", status)
+                .setParameter("requestId", requestId)
+                .executeUpdate();
+        entityManager.flush();
+        entityManager.clear();
+    }
+}

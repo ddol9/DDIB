@@ -26,8 +26,8 @@ public class SwaggerConfig {
                                 .scheme("bearer")
                                 .bearerFormat("JWT")))
                 .info(new Info()
-                        .title("DDIB Auth API")
-                        .description("DDIB 인증/유저 서버 API 명세서")
+                        .title("DDIB Ticketing API")
+                        .description("DDIB 티케팅 서버 API 명세서")
                         .version("1.0.0"));
     }
 }
