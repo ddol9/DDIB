@@ -52,6 +52,11 @@ spec:
                 secretKeyRef:
                   name: gateway-secret
                   key: PAYMENT_ROUTE_URL
+            - name: SWAP_ROUTE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secret
+                  key: SWAP_ROUTE_URL
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
