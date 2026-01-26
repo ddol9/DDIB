@@ -20,17 +20,17 @@ import reactor.util.function.Tuples;
 public class QueueService {
     private final QueueRepository queueRepository;
 
-    public Mono<Boolean> registerWaitQueue(String performanceId, Long optionId, String userId) {
+    public Mono<Boolean> registerWaitQueue(Long performanceId, Long optionId, Long userId) {
         String key = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
         long score = System.currentTimeMillis();
-        return queueRepository.registerWaitQueue(key, userId, score);
+        return queueRepository.registerWaitQueue(key, String.valueOf(userId), score);
     }
 
     /**
      * 대기열 상태를 실시간으로 구독(SSE). 3초마다 사용자의 현재 대기 순번을 확인하여 전송.
      * 토큰이 발급완료된 경우 토큰을 반환
      */
-    public Flux<ServerSentEvent<QueueStatusResponse>> subscribe(String performanceId, Long optionId, String userId) {
+    public Flux<ServerSentEvent<QueueStatusResponse>> subscribe(Long performanceId, Long optionId, Long userId) {
         String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
 
         return Flux.interval(Duration.ofSeconds(3))
@@ -43,7 +43,7 @@ public class QueueService {
                                     .build())
                             // switchIfEmpty 메서드 : 상위 스트림이 데이터를 하나도 발행하지 않고 종료(onComplete)되었을 때, 미리 준비한 다른 스트림으로 갈아탄다
                             .switchIfEmpty( // 2. 토큰이 없다면 랭크 계산
-                                    queueRepository.getRank(waitingKey, userId)
+                                    queueRepository.getRank(waitingKey, String.valueOf(userId))
                                             .map(rank -> {
                                                 long displayRank = rank + 1;
                                                 return QueueStatusResponse.builder()
@@ -64,37 +64,37 @@ public class QueueService {
     }
 
     // 스케줄러에 의해 호출: 초당 100명씩 입장 시도
-    public Mono<Void> issueTokens(String performanceId, Long optionId) {
+    public Mono<Void> issueTokens(Long performanceId, Long optionId) {
         return processTokenIssuance(performanceId, optionId, 100);
     }
 
     // Redis Event Listener에 의해 호출: 사용자 퇴장 시 (토큰 만료/삭제)
     // 또는 결제 완료 후 수동 호출
-    public Mono<Void> userLeft(String performanceId, Long optionId, String tokenId) {
+    public Mono<Void> userLeft(Long performanceId, Long optionId, String tokenId) {
         return queueRepository.deleteToken(performanceId, optionId, tokenId)
                 .then(replenishOne(performanceId, optionId));
     }
 
     // Redis Event Listener에 의해 호출: 1명 입장 시도 (활성 사용자 퇴장 시)
-    public Mono<Void> replenishOne(String performanceId, Long optionId) {
+    public Mono<Void> replenishOne(Long performanceId, Long optionId) {
         return processTokenIssuance(performanceId, optionId, 1);
     }
 
     // 대기열이 존재하는 모든 공연 ID 조회
-    public Flux<Tuple2<String, Long>> getWaitingTargets() {
+    public Flux<Tuple2<Long, Long>> getWaitingTargets() {
         return queueRepository.scanWaitingQueues()
                 .map(key -> {
                     // key format: queue:waiting:performance:{performanceId}:option:{optionId}
                     String[] parts = key.split(":");
                     if (parts.length > 5) {
-                        return Tuples.of(parts[3], Long.parseLong(parts[5]));
+                        return Tuples.of(Long.parseLong(parts[3]), Long.parseLong(parts[5]));
                     }
-                    return Tuples.of("", 0L);
+                    return Tuples.of(0L, 0L);
                 })
-                .filter(tuple -> !tuple.getT1().isEmpty() && tuple.getT2() != 0L);
+                .filter(tuple -> tuple.getT1() != 0L && tuple.getT2() != 0L);
     }
 
-    private Mono<Void> processTokenIssuance(String performanceId, Long optionId, long maxCount) {
+    private Mono<Void> processTokenIssuance(Long performanceId, Long optionId, long maxCount) {
         String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
         // Active Key(ZSet) is deprecated. Use Token Count.
         long MAX_ACTIVE_USERS = QueueConstants.MAX_ACTIVE_USERS;
@@ -113,11 +113,11 @@ public class QueueService {
 
                                     String tokenId = java.util.UUID.randomUUID().toString();
                                     long createdAt = System.currentTimeMillis();
-                                    String tokenJson = String.format("{\"userId\":\"%s\",\"createdAt\":%d}", userId, createdAt);
+                                    String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
                                     
                                     // 5분 후 만료
                                     return queueRepository.saveToken(performanceId, optionId, tokenId, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserToken(userId, tokenId, Duration.ofMinutes(5)));
+                                            .then(queueRepository.saveUserToken(Long.parseLong(userId), tokenId, Duration.ofMinutes(5)));
                                             // .then(queueRepository.registerActiveUser(activeKey, userId, expireTime)); // Deprecated
                                 })
                                 .then();

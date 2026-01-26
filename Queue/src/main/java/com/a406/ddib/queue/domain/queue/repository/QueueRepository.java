@@ -31,7 +31,7 @@ public class QueueRepository {
     }
 
     // 활성 사용자 수 조회 (Active Token 개수 Scan)
-    public Mono<Long> countActiveTokens(String performanceId, Long optionId) {
+    public Mono<Long> countActiveTokens(Long performanceId, Long optionId) {
         // performance:{performanceId}:option:{optionId}:token:* 패턴 매칭
         String pattern = "performance:" + performanceId + ":option:" + optionId + ":token:*";
         // keys는 블로킹이므로 scan 사용 권장.
@@ -48,25 +48,25 @@ public class QueueRepository {
 
     // 토큰 저장 (Value Ops)
     // performance:{performanceId}:option:{optionId}:token:{tokenId}
-    public Mono<Boolean> saveToken(String performanceId, Long optionId, String tokenId, String tokenJson, Duration ttl) {
+    public Mono<Boolean> saveToken(Long performanceId, Long optionId, String tokenId, String tokenJson, Duration ttl) {
         String key = "performance:" + performanceId + ":option:" + optionId + ":token:" + tokenId;
         return reactiveRedisTemplate.opsForValue().set(key, tokenJson, ttl);
     }
 
     // 토큰 삭제 (수동 삭제용)
-    public Mono<Boolean> deleteToken(String performanceId, Long optionId, String tokenId) {
+    public Mono<Boolean> deleteToken(Long performanceId, Long optionId, String tokenId) {
         String key = "performance:" + performanceId + ":option:" + optionId + ":token:" + tokenId;
         return reactiveRedisTemplate.opsForValue().delete(key);
     }
 
     // 사용자 ID로 토큰 ID 매핑 저장
-    public Mono<Boolean> saveUserToken(String userId, String tokenId, Duration ttl) {
+    public Mono<Boolean> saveUserToken(Long userId, String tokenId, Duration ttl) {
         String key = "user:token:" + userId;
         return reactiveRedisTemplate.opsForValue().set(key, tokenId, ttl);
     }
 
     // 사용자 ID로 토큰 ID 조회
-    public Mono<String> getUserToken(String userId) {
+    public Mono<String> getUserToken(Long userId) {
         String key = "user:token:" + userId;
         return reactiveRedisTemplate.opsForValue().get(key);
     }

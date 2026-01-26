@@ -28,7 +28,7 @@ public class QueueEventListener implements MessageListener {
                 String[] parts = key.split(":");
                 // performance:{performanceId}:option:{optionId}:token:{tokenId}
                 if (parts.length >= 6) {
-                    String performanceId = parts[1];
+                    Long performanceId = Long.parseLong(parts[1]);
                     Long optionId = Long.parseLong(parts[3]);
                     String tokenId = parts[5];
                     queueService.userLeft(performanceId, optionId, tokenId)

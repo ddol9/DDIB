@@ -21,7 +21,7 @@ public class QueueScheduler {
     public void scheduleQueue() {
         queueService.getWaitingTargets()
                 .flatMap(tuple -> {
-                    String performanceId = tuple.getT1();
+                    Long performanceId = tuple.getT1();
                     Long optionId = tuple.getT2();
                     return queueService.issueTokens(performanceId, optionId)
                             .doOnSuccess(v -> log.debug("Queue processed for performance {} option {}", performanceId, optionId))
