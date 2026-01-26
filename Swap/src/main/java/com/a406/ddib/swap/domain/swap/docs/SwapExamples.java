@@ -63,4 +63,17 @@ public final class SwapExamples {
               }
             ]
             """;
+
+    public static final String ACTION_REQUEST = """
+            {
+              "requestId": 10
+            }
+            """;
+
+    public static final String ACTION_RESPONSE = """
+            {
+              "requestId": 10,
+              "requestStatus": "REJECTED"
+            }
+            """;
 }
