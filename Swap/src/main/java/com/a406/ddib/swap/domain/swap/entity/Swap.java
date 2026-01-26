@@ -66,6 +66,27 @@ public class Swap extends BaseTimeEntity {
                 .build();
     }
 
+    // 상대 티켓에 swap row가 없을 때, 소유권 변경/요약 조회를 위해 자동 생성
+    public static Swap createWithSnapshot(
+            Long ticketId,
+            Long ownerUserId,
+            Long performanceId,
+            String seatLabel,
+            String seatType,
+            Integer seatPrice,
+            SwapStatus status
+    ) {
+        return Swap.builder()
+                .ticketId(ticketId)
+                .ownerUserId(ownerUserId)
+                .performanceId(performanceId)
+                .seatLabel(seatLabel)
+                .seatType(seatType)
+                .seatPrice(seatPrice)
+                .status(status)
+                .build();
+    }
+
     // 토글은 상태만 변경
     public void changeStatus(SwapStatus status) {
         this.status = status;
@@ -74,5 +95,9 @@ public class Swap extends BaseTimeEntity {
     public void acceptRequest(Long requestId) {
         this.acceptedRequestId = requestId;
         this.completedAt = LocalDateTime.now();
+    }
+
+    public void changeOwner(Long ownerUserId) {
+        this.ownerUserId = ownerUserId;
     }
 }

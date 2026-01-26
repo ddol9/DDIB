@@ -7,6 +7,7 @@ import com.a406.ddib.swap.domain.swap.client.dto.TicketingSwapResultStatus;
 import com.a406.ddib.swap.domain.swap.entity.Swap;
 import com.a406.ddib.swap.domain.swap.entity.SwapRequest;
 import com.a406.ddib.swap.domain.swap.entity.SwapRequestStatus;
+import com.a406.ddib.swap.domain.swap.entity.SwapStatus;
 import com.a406.ddib.swap.domain.swap.exception.SwapErrorCode;
 import com.a406.ddib.swap.domain.swap.exception.SwapException;
 import com.a406.ddib.swap.domain.swap.repository.SwapRepository;
@@ -115,6 +116,9 @@ public class SwapRequestActionService {
             // 성공: DB 상태 업데이트
             request.changeStatus(SwapRequestStatus.ACCEPTED);
             swap.acceptRequest(request.getSwapRequestId());
+
+            // 실제 소유권 맞교환 실행
+            applyOwnerSwap(swap, request);
             return new SwapRequestActionResponse(request.getSwapRequestId(), request.getRequestStatus());
         } catch (PessimisticLockingFailureException | LockTimeoutException ex) {
             // 락을 얻지 못하고 타임아웃이 나거나 실패한 경우, 사용자에게 "동시 처리 중입니다" 에러 반환
@@ -183,8 +187,35 @@ public class SwapRequestActionService {
 
     private Long toLong(Integer value) {
         return value == null ? null : value.longValue();
-    }}
+    }
 
+    // 실제 소유권 이전 메소드
+    private void applyOwnerSwap(Swap targetSwap, SwapRequest request) {
+        Long targetOwnerId = targetSwap.getOwnerUserId();
+        Long offerOwnerId = request.getOfferOwnerUserId();
+        Long offerTicketId = request.getOfferTicketId();
+
+        // A의 티켓(targetSwap) 주인을 B로 변경
+        targetSwap.changeOwner(offerOwnerId);
+
+        // B의 티켓(offerSwap) 주인을 A로 변경
+        // B는 교환 글을 올리지 않고 신청만 했을 수도 있으므로, DB에 Swap row가 없을 수도 있음
+        Swap offerSwap = swapRepository.findByTicketId(offerTicketId)
+                .orElseGet(() -> swapRepository.save(Swap.createWithSnapshot(
+                        // 없다면 스냅샷 정보를 바탕으로 'CLOSED' 상태의 Swap 데이터를 새로 만듦
+                        offerTicketId,
+                        targetOwnerId,
+                        request.getOfferPerformanceId(),
+                        request.getOfferSeatLabel(),
+                        request.getOfferSeatType(),
+                        request.getOfferSeatPrice(),
+                        SwapStatus.CLOSED
+                )));
+
+        // 이미 Row가 있었다면 주인을 A로 변경
+        offerSwap.changeOwner(targetOwnerId);
+    }
+}
 
 
 
