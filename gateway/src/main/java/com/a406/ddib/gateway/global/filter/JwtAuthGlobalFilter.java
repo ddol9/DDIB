@@ -35,7 +35,22 @@ public class JwtAuthGlobalFilter implements GlobalFilter {
     private static final String HDR_USERNAME = "X-Username";
     private static final String HDR_USER_ROLE = "X-User-Role";
     private static final List<String> WHITELIST_PATTERNS = List.of(
+            // ===== Auth / Public API =====
             "/api/auth/**",
+
+            // ===== Swagger (Gateway) =====
+            "/swagger-ui.html",
+            "/swagger-ui/**",
+            "/v3/api-docs/**",
+            "/favicon.ico",
+
+            // ===== Swagger (각 마이크로서비스) =====
+            "/api/auth/v3/api-docs",
+            "/api/users/v3/api-docs",
+            "/api/payments/v3/api-docs",
+            "/api/swap/v3/api-docs",
+
+            // ===== Actuator =====
             "/actuator/**"
     );
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
