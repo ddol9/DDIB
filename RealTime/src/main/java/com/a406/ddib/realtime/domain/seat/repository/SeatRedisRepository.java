@@ -23,31 +23,81 @@ public class SeatRedisRepository {
     private final RealtimeProperties realtimeProperties;
     private final ObjectMapper objectMapper;
 
-    private static final String TOKEN_KEY_PREFIX = "token:";
-    private static final String SEAT_LOCK_KEY_PREFIX = "seat:lock:";
-    private static final String OCCUPIED_SEATS_KEY_PREFIX = "occupied:seats:";
-    private static final String SOLD_SEATS_KEY_PREFIX = "sold:seats:";
+    private static final String PERFORMANCE_PREFIX = "performance:";
+    private static final String OPTION_PREFIX = "option:";
 
-    // ==================== Token Operations ====================
+    // ==================== Queue Token Operations ====================
 
-    public Optional<TokenInfo> findToken(String tokenId) {
-        String key = TOKEN_KEY_PREFIX + tokenId;
+    /**
+     * Save queue token (저장 시 두 개의 키에 저장)
+     * 1. performance:{performanceId}:option:{optionId}:queue_token:{queueToken} → userId
+     * 2. user:{userId}:performance:{performanceId}:option:{optionId}:queue_token → queueToken
+     */
+    public void saveToken(Long performanceId, Long optionId, String tokenId, Long userId, int ttlSeconds) {
+        try {
+            Duration ttl = Duration.ofSeconds(ttlSeconds);
+
+            // 메인 키: tokenId로 userId 조회
+            String mainKey = buildTokenKey(performanceId, optionId, tokenId);
+            stringRedisTemplate.opsForValue().set(mainKey, String.valueOf(userId), ttl);
+
+            // 역방향 인덱스: userId로 tokenId 조회
+            String userKey = buildUserTokenKey(userId, performanceId, optionId);
+            stringRedisTemplate.opsForValue().set(userKey, tokenId, ttl);
+
+            log.info("Token saved: performanceId={}, optionId={}, tokenId={}, userId={}, ttl={}s",
+                     performanceId, optionId, tokenId, userId, ttlSeconds);
+        } catch (Exception e) {
+            log.error("Failed to save token: {}", tokenId, e);
+        }
+    }
+
+    public Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId) {
+        String key = buildTokenKey(performanceId, optionId, tokenId);
         String value = stringRedisTemplate.opsForValue().get(key);
         if (value == null) {
             return Optional.empty();
         }
         try {
-            TokenInfo tokenInfo = objectMapper.readValue(value, TokenInfo.class);
+            Long userId = Long.parseLong(value);
+            TokenInfo tokenInfo = TokenInfo.builder()
+                    .userId(userId)
+                    .build();
             return Optional.of(tokenInfo);
         } catch (Exception e) {
-            log.error("Failed to parse token info: {}", tokenId, e);
+            log.error("Failed to parse token userId: {}", tokenId, e);
             return Optional.empty();
         }
     }
 
-    public void deleteToken(String tokenId) {
-        String key = TOKEN_KEY_PREFIX + tokenId;
-        stringRedisTemplate.delete(key);
+    public void deleteToken(Long performanceId, Long optionId, String tokenId) {
+        // 먼저 userId 조회
+        Optional<TokenInfo> tokenInfo = findToken(performanceId, optionId, tokenId);
+
+        // 메인 키 삭제
+        String mainKey = buildTokenKey(performanceId, optionId, tokenId);
+        stringRedisTemplate.delete(mainKey);
+
+        // 역방향 인덱스 삭제
+        if (tokenInfo.isPresent()) {
+            Long userId = tokenInfo.get().getUserId();
+            String userKey = buildUserTokenKey(userId, performanceId, optionId);
+            stringRedisTemplate.delete(userKey);
+            log.info("Token deleted: performanceId={}, optionId={}, tokenId={}, userId={}",
+                     performanceId, optionId, tokenId, userId);
+        } else {
+            log.info("Token deleted (main key only): performanceId={}, optionId={}, tokenId={}",
+                     performanceId, optionId, tokenId);
+        }
+    }
+
+    /**
+     * userId로 해당 회차의 토큰 ID 조회 (결제 시 사용)
+     */
+    public Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId) {
+        String userKey = buildUserTokenKey(userId, performanceId, optionId);
+        String tokenId = stringRedisTemplate.opsForValue().get(userKey);
+        return Optional.ofNullable(tokenId);
     }
 
     // ==================== Seat Lock Operations ====================
@@ -177,15 +227,45 @@ public class SeatRedisRepository {
 
     // ==================== Key Builders ====================
 
+    /**
+     * 큐 토큰 키: performance:{performanceId}:option:{optionId}:queue_token:{queueToken}
+     */
+    private String buildTokenKey(Long performanceId, Long optionId, String queueToken) {
+        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":queue_token:" + queueToken;
+    }
+
+    /**
+     * 사용자 큐 토큰 인덱스 키: user:{userId}:performance:{performanceId}:option:{optionId}:queue_token
+     */
+    private String buildUserTokenKey(Long userId, Long performanceId, Long optionId) {
+        return "user:" + userId + ":" + PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":queue_token";
+    }
+
+    /**
+     * 좌석 Lock 키: performance:{performanceId}:option:{optionId}:seat:lock:{seatId}
+     */
     private String buildSeatLockKey(Long performanceId, Long optionId, Long seatId) {
-        return SEAT_LOCK_KEY_PREFIX + performanceId + ":" + optionId + ":" + seatId;
+        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":seat:lock:" + seatId;
     }
 
+    /**
+     * 점유 좌석 Set 키: performance:{performanceId}:option:{optionId}:occupied:seats
+     */
     private String buildOccupiedSeatsKey(Long performanceId, Long optionId) {
-        return OCCUPIED_SEATS_KEY_PREFIX + performanceId + ":" + optionId;
+        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":occupied:seats";
     }
 
+    /**
+     * 판매 완료 좌석 Set 키: performance:{performanceId}:option:{optionId}:sold:seats
+     */
     private String buildSoldSeatsKey(Long performanceId, Long optionId) {
-        return SOLD_SEATS_KEY_PREFIX + performanceId + ":" + optionId;
+        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":sold:seats";
+    }
+
+    /**
+     * 좌석 정보 키: performance:{performanceId}:option:{optionId}:seats:info
+     */
+    public String buildSeatsInfoKey(Long performanceId, Long optionId) {
+        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":seats:info";
     }
 }

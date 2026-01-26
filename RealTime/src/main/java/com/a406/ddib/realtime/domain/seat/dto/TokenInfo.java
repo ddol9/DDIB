@@ -10,13 +10,5 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @AllArgsConstructor
 public class TokenInfo {
-    private String tokenId;
     private Long userId;
-    private Long performanceId;
-    private Long optionId;
-    private long expiresAt;
-
-    public boolean isExpired() {
-        return System.currentTimeMillis() / 1000 >= expiresAt;
-    }
 }

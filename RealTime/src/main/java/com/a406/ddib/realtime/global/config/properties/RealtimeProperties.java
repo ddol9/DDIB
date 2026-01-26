@@ -20,7 +20,6 @@ public class RealtimeProperties {
     @Setter
     public static class Seat {
         private int lockTtlSeconds = 300;
-        private int expiryWarningSeconds = 60;
     }
 
     @Getter

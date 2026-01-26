@@ -1,5 +1,5 @@
 server:
-  port: 8084
+  port: 8086
 
 spring:
   application:
@@ -8,6 +8,9 @@ spring:
     redis:
       host: ${REDIS_HOST:localhost}
       port: ${REDIS_PORT:6379}
+      # notify-keyspace-events는 RedisConfig에서 자동 설정됨 (Ex)
+      # - E: Keyevent events (expired, del, etc)
+      # - x: Expired events
   kafka:
     bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
     consumer:
@@ -16,8 +19,7 @@ spring:
 
 realtime:
   seat:
-    lock-ttl-seconds: 300
-    expiry-warning-seconds: 60
+    lock-ttl-seconds: 10  # 테스트용 (운영: 300)
   websocket:
     allowed-origins:
       - http://localhost:3000

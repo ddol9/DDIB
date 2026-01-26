@@ -89,8 +89,11 @@ public class SeatWebSocketController {
         }
 
         String tokenId = (String) attributes.get(TokenAuthInterceptor.ATTR_TOKEN_ID);
-        if (tokenId != null) {
-            tokenValidationService.invalidateToken(tokenId);
+        Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
+        Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
+
+        if (tokenId != null && performanceId != null && optionId != null) {
+            tokenValidationService.invalidateToken(performanceId, optionId, tokenId);
         }
     }
 }

@@ -30,14 +30,16 @@ public class TokenAuthInterceptor implements HandshakeInterceptor {
                                    WebSocketHandler wsHandler, Map<String, Object> attributes) {
         try {
             String tokenId = extractTokenFromRequest(request);
+            Long performanceId = extractLongParam(request, "performanceId", null);
+            Long optionId = extractLongParam(request, "optionId", null);
 
-            // TODO: 개발 테스트용 - 토큰 없으면 쿼리 파라미터 또는 기본값 사용
+            // TODO: 개발 테스트용 - queueToken 없으면 쿼리 파라미터 또는 기본값 사용
             if (tokenId == null) {
                 Long userId = extractLongParam(request, "userId", 1L);
-                Long performanceId = extractLongParam(request, "performanceId", 1L);
-                Long optionId = extractLongParam(request, "optionId", 1L);
+                performanceId = performanceId != null ? performanceId : 1L;
+                optionId = optionId != null ? optionId : 1L;
 
-                log.warn("WebSocket handshake: No token provided, using test mode - userId={}, performanceId={}, optionId={}",
+                log.warn("WebSocket handshake: No queueToken provided, using test mode - userId={}, performanceId={}, optionId={}",
                         userId, performanceId, optionId);
 
                 attributes.put(ATTR_USER_ID, userId);
@@ -47,15 +49,21 @@ public class TokenAuthInterceptor implements HandshakeInterceptor {
                 return true;
             }
 
-            TokenInfo tokenInfo = tokenValidationService.validateToken(tokenId);
+            // performanceId와 optionId는 필수
+            if (performanceId == null || optionId == null) {
+                log.warn("WebSocket handshake failed: performanceId or optionId missing");
+                return false;
+            }
+
+            TokenInfo tokenInfo = tokenValidationService.validateToken(performanceId, optionId, tokenId);
 
             attributes.put(ATTR_USER_ID, tokenInfo.getUserId());
-            attributes.put(ATTR_PERFORMANCE_ID, tokenInfo.getPerformanceId());
-            attributes.put(ATTR_OPTION_ID, tokenInfo.getOptionId());
+            attributes.put(ATTR_PERFORMANCE_ID, performanceId);
+            attributes.put(ATTR_OPTION_ID, optionId);
             attributes.put(ATTR_TOKEN_ID, tokenId);
 
             log.info("WebSocket handshake success: userId={}, performanceId={}, optionId={}",
-                    tokenInfo.getUserId(), tokenInfo.getPerformanceId(), tokenInfo.getOptionId());
+                    tokenInfo.getUserId(), performanceId, optionId);
 
             return true;
         } catch (Exception e) {
@@ -74,9 +82,9 @@ public class TokenAuthInterceptor implements HandshakeInterceptor {
 
     private String extractTokenFromRequest(ServerHttpRequest request) {
         if (request instanceof ServletServerHttpRequest servletRequest) {
-            String token = servletRequest.getServletRequest().getParameter("token");
-            if (token != null) {
-                return token;
+            String queueToken = servletRequest.getServletRequest().getParameter("queueToken");
+            if (queueToken != null) {
+                return queueToken;
             }
         }
 
@@ -84,7 +92,7 @@ public class TokenAuthInterceptor implements HandshakeInterceptor {
         if (query != null) {
             for (String param : query.split("&")) {
                 String[] pair = param.split("=");
-                if (pair.length == 2 && "token".equals(pair[0])) {
+                if (pair.length == 2 && "queueToken".equals(pair[0])) {
                     return pair[1];
                 }
             }

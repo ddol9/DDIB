@@ -399,8 +399,9 @@
             updateConnectionStatus('connecting');
             log('info', `Connecting as userId=${userId}, performanceId=${performanceId}, optionId=${optionId}`);
 
-            // Pass userId, performanceId, optionId as query params for test mode
-            const wsUrl = `http://localhost:8084/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
+            // Pass performanceId, optionId as required params
+            // userId is for test mode only (when no queueToken)
+            const wsUrl = `http://localhost:8086/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
             const socket = new SockJS(wsUrl);
             stompClient = Stomp.over(socket);
 
@@ -454,7 +455,6 @@
 
             updateConnectionStatus('disconnected');
             updateSeatDisplay();
-            updateSelectedList();
             log('info', 'Disconnected');
 
             document.getElementById('connectBtn').disabled = false;
@@ -562,7 +562,6 @@
             }
 
             updateSeatDisplay();
-            updateSelectedList();
         }
 
         // Logging
@@ -578,7 +577,6 @@
         // Initialize
         generateSeats();
         renderSeatMap();
-        updateSelectedList();
     </script>
 </body>
 </html>

@@ -17,31 +17,25 @@ public class TokenValidationService {
 
     private final SeatRedisRepository seatRedisRepository;
 
-    public TokenInfo validateToken(String tokenId) {
-        Optional<TokenInfo> tokenInfoOpt = seatRedisRepository.findToken(tokenId);
+    public TokenInfo validateToken(Long performanceId, Long optionId, String tokenId) {
+        Optional<TokenInfo> tokenInfoOpt = seatRedisRepository.findToken(performanceId, optionId, tokenId);
 
         if (tokenInfoOpt.isEmpty()) {
-            log.warn("Token not found: {}", tokenId);
+            log.warn("Token not found or expired: performanceId={}, optionId={}, tokenId={}",
+                     performanceId, optionId, tokenId);
             throw new CustomException(SeatErrorCode.TOKEN_NOT_FOUND);
         }
 
-        TokenInfo tokenInfo = tokenInfoOpt.get();
-
-        if (tokenInfo.isExpired()) {
-            log.warn("Token expired: {}", tokenId);
-            seatRedisRepository.deleteToken(tokenId);
-            throw new CustomException(SeatErrorCode.TOKEN_EXPIRED);
-        }
-
-        return tokenInfo;
+        return tokenInfoOpt.get();
     }
 
-    public Optional<TokenInfo> findToken(String tokenId) {
-        return seatRedisRepository.findToken(tokenId);
+    public Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId) {
+        return seatRedisRepository.findToken(performanceId, optionId, tokenId);
     }
 
-    public void invalidateToken(String tokenId) {
-        seatRedisRepository.deleteToken(tokenId);
-        log.info("Token invalidated: {}", tokenId);
+    public void invalidateToken(Long performanceId, Long optionId, String tokenId) {
+        seatRedisRepository.deleteToken(performanceId, optionId, tokenId);
+        log.info("Token invalidated: performanceId={}, optionId={}, tokenId={}",
+                 performanceId, optionId, tokenId);
     }
 }
