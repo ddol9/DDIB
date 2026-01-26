@@ -32,6 +32,21 @@ spring:
                 - Path=/api/swap/**
               filters:
                 - StripPrefix=0
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+    urls:
+      - name: gateway
+        url: /v3/api-docs
+      - name: auth
+        url: /api/auth/v3/api-docs
+      - name: user
+        url: /api/users/v3/api-docs
+      - name: payment
+        url: /api/payments/v3/api-docs
+      - name: swap
+        url: /api/swap/v3/api-docs
+
 logging:
   level:
     org.springframework.cloud.gateway: DEBUG
