@@ -2,6 +2,7 @@ package com.a406.ddib.queue.domain.queue.service;
 
 import java.time.Duration;
 
+import com.a406.ddib.queue.domain.queue.model.enums.QueueRequestStatus;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 
@@ -67,6 +68,7 @@ public class QueueService {
                 .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
                         .queueToken(queueToken)
+                        .status(QueueRequestStatus.ISSUED)
                         .build());
 
         // 두 스트림을 합침 (Merge) -> 둘 중 하나라도 데이터가 오면 즉시 전송
@@ -102,11 +104,21 @@ public class QueueService {
         Long optionId = Long.parseLong(parts[5]);
 
         return queueRepository.getUserQueueToken(userId, performanceId, optionId)
-                .map(queueToken -> QueueStatusResponse.builder().rank(0L).queueToken(queueToken).build())
+                .map(queueToken -> QueueStatusResponse.builder()
+                        .rank(0L)
+                        .queueToken(queueToken)
+                        .status(QueueRequestStatus.ISSUED)
+                        .build())
                 .switchIfEmpty(
                         queueRepository.getRank(waitingKey, String.valueOf(userId))
-                                .map(rank -> QueueStatusResponse.builder().rank(rank + 1).build())
-                                .switchIfEmpty(Mono.just(QueueStatusResponse.builder().rank(-1L).build()))
+                                .map(rank -> QueueStatusResponse.builder()
+                                        .rank(rank + 1)
+                                        .status(QueueRequestStatus.WAITING)
+                                        .build())
+                                .switchIfEmpty(Mono.just(QueueStatusResponse.builder()
+                                        .rank(-1L)
+                                        .status(QueueRequestStatus.REJECT)
+                                        .build()))
                 );
     }
 
