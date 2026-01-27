@@ -8,7 +8,7 @@ spring:
   jpa:
     open-in-view: false
     hibernate:
-      ddl-auto: ${SPRING_JPA_DDL_AUTO:update}
+      ddl-auto: ${SPRING_JPA_DDL_AUTO:validate}
     properties:
       hibernate:
         format_sql: true
@@ -16,32 +16,36 @@ spring:
     show-sql: ${SPRING_JPA_SHOW_SQL:false}
 
   datasource:
-    url: ${DB_URL:jdbc:mysql://localhost:3306/swap_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul}
-    username: ${DB_USERNAME:swap}
-    password: ${DB_PASSWORD:swap}
+    url: ${SWAP_DB_URL:jdbc:mysql://localhost:3306/swap_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul}
+    username: ${SWAP_DB_USERNAME:swap}
+    password: ${SWAP_DB_PASSWORD:swap}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${SWAP_REDIS_HOST:localhost}
+      port: ${SWAP_REDIS_PORT:6379}
 
 ticketing:
-  base-url: ${TICKETING_BASE_URL:}
+  base-url: ${TICKETING_ROUTE_URL:http://localhost:8082}
 
 server:
-  port: ${SERVER_PORT:8083}
-
+  port: ${SWAP_SERVER_PORT:8083}
+springdoc:
+  api-docs:
+    path: /api/swap/v3/api-docs
 management:
-  health:
-    redis:
-      enabled: false
-  endpoint:
-    health:
-      show-details: always
-      probes:
-        enabled: true
   endpoints:
     web:
       exposure:
-        include: ${MANAGEMENT_EXPOSED_ENDPOINTS:health,info}
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

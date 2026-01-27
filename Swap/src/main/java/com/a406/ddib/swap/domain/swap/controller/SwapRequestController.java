@@ -23,7 +23,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping("/api/swap")
+@RequestMapping("/api/swap/request")
 @SwapApiDocs.SwapTag
 public class SwapRequestController {
 
@@ -65,6 +65,16 @@ public class SwapRequestController {
             @UserId Long ownerUserId
     ) {
         List<SwapReceivedSummaryItem> response = swapRequestService.getReceivedSummary(ownerUserId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/received/{swapId}")
+    @SwapApiDocs.GetReceivedDetail
+    public ResponseEntity<List<SwapRequestListItem>> getReceivedDetail(
+            @PathVariable Long swapId,
+            @UserId Long ownerUserId
+    ) {
+        List<SwapRequestListItem> response = swapRequestService.getReceivedDetail(ownerUserId, swapId);
         return ResponseEntity.ok(response);
     }
 

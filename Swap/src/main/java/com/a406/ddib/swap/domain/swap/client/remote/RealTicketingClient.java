@@ -16,7 +16,7 @@ public class RealTicketingClient implements TicketingClient {
 
     private final String baseUrl;
 
-    public RealTicketingClient(@Value("${ticketing.base-url:http://localhost}") String baseUrl) {
+    public RealTicketingClient(@Value("${ticketing.base-url}") String baseUrl) {
         this.baseUrl = baseUrl;
     }
 

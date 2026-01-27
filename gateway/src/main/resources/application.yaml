@@ -20,12 +20,72 @@ spring:
                 - Path=/api/users/**
               filters:
                 - StripPrefix=0
+            - id: ticketing
+              uri: ${TICKETING_ROUTE_URL:http://localhost:8082}
+              predicates:
+                - Path=/api/ticketing/**
+              filters:
+                - StripPrefix=0
+            - id: swap
+              uri: ${SWAP_ROUTE_URL:http://localhost:8083}
+              predicates:
+                - Path=/api/swap/**
+              filters:
+                - StripPrefix=0
+            - id: payment
+              uri: ${PAYMENT_ROUTE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/payments/**
+              filters:
+                - StripPrefix=0
+            - id: queue
+              uri: ${QUEUE_ROUTE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/queue/**
+              filters:
+                - StripPrefix=0
+            - id: reservation
+              uri: ${RESERVATION_ROUTE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/reservation/**
+              filters:
+                - StripPrefix=0
+            - id: realtime
+              uri: ${REALTIME_ROUTE_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/realtime/**
+              filters:
+                - StripPrefix=0
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui
+    urls:
+      - name: gateway
+        url: /v3/api-docs
+      - name: auth
+        url: /api/auth/v3/api-docs
+      - name: user
+        url: /api/users/v3/api-docs
+      - name: payment
+        url: /api/payments/v3/api-docs
+      - name: swap
+        url: /api/swap/v3/api-docs
+      - name: reservation
+        url: /api/reservation/v3/api-docs
+      - name: ticketing
+        url: /api/ticketing/v3/api-docs
+      - name: queue
+        url: /api/queue/v3/api-docs
+      - name: realtime
+        url: /api/realtime/v3/api-docs
+
 logging:
   level:
     org.springframework.cloud.gateway: DEBUG
     org.springframework.cloud.gateway.filter.GlobalFilter: DEBUG
 server:
-  port: ${SERVER_PORT:8080}
+  port: ${GATEWAY_SERVER_PORT:8080}
 jwt:
   secret: ${JWT_SECRET:dfjejfjfwqiophwoivhwqhhfhwehkhsvewhvqwgovphweoqphvowhf}
   access-token-validity-seconds: ${JWT_AT_TTL:3600}
@@ -34,8 +94,14 @@ management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

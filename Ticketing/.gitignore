@@ -450,3 +450,9 @@ gradle-app.setting
 .agent/rules
 
 GEMINI.md
+
+# local
+prd_todolist
+.env
+.env.*
+*.env

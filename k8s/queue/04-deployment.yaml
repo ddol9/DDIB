@@ -1,0 +1,52 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: queue
+  namespace: queue
+  labels:
+    app: queue
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: queue
+  template:
+    metadata:
+      labels:
+        app: queue
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: queue
+          image: $DOCKERHUB_USERNAME/queue:$IMAGE_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8085
+          env:
+            - name: QUEUE_SERVER_PORT
+              value: "8085"
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                secretKeyRef:
+                  name: queue-secret
+                  key: SPRING_PROFILES_ACTIVE
+            - name: QUEUE_REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: queue-secret
+                  key: QUEUE_REDIS_HOST
+            - name: QUEUE_REDIS_PORT
+              value: "6379"
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8085
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8085
+            initialDelaySeconds: 30
+            periodSeconds: 10

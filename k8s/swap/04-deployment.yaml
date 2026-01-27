@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: swap
+  namespace: swap
+  labels:
+    app: swap
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: swap
+  template:
+    metadata:
+      labels:
+        app: swap
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: swap
+          image: $DOCKERHUB_USERNAME/swap:$IMAGE_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8083
+          env:
+            - name: SWAP_SERVER_PORT
+              value: "8083"
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: SPRING_PROFILES_ACTIVE
+            - name: SWAP_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: SWAP_DB_URL
+            - name: SWAP_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: SWAP_DB_USERNAME
+            - name: SWAP_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: SWAP_DB_PASSWORD
+            - name: SWAP_REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: SWAP_REDIS_HOST
+            - name: SWAP_REDIS_PORT
+              value: "6379"
+            - name: SWAP_KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: SWAP_KAFKA_BOOTSTRAP_SERVERS
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8083
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8083
+            initialDelaySeconds: 30
+            periodSeconds: 10

@@ -1,0 +1,16 @@
+server:
+  port: 8087
+
+spring:
+  application:
+    name: realtime-service
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
+      # notify-keyspace-events는 RedisConfig에서 자동 설정됨 (Ex)
+      # - E: Keyevent events (expired, del, etc)
+      # - x: Expired events
+realtime:
+  seat:
+    lock-ttl-seconds: 10  # 테스트용 (운영: 300)

@@ -40,6 +40,30 @@ public final class SwapExamples {
             ]
             """;
 
+    public static final String RECEIVED_DETAIL = """
+            [
+              {
+                "swapId": 1,
+                "performanceId": 3001,
+                "targetTicketId": 1001,
+                "targetSeatLabel": "A-1",
+                "targetSeatType": "R",
+                "targetSeatPrice": 120000,
+                "swapStatus": "OPEN",
+                "swapCreatedAt": "2026-01-23T10:00:00",
+                "completedAt": null,
+                "requestId": 10,
+                "offerTicketId": 2001,
+                "offerUserId": 20,
+                "offerSeatLabel": "B-1",
+                "offerSeatType": "S",
+                "offerSeatPrice": 110000,
+                "requestStatus": "PENDING",
+                "offerMessage": "좌석 변경 가능할까요?"
+              }
+            ]
+            """;
+
     public static final String SENT_LIST = """
             [
               {
@@ -62,6 +86,32 @@ public final class SwapExamples {
                 "offerMessage": "좌석 변경 가능할까요?"
               }
             ]
+            """;
+
+    public static final String NOTICE_RESPONSE = """
+            {
+              "items": [
+                {
+                  "type": "SWAP_REQUEST_RECEIVED",
+                  "eventAt": "2026-01-23T10:30:00",
+                  "sourceId": 10,
+                  "swapId": 1,
+                  "requestId": 10,
+                  "targetTicketId": 1001,
+                  "offerTicketId": 2001,
+                  "counterpartUserId": 20,
+                  "performanceId": 3001,
+                  "targetSeatLabel": "A-1",
+                  "targetSeatType": "R",
+                  "targetSeatPrice": 120000,
+                  "offerSeatLabel": "B-1",
+                  "offerSeatType": "S",
+                  "offerSeatPrice": 110000
+                }
+              ],
+              "nextCursor": "2026-01-23T10:30:00|SWAP_REQUEST_RECEIVED|10",
+              "hasNext": false
+            }
             """;
 
     public static final String ACTION_REQUEST = """
