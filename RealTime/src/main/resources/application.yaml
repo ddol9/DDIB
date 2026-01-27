@@ -11,15 +11,6 @@ spring:
       # notify-keyspace-events는 RedisConfig에서 자동 설정됨 (Ex)
       # - E: Keyevent events (expired, del, etc)
       # - x: Expired events
-  kafka:
-    bootstrap-servers: ${KAFKA_SERVERS:localhost:9092}
-    consumer:
-      group-id: realtime-service-group
-      auto-offset-reset: latest
-
 realtime:
   seat:
     lock-ttl-seconds: 10  # 테스트용 (운영: 300)
-  websocket:
-    allowed-origins:
-      - http://localhost:3000
