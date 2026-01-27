@@ -2,11 +2,11 @@ package com.a406.ddib.realtime.domain.seat.event;
 
 import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
 import com.a406.ddib.realtime.domain.seat.service.BroadcastService;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
 import org.springframework.data.redis.connection.MessageListener;
+import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
 import org.springframework.stereotype.Component;
 
 /**
@@ -20,13 +20,12 @@ import org.springframework.stereotype.Component;
 public class RedisEventSubscriber implements MessageListener {
 
     private final BroadcastService broadcastService;
-    private final ObjectMapper objectMapper;
+    private final GenericJackson2JsonRedisSerializer serializer = new GenericJackson2JsonRedisSerializer();
 
     @Override
     public void onMessage(Message message, byte[] pattern) {
         try {
-            String messageBody = new String(message.getBody());
-            SeatBroadcastEvent event = objectMapper.readValue(messageBody, SeatBroadcastEvent.class);
+            SeatBroadcastEvent event = (SeatBroadcastEvent) serializer.deserialize(message.getBody());
 
             log.debug("Received seat event: type={}, performanceId={}, optionId={}, userId={}",
                     event.getEventType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());
