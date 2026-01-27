@@ -44,7 +44,7 @@ public class RedisConfig {
      * 대기열 시스템에서 토큰의 만료(__keyevent@*__:expired) 또는 삭제(__keyevent@*__:del) 이벤트를 감지하여
      * 실시간으로 대기 중인 사용자를 활성 상태로 전환(Replenish)하는 트리거 역할을 합니다.
      */
-//    @Bean
+    @Bean
     public RedisMessageListenerContainer redisMessageListenerContainer(RedisConnectionFactory connectionFactory, QueueEventListener queueEventListener) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
         container.setConnectionFactory(connectionFactory);
