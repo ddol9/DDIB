@@ -1,8 +1,8 @@
-package com.a406.ddib.payment.domain.payment.service;
+package com.a406.ddib.payment.domain.outbox.service;
 
-import com.a406.ddib.payment.domain.payment.entity.PaymentOutbox;
-import com.a406.ddib.payment.domain.payment.event.OutboxStatus;
-import com.a406.ddib.payment.domain.payment.repository.PaymentOutboxRepository;
+import com.a406.ddib.payment.domain.outbox.OutboxStatus;
+import com.a406.ddib.payment.domain.outbox.entity.PaymentOutbox;
+import com.a406.ddib.payment.domain.outbox.repository.PaymentOutboxRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;

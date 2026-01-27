@@ -1,7 +1,7 @@
-package com.a406.ddib.payment.domain.payment.repository;
+package com.a406.ddib.payment.domain.outbox.repository;
 
-import com.a406.ddib.payment.domain.payment.entity.PaymentOutbox;
-import com.a406.ddib.payment.domain.payment.event.OutboxStatus;
+import com.a406.ddib.payment.domain.outbox.OutboxStatus;
+import com.a406.ddib.payment.domain.outbox.entity.PaymentOutbox;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;

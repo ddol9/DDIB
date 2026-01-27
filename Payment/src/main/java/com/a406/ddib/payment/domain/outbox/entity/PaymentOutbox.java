@@ -1,6 +1,6 @@
-package com.a406.ddib.payment.domain.payment.entity;
+package com.a406.ddib.payment.domain.outbox.entity;
 
-import com.a406.ddib.payment.domain.payment.event.OutboxStatus;
+import com.a406.ddib.payment.domain.outbox.OutboxStatus;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventType;
 import com.a406.ddib.payment.global.entity.BaseTimeEntity;
 import jakarta.persistence.Column;

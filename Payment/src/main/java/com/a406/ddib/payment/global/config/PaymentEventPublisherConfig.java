@@ -1,10 +1,11 @@
 package com.a406.ddib.payment.global.config;
 
+import com.a406.ddib.payment.domain.outbox.config.OutboxTopicConfig;
+import com.a406.ddib.payment.domain.outbox.publisher.OutboxPaymentEventPublisher;
+import com.a406.ddib.payment.domain.outbox.repository.PaymentOutboxRepository;
 import com.a406.ddib.payment.domain.payment.event.KafkaPaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.event.NoOpPaymentEventPublisher;
-import com.a406.ddib.payment.domain.payment.event.OutboxPaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
-import com.a406.ddib.payment.domain.payment.repository.PaymentOutboxRepository;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;

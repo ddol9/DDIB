@@ -1,4 +1,4 @@
-package com.a406.ddib.payment.global.config;
+package com.a406.ddib.payment.domain.outbox.config;
 
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;

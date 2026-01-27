@@ -1,4 +1,4 @@
-package com.a406.ddib.payment.domain.payment.event;
+package com.a406.ddib.payment.domain.outbox;
 
 public enum OutboxStatus {
 	PENDING,
