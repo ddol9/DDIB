@@ -1,10 +1,11 @@
 package com.a406.ddib.ticketing.domain.performance.model.dto;
 
+import java.time.LocalDate;
+
 import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
+
 import lombok.Builder;
 import lombok.Getter;
-
-import java.time.LocalDate;
 
 @Getter
 @Builder
@@ -20,6 +21,8 @@ public class PerformanceResponse {
     private LocalDate endDate;
     private int maxTicketsPerUser;
     private String performanceImg;
+    private java.time.LocalDateTime bookingStartDate;
+    private java.time.LocalDateTime bookingEndDate;
 
     public static PerformanceResponse from(Performance performance) {
         return PerformanceResponse.builder()
@@ -33,6 +36,8 @@ public class PerformanceResponse {
                 .endDate(performance.getEndDate())
                 .maxTicketsPerUser(performance.getMaxTicketsPerUser())
                 .performanceImg(performance.getPerformanceImg())
+                .bookingStartDate(performance.getBookingStartDate())
+                .bookingEndDate(performance.getBookingEndDate())
                 .build();
     }
 }

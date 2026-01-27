@@ -1,13 +1,13 @@
 package com.a406.ddib.ticketing.domain.performance.model.dto;
 
+import java.time.LocalDate;
+
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
 
 @Getter
 @NoArgsConstructor
@@ -36,4 +36,8 @@ public class PerformanceRequest {
     private int maxTicketsPerUser;
 
     private String performanceImg;
+
+    private java.time.LocalDateTime bookingStartDate;
+
+    private java.time.LocalDateTime bookingEndDate;
 }

@@ -1,14 +1,22 @@
 package com.a406.ddib.ticketing.domain.performance.model.entity;
 
-import com.a406.ddib.ticketing.domain.venue.model.entity.Venue;
+import java.time.LocalDate;
+
 import com.a406.ddib.ticketing.global.model.entity.BaseTimeEntity;
-import jakarta.persistence.*;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
+import jakarta.persistence.Table;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
 
 @Entity
 @Getter
@@ -42,9 +50,16 @@ public class Performance extends BaseTimeEntity {
     @Column(name = "performance_img")
     private String performanceImg;
 
+    @Column(name = "booking_start_date")
+    private java.time.LocalDateTime bookingStartDate;
+
+    @Column(name = "booking_end_date")
+    private java.time.LocalDateTime bookingEndDate;
+
     @Builder(access = AccessLevel.PRIVATE)
     private Performance(Venue venue, String category, String title, String description,
-                        LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg) {
+                        LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg,
+                        java.time.LocalDateTime bookingStartDate, java.time.LocalDateTime bookingEndDate) {
         this.venue = venue;
         this.category = category;
         this.title = title;
@@ -53,10 +68,13 @@ public class Performance extends BaseTimeEntity {
         this.endDate = endDate;
         this.maxTicketsPerUser = maxTicketsPerUser;
         this.performanceImg = performanceImg;
+        this.bookingStartDate = bookingStartDate;
+        this.bookingEndDate = bookingEndDate;
     }
 
     public static Performance create(Venue venue, String category, String title, String description,
-                                     LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg) {
+                                     LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg,
+                                     java.time.LocalDateTime bookingStartDate, java.time.LocalDateTime bookingEndDate) {
         return Performance.builder()
                 .venue(venue)
                 .category(category)
@@ -66,6 +84,8 @@ public class Performance extends BaseTimeEntity {
                 .endDate(endDate)
                 .maxTicketsPerUser(maxTicketsPerUser)
                 .performanceImg(performanceImg)
+                .bookingStartDate(bookingStartDate)
+                .bookingEndDate(bookingEndDate)
                 .build();
     }
 }
