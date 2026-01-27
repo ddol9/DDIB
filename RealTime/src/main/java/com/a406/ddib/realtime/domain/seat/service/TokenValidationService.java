@@ -1,7 +1,7 @@
 package com.a406.ddib.realtime.domain.seat.service;
 
 import com.a406.ddib.realtime.domain.seat.dto.TokenInfo;
-import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
+import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
 import com.a406.ddib.realtime.global.exception.CustomException;
 import com.a406.ddib.realtime.domain.seat.exception.SeatErrorCode;
 import lombok.RequiredArgsConstructor;
@@ -15,10 +15,10 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class TokenValidationService {
 
-    private final SeatRedisRepository seatRedisRepository;
+    private final SeatStore seatStore;
 
     public TokenInfo validateToken(Long performanceId, Long optionId, String tokenId) {
-        Optional<TokenInfo> tokenInfoOpt = seatRedisRepository.findToken(performanceId, optionId, tokenId);
+        Optional<TokenInfo> tokenInfoOpt = seatStore.findToken(performanceId, optionId, tokenId);
 
         if (tokenInfoOpt.isEmpty()) {
             log.warn("Token not found or expired: performanceId={}, optionId={}, tokenId={}",
@@ -30,11 +30,11 @@ public class TokenValidationService {
     }
 
     public Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId) {
-        return seatRedisRepository.findToken(performanceId, optionId, tokenId);
+        return seatStore.findToken(performanceId, optionId, tokenId);
     }
 
     public void invalidateToken(Long performanceId, Long optionId, String tokenId) {
-        seatRedisRepository.deleteToken(performanceId, optionId, tokenId);
+        seatStore.deleteToken(performanceId, optionId, tokenId);
         log.info("Token invalidated: performanceId={}, optionId={}, tokenId={}",
                  performanceId, optionId, tokenId);
     }

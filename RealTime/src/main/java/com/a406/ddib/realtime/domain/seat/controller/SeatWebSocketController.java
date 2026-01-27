@@ -1,8 +1,11 @@
 package com.a406.ddib.realtime.domain.seat.controller;
 
+import com.a406.ddib.realtime.domain.seat.dto.SeatLockResult;
+import com.a406.ddib.realtime.domain.seat.dto.SeatReleaseResult;
 import com.a406.ddib.realtime.domain.seat.dto.message.InitialStateMessage;
 import com.a406.ddib.realtime.domain.seat.dto.request.SeatLockRequest;
 import com.a406.ddib.realtime.domain.seat.dto.request.SeatReleaseRequest;
+import com.a406.ddib.realtime.domain.seat.service.SeatEventService;
 import com.a406.ddib.realtime.domain.seat.service.SeatLockService;
 import com.a406.ddib.realtime.domain.seat.service.TokenValidationService;
 import com.a406.ddib.realtime.websocket.interceptor.TokenAuthInterceptor;
@@ -21,6 +24,7 @@ import java.util.Map;
 public class SeatWebSocketController {
 
     private final SeatLockService seatLockService;
+    private final SeatEventService seatEventService;
     private final TokenValidationService tokenValidationService;
 
     @MessageMapping("/seats/lock")
@@ -41,7 +45,8 @@ public class SeatWebSocketController {
             return;
         }
 
-        seatLockService.lockSeats(userId, performanceId, optionId, request.getSeatIds());
+        SeatLockResult result = seatLockService.lockSeats(userId, performanceId, optionId, request.getSeatIds());
+        seatEventService.publishLockResult(userId, result);
     }
 
     @MessageMapping("/seats/release")
@@ -62,7 +67,8 @@ public class SeatWebSocketController {
             return;
         }
 
-        seatLockService.releaseSeats(userId, performanceId, optionId, request.getSeatIds());
+        SeatReleaseResult result = seatLockService.releaseSeats(userId, performanceId, optionId, request.getSeatIds());
+        seatEventService.publishReleaseResult(result);
     }
 
     @MessageMapping("/seats/init")

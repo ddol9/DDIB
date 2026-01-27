@@ -20,12 +20,12 @@ import org.springframework.stereotype.Component;
 public class RedisEventSubscriber implements MessageListener {
 
     private final BroadcastService broadcastService;
-    private final GenericJackson2JsonRedisSerializer serializer = new GenericJackson2JsonRedisSerializer();
+    private final GenericJackson2JsonRedisSerializer redisSerializer;
 
     @Override
     public void onMessage(Message message, byte[] pattern) {
         try {
-            SeatBroadcastEvent event = (SeatBroadcastEvent) serializer.deserialize(message.getBody());
+            SeatBroadcastEvent event = (SeatBroadcastEvent) redisSerializer.deserialize(message.getBody());
 
             log.debug("Received seat event: type={}, performanceId={}, optionId={}, userId={}",
                     event.getEventType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());

@@ -1,6 +1,5 @@
 package com.a406.ddib.realtime.global.config;
 
-import com.a406.ddib.realtime.global.config.properties.RealtimeProperties;
 import com.a406.ddib.realtime.websocket.interceptor.TokenAuthInterceptor;
 import com.a406.ddib.realtime.websocket.interceptor.UserInterceptor;
 import lombok.RequiredArgsConstructor;
@@ -16,7 +15,6 @@ import org.springframework.web.socket.config.annotation.WebSocketMessageBrokerCo
 @RequiredArgsConstructor
 public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
-    private final RealtimeProperties realtimeProperties;
     private final TokenAuthInterceptor tokenAuthInterceptor;
     private final UserInterceptor userInterceptor;
 

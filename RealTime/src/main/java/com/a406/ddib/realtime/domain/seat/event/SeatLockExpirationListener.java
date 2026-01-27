@@ -2,7 +2,7 @@ package com.a406.ddib.realtime.domain.seat.event;
 
 import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatExpiredMessage;
-import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
+import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
 import com.a406.ddib.realtime.global.util.TimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
@@ -18,14 +18,14 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
 
     private static final String LOCK_KEY_MARKER = ":seat:lock:";
 
-    private final SeatRedisRepository seatRedisRepository;
+    private final SeatStore seatStore;
     private final RedisEventPublisher redisEventPublisher;
 
     public SeatLockExpirationListener(RedisMessageListenerContainer listenerContainer,
-                                      SeatRedisRepository seatRedisRepository,
+                                      SeatStore seatStore,
                                       RedisEventPublisher redisEventPublisher) {
         super(listenerContainer);
-        this.seatRedisRepository = seatRedisRepository;
+        this.seatStore = seatStore;
         this.redisEventPublisher = redisEventPublisher;
     }
 
@@ -41,15 +41,15 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
             return;
         }
 
-        if (!seatRedisRepository.isOccupied(parts.performanceId, parts.optionId, parts.seatId)) {
+        if (!seatStore.isOccupied(parts.performanceId, parts.optionId, parts.seatId)) {
             return;
         }
 
-        if (seatRedisRepository.isSold(parts.performanceId, parts.optionId, parts.seatId)) {
+        if (seatStore.isSold(parts.performanceId, parts.optionId, parts.seatId)) {
             return;
         }
 
-        seatRedisRepository.removeOccupiedSeat(parts.performanceId, parts.optionId, parts.seatId);
+        seatStore.removeOccupiedSeat(parts.performanceId, parts.optionId, parts.seatId);
 
         String timestamp = TimeUtils.nowIsoString();
         SeatExpiredMessage messageBody = SeatExpiredMessage.of(

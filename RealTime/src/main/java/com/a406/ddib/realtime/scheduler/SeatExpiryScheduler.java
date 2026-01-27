@@ -1,7 +1,7 @@
 package com.a406.ddib.realtime.scheduler;
 
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatExpiredMessage;
-import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
+import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
 import com.a406.ddib.realtime.domain.seat.service.BroadcastService;
 import com.a406.ddib.realtime.global.util.TimeUtils;
 import lombok.RequiredArgsConstructor;
@@ -21,7 +21,7 @@ import java.util.Set;
 @RequiredArgsConstructor
 public class SeatExpiryScheduler {
 
-    private final SeatRedisRepository seatRedisRepository;
+    private final SeatStore seatStore;
     private final BroadcastService broadcastService;
     private final StringRedisTemplate stringRedisTemplate;
 
@@ -49,19 +49,19 @@ public class SeatExpiryScheduler {
         Long performanceId = Long.parseLong(parts[0]);
         Long optionId = Long.parseLong(parts[1]);
 
-        Set<Long> occupiedSeats = seatRedisRepository.getOccupiedSeats(performanceId, optionId);
+        Set<Long> occupiedSeats = seatStore.getOccupiedSeats(performanceId, optionId);
         List<Long> expiredSeats = new ArrayList<>();
 
         for (Long seatId : occupiedSeats) {
-            if (!seatRedisRepository.isSeatLocked(performanceId, optionId, seatId)) {
-                if (!seatRedisRepository.isSold(performanceId, optionId, seatId)) {
+            if (!seatStore.isSeatLocked(performanceId, optionId, seatId)) {
+                if (!seatStore.isSold(performanceId, optionId, seatId)) {
                     expiredSeats.add(seatId);
                 }
             }
         }
 
         if (!expiredSeats.isEmpty()) {
-            seatRedisRepository.removeOccupiedSeats(performanceId, optionId, expiredSeats);
+            seatStore.removeOccupiedSeats(performanceId, optionId, expiredSeats);
 
             String timestamp = TimeUtils.nowIsoString();
             SeatExpiredMessage message = SeatExpiredMessage.of(

@@ -2,8 +2,6 @@ package com.a406.ddib.realtime.domain.seat.repository;
 
 import com.a406.ddib.realtime.domain.seat.dto.TokenInfo;
 import com.a406.ddib.realtime.global.config.properties.RealtimeProperties;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
@@ -14,258 +12,250 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
+/**
+ * Redis 기반 좌석 저장소 구현체
+ * TTL/prefix/설정을 내부에서 중앙 관리
+ */
 @Slf4j
 @Repository
-@RequiredArgsConstructor
-public class SeatRedisRepository {
+public class RedisSeatStore implements SeatStore {
 
-    private final StringRedisTemplate stringRedisTemplate;
-    private final RealtimeProperties realtimeProperties;
-    private final ObjectMapper objectMapper;
+    private final StringRedisTemplate redisTemplate;
+    private final int lockTtlSeconds;
 
+    // ==================== Key Prefixes (중앙 관리) ====================
     private static final String PERFORMANCE_PREFIX = "performance:";
     private static final String OPTION_PREFIX = "option:";
+    private static final String SEAT_LOCK_INFIX = ":seat:lock:";
+    private static final String OCCUPIED_SEATS_SUFFIX = ":occupied:seats";
+    private static final String SOLD_SEATS_SUFFIX = ":sold:seats";
+    private static final String QUEUE_TOKEN_INFIX = ":queue_token:";
+    private static final String USER_PREFIX = "user:";
+
+    public RedisSeatStore(StringRedisTemplate redisTemplate, RealtimeProperties realtimeProperties) {
+        this.redisTemplate = redisTemplate;
+        this.lockTtlSeconds = realtimeProperties.getSeat().getLockTtlSeconds();
+        log.info("RedisSeatStore initialized with lockTtlSeconds={}", lockTtlSeconds);
+    }
+
+    // ==================== 설정 조회 ====================
+
+    @Override
+    public int getLockTtlSeconds() {
+        return lockTtlSeconds;
+    }
 
     // ==================== Queue Token Operations ====================
 
-    /**
-     * Save queue token (저장 시 두 개의 키에 저장)
-     * 1. performance:{performanceId}:option:{optionId}:queue_token:{queueToken} → userId
-     * 2. user:{userId}:performance:{performanceId}:option:{optionId}:queue_token → queueToken
-     */
+    @Override
     public void saveToken(Long performanceId, Long optionId, String tokenId, Long userId, int ttlSeconds) {
         try {
             Duration ttl = Duration.ofSeconds(ttlSeconds);
 
-            // 메인 키: tokenId로 userId 조회
             String mainKey = buildTokenKey(performanceId, optionId, tokenId);
-            stringRedisTemplate.opsForValue().set(mainKey, String.valueOf(userId), ttl);
+            redisTemplate.opsForValue().set(mainKey, String.valueOf(userId), ttl);
 
-            // 역방향 인덱스: userId로 tokenId 조회
             String userKey = buildUserTokenKey(userId, performanceId, optionId);
-            stringRedisTemplate.opsForValue().set(userKey, tokenId, ttl);
+            redisTemplate.opsForValue().set(userKey, tokenId, ttl);
 
             log.info("Token saved: performanceId={}, optionId={}, tokenId={}, userId={}, ttl={}s",
-                     performanceId, optionId, tokenId, userId, ttlSeconds);
+                    performanceId, optionId, tokenId, userId, ttlSeconds);
         } catch (Exception e) {
             log.error("Failed to save token: {}", tokenId, e);
         }
     }
 
+    @Override
     public Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId) {
         String key = buildTokenKey(performanceId, optionId, tokenId);
-        String value = stringRedisTemplate.opsForValue().get(key);
+        String value = redisTemplate.opsForValue().get(key);
         if (value == null) {
             return Optional.empty();
         }
         try {
             Long userId = Long.parseLong(value);
-            TokenInfo tokenInfo = TokenInfo.builder()
-                    .userId(userId)
-                    .build();
-            return Optional.of(tokenInfo);
+            return Optional.of(TokenInfo.builder().userId(userId).build());
         } catch (Exception e) {
             log.error("Failed to parse token userId: {}", tokenId, e);
             return Optional.empty();
         }
     }
 
+    @Override
     public void deleteToken(Long performanceId, Long optionId, String tokenId) {
-        // 먼저 userId 조회
         Optional<TokenInfo> tokenInfo = findToken(performanceId, optionId, tokenId);
 
-        // 메인 키 삭제
         String mainKey = buildTokenKey(performanceId, optionId, tokenId);
-        stringRedisTemplate.delete(mainKey);
+        redisTemplate.delete(mainKey);
 
-        // 역방향 인덱스 삭제
         if (tokenInfo.isPresent()) {
             Long userId = tokenInfo.get().getUserId();
             String userKey = buildUserTokenKey(userId, performanceId, optionId);
-            stringRedisTemplate.delete(userKey);
+            redisTemplate.delete(userKey);
             log.info("Token deleted: performanceId={}, optionId={}, tokenId={}, userId={}",
-                     performanceId, optionId, tokenId, userId);
+                    performanceId, optionId, tokenId, userId);
         } else {
             log.info("Token deleted (main key only): performanceId={}, optionId={}, tokenId={}",
-                     performanceId, optionId, tokenId);
+                    performanceId, optionId, tokenId);
         }
     }
 
-    /**
-     * userId로 해당 회차의 토큰 ID 조회 (결제 시 사용)
-     */
+    @Override
     public Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId) {
         String userKey = buildUserTokenKey(userId, performanceId, optionId);
-        String tokenId = stringRedisTemplate.opsForValue().get(userKey);
+        String tokenId = redisTemplate.opsForValue().get(userKey);
         return Optional.ofNullable(tokenId);
     }
 
     // ==================== Seat Lock Operations ====================
 
+    @Override
     public boolean lockSeat(Long performanceId, Long optionId, Long seatId, Long userId) {
         String key = buildSeatLockKey(performanceId, optionId, seatId);
-        int ttlSeconds = realtimeProperties.getSeat().getLockTtlSeconds();
-
-        Boolean success = stringRedisTemplate.opsForValue()
-                .setIfAbsent(key, String.valueOf(userId), Duration.ofSeconds(ttlSeconds));
-
+        Boolean success = redisTemplate.opsForValue()
+                .setIfAbsent(key, String.valueOf(userId), Duration.ofSeconds(lockTtlSeconds));
         return Boolean.TRUE.equals(success);
     }
 
+    @Override
     public boolean releaseSeat(Long performanceId, Long optionId, Long seatId, Long userId) {
         String key = buildSeatLockKey(performanceId, optionId, seatId);
-        String currentHolder = stringRedisTemplate.opsForValue().get(key);
+        String currentHolder = redisTemplate.opsForValue().get(key);
 
         if (currentHolder != null && currentHolder.equals(String.valueOf(userId))) {
-            stringRedisTemplate.delete(key);
+            redisTemplate.delete(key);
             return true;
         }
         return false;
     }
 
+    @Override
     public void forceReleaseSeat(Long performanceId, Long optionId, Long seatId) {
         String key = buildSeatLockKey(performanceId, optionId, seatId);
-        stringRedisTemplate.delete(key);
+        redisTemplate.delete(key);
     }
 
+    @Override
     public Optional<Long> getSeatLockHolder(Long performanceId, Long optionId, Long seatId) {
         String key = buildSeatLockKey(performanceId, optionId, seatId);
-        String value = stringRedisTemplate.opsForValue().get(key);
+        String value = redisTemplate.opsForValue().get(key);
         if (value == null) {
             return Optional.empty();
         }
         return Optional.of(Long.parseLong(value));
     }
 
+    @Override
     public boolean isSeatLocked(Long performanceId, Long optionId, Long seatId) {
         String key = buildSeatLockKey(performanceId, optionId, seatId);
-        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(key));
+        return Boolean.TRUE.equals(redisTemplate.hasKey(key));
     }
 
+    @Override
     public long getSeatLockTtl(Long performanceId, Long optionId, Long seatId) {
         String key = buildSeatLockKey(performanceId, optionId, seatId);
-        Long ttl = stringRedisTemplate.getExpire(key);
+        Long ttl = redisTemplate.getExpire(key);
         return ttl != null ? ttl : -1;
     }
 
     // ==================== Occupied Seats Operations ====================
 
+    @Override
     public void addOccupiedSeat(Long performanceId, Long optionId, Long seatId) {
         String key = buildOccupiedSeatsKey(performanceId, optionId);
-        stringRedisTemplate.opsForSet().add(key, String.valueOf(seatId));
+        redisTemplate.opsForSet().add(key, String.valueOf(seatId));
     }
 
+    @Override
     public void addOccupiedSeats(Long performanceId, Long optionId, List<Long> seatIds) {
         String key = buildOccupiedSeatsKey(performanceId, optionId);
-        String[] values = seatIds.stream()
-                .map(String::valueOf)
-                .toArray(String[]::new);
-        stringRedisTemplate.opsForSet().add(key, values);
+        String[] values = seatIds.stream().map(String::valueOf).toArray(String[]::new);
+        redisTemplate.opsForSet().add(key, values);
     }
 
+    @Override
     public void removeOccupiedSeat(Long performanceId, Long optionId, Long seatId) {
         String key = buildOccupiedSeatsKey(performanceId, optionId);
-        stringRedisTemplate.opsForSet().remove(key, String.valueOf(seatId));
+        redisTemplate.opsForSet().remove(key, String.valueOf(seatId));
     }
 
+    @Override
     public void removeOccupiedSeats(Long performanceId, Long optionId, List<Long> seatIds) {
         String key = buildOccupiedSeatsKey(performanceId, optionId);
-        Object[] values = seatIds.stream()
-                .map(String::valueOf)
-                .toArray();
-        stringRedisTemplate.opsForSet().remove(key, values);
+        Object[] values = seatIds.stream().map(String::valueOf).toArray();
+        redisTemplate.opsForSet().remove(key, values);
     }
 
+    @Override
     public Set<Long> getOccupiedSeats(Long performanceId, Long optionId) {
         String key = buildOccupiedSeatsKey(performanceId, optionId);
-        Set<String> members = stringRedisTemplate.opsForSet().members(key);
+        Set<String> members = redisTemplate.opsForSet().members(key);
         if (members == null) {
             return Set.of();
         }
-        return members.stream()
-                .map(Long::parseLong)
-                .collect(Collectors.toSet());
+        return members.stream().map(Long::parseLong).collect(Collectors.toSet());
     }
 
+    @Override
     public boolean isOccupied(Long performanceId, Long optionId, Long seatId) {
         String key = buildOccupiedSeatsKey(performanceId, optionId);
-        return Boolean.TRUE.equals(
-                stringRedisTemplate.opsForSet().isMember(key, String.valueOf(seatId)));
+        return Boolean.TRUE.equals(redisTemplate.opsForSet().isMember(key, String.valueOf(seatId)));
     }
 
     // ==================== Sold Seats Operations ====================
 
+    @Override
     public void addSoldSeat(Long performanceId, Long optionId, Long seatId) {
         String key = buildSoldSeatsKey(performanceId, optionId);
-        stringRedisTemplate.opsForSet().add(key, String.valueOf(seatId));
+        redisTemplate.opsForSet().add(key, String.valueOf(seatId));
     }
 
+    @Override
     public void addSoldSeats(Long performanceId, Long optionId, List<Long> seatIds) {
         String key = buildSoldSeatsKey(performanceId, optionId);
-        String[] values = seatIds.stream()
-                .map(String::valueOf)
-                .toArray(String[]::new);
-        stringRedisTemplate.opsForSet().add(key, values);
+        String[] values = seatIds.stream().map(String::valueOf).toArray(String[]::new);
+        redisTemplate.opsForSet().add(key, values);
     }
 
+    @Override
     public Set<Long> getSoldSeats(Long performanceId, Long optionId) {
         String key = buildSoldSeatsKey(performanceId, optionId);
-        Set<String> members = stringRedisTemplate.opsForSet().members(key);
+        Set<String> members = redisTemplate.opsForSet().members(key);
         if (members == null) {
             return Set.of();
         }
-        return members.stream()
-                .map(Long::parseLong)
-                .collect(Collectors.toSet());
+        return members.stream().map(Long::parseLong).collect(Collectors.toSet());
     }
 
+    @Override
     public boolean isSold(Long performanceId, Long optionId, Long seatId) {
         String key = buildSoldSeatsKey(performanceId, optionId);
-        return Boolean.TRUE.equals(
-                stringRedisTemplate.opsForSet().isMember(key, String.valueOf(seatId)));
+        return Boolean.TRUE.equals(redisTemplate.opsForSet().isMember(key, String.valueOf(seatId)));
     }
 
-    // ==================== Key Builders ====================
+    // ==================== Key Builders (private) ====================
 
-    /**
-     * 큐 토큰 키: performance:{performanceId}:option:{optionId}:queue_token:{queueToken}
-     */
+    private String buildPerformanceOptionPrefix(Long performanceId, Long optionId) {
+        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId;
+    }
+
     private String buildTokenKey(Long performanceId, Long optionId, String queueToken) {
-        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":queue_token:" + queueToken;
+        return buildPerformanceOptionPrefix(performanceId, optionId) + QUEUE_TOKEN_INFIX + queueToken;
     }
 
-    /**
-     * 사용자 큐 토큰 인덱스 키: user:{userId}:performance:{performanceId}:option:{optionId}:queue_token
-     */
     private String buildUserTokenKey(Long userId, Long performanceId, Long optionId) {
-        return "user:" + userId + ":" + PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":queue_token";
+        return USER_PREFIX + userId + ":" + buildPerformanceOptionPrefix(performanceId, optionId) + ":queue_token";
     }
 
-    /**
-     * 좌석 Lock 키: performance:{performanceId}:option:{optionId}:seat:lock:{seatId}
-     */
     private String buildSeatLockKey(Long performanceId, Long optionId, Long seatId) {
-        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":seat:lock:" + seatId;
+        return buildPerformanceOptionPrefix(performanceId, optionId) + SEAT_LOCK_INFIX + seatId;
     }
 
-    /**
-     * 점유 좌석 Set 키: performance:{performanceId}:option:{optionId}:occupied:seats
-     */
     private String buildOccupiedSeatsKey(Long performanceId, Long optionId) {
-        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":occupied:seats";
+        return buildPerformanceOptionPrefix(performanceId, optionId) + OCCUPIED_SEATS_SUFFIX;
     }
 
-    /**
-     * 판매 완료 좌석 Set 키: performance:{performanceId}:option:{optionId}:sold:seats
-     */
     private String buildSoldSeatsKey(Long performanceId, Long optionId) {
-        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":sold:seats";
-    }
-
-    /**
-     * 좌석 정보 키: performance:{performanceId}:option:{optionId}:seats:info
-     */
-    public String buildSeatsInfoKey(Long performanceId, Long optionId) {
-        return PERFORMANCE_PREFIX + performanceId + ":" + OPTION_PREFIX + optionId + ":seats:info";
+        return buildPerformanceOptionPrefix(performanceId, optionId) + SOLD_SEATS_SUFFIX;
     }
 }

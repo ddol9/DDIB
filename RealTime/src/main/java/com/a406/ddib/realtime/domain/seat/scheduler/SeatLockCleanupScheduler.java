@@ -1,6 +1,6 @@
 package com.a406.ddib.realtime.domain.seat.scheduler;
 
-import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
+import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -20,7 +20,7 @@ import java.util.*;
 @RequiredArgsConstructor
 public class SeatLockCleanupScheduler {
 
-    private final SeatRedisRepository seatRedisRepository;
+    private final SeatStore seatStore;
     private final StringRedisTemplate stringRedisTemplate;
 
     /**
@@ -50,7 +50,7 @@ public class SeatLockCleanupScheduler {
                 Long optionId = Long.parseLong(parts[3]);
 
                 // 점유 중인 좌석 목록 가져오기
-                Set<Long> occupiedSeats = seatRedisRepository.getOccupiedSeats(performanceId, optionId);
+                Set<Long> occupiedSeats = seatStore.getOccupiedSeats(performanceId, optionId);
 
                 if (occupiedSeats.isEmpty()) {
                     continue;
@@ -61,9 +61,9 @@ public class SeatLockCleanupScheduler {
                 // 각 좌석의 Lock 확인
                 for (Long seatId : occupiedSeats) {
                     // Lock이 없으면 만료된 것
-                    if (!seatRedisRepository.isSeatLocked(performanceId, optionId, seatId)) {
+                    if (!seatStore.isSeatLocked(performanceId, optionId, seatId)) {
                         // 판매 완료도 아닌지 확인
-                        if (!seatRedisRepository.isSold(performanceId, optionId, seatId)) {
+                        if (!seatStore.isSold(performanceId, optionId, seatId)) {
                             expiredSeats.add(seatId);
                         }
                     }
@@ -71,7 +71,7 @@ public class SeatLockCleanupScheduler {
 
                 // 만료된 좌석들을 occupied:seats에서 제거
                 if (!expiredSeats.isEmpty()) {
-                    seatRedisRepository.removeOccupiedSeats(performanceId, optionId, expiredSeats);
+                    seatStore.removeOccupiedSeats(performanceId, optionId, expiredSeats);
                     totalCleaned += expiredSeats.size();
                     log.info("Scheduler cleaned expired locks: performanceId={}, optionId={}, seats={}",
                              performanceId, optionId, expiredSeats);
