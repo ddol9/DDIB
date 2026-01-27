@@ -2,6 +2,7 @@ package com.a406.ddib.realtime.domain.seat.event;
 
 import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatExpiredMessage;
+import com.a406.ddib.realtime.domain.seat.repository.SeatRedisKey;
 import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
 import com.a406.ddib.realtime.global.util.TimeUtils;
 import lombok.extern.slf4j.Slf4j;
@@ -15,8 +16,6 @@ import java.util.List;
 @Slf4j
 @Component
 public class SeatLockExpirationListener extends KeyExpirationEventMessageListener {
-
-    private static final String LOCK_KEY_MARKER = ":seat:lock:";
 
     private final SeatStore seatStore;
     private final RedisEventPublisher redisEventPublisher;
@@ -32,65 +31,47 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
     @Override
     public void onMessage(Message message, byte[] pattern) {
         String expiredKey = message.toString();
-        if (!expiredKey.contains(LOCK_KEY_MARKER)) {
+
+        // 좌석 Lock 키인지 확인 (SeatRedisKey 유틸 사용)
+        if (!SeatRedisKey.isSeatLockKey(expiredKey)) {
             return;
         }
 
-        SeatKeyParts parts = parseSeatLockKey(expiredKey);
-        if (parts == null) {
+        // 키 파싱 (SeatRedisKey 유틸 사용)
+        SeatRedisKey.ParsedSeatLockKey parsed = SeatRedisKey.parseSeatLockKey(expiredKey)
+                .orElse(null);
+
+        if (parsed == null) {
             return;
         }
 
-        if (!seatStore.isOccupied(parts.performanceId, parts.optionId, parts.seatId)) {
+        Long performanceId = parsed.getPerformanceId();
+        Long optionId = parsed.getOptionId();
+        Long seatId = parsed.getSeatId();
+
+        // occupied에 있는지 확인
+        if (!seatStore.isOccupied(performanceId, optionId, seatId)) {
             return;
         }
 
-        if (seatStore.isSold(parts.performanceId, parts.optionId, parts.seatId)) {
+        // 판매 완료인지 확인
+        if (seatStore.isSold(performanceId, optionId, seatId)) {
             return;
         }
 
-        seatStore.removeOccupiedSeat(parts.performanceId, parts.optionId, parts.seatId);
+        // occupied에서 제거
+        seatStore.removeOccupiedSeat(performanceId, optionId, seatId);
 
+        // 만료 이벤트 발행
         String timestamp = TimeUtils.nowIsoString();
         SeatExpiredMessage messageBody = SeatExpiredMessage.of(
-                parts.performanceId, parts.optionId, List.of(parts.seatId), timestamp);
-        // Redis Pub/Sub로 발행 (모든 서버에 전파)
+                performanceId, optionId, List.of(seatId), timestamp);
+
         redisEventPublisher.publishToRoom(
                 SeatBroadcastEvent.EventType.SEAT_EXPIRED,
-                parts.performanceId, parts.optionId, messageBody);
+                performanceId, optionId, messageBody);
 
         log.info("Seat lock expired: performanceId={}, optionId={}, seatId={}",
-                parts.performanceId, parts.optionId, parts.seatId);
-    }
-
-    private SeatKeyParts parseSeatLockKey(String key) {
-        String[] parts = key.split(":");
-        if (parts.length != 7) {
-            return null;
-        }
-        if (!"performance".equals(parts[0]) || !"option".equals(parts[2])
-                || !"seat".equals(parts[4]) || !"lock".equals(parts[5])) {
-            return null;
-        }
-        try {
-            Long performanceId = Long.parseLong(parts[1]);
-            Long optionId = Long.parseLong(parts[3]);
-            Long seatId = Long.parseLong(parts[6]);
-            return new SeatKeyParts(performanceId, optionId, seatId);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
-
-    private static class SeatKeyParts {
-        private final Long performanceId;
-        private final Long optionId;
-        private final Long seatId;
-
-        private SeatKeyParts(Long performanceId, Long optionId, Long seatId) {
-            this.performanceId = performanceId;
-            this.optionId = optionId;
-            this.seatId = seatId;
-        }
+                performanceId, optionId, seatId);
     }
 }
