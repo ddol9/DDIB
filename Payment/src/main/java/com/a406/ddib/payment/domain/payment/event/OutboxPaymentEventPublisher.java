@@ -9,28 +9,18 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
 
 @Slf4j
+@RequiredArgsConstructor
 public class OutboxPaymentEventPublisher implements PaymentEventPublisher {
 
 	private final PaymentOutboxRepository outboxRepository;
 	private final ObjectMapper objectMapper;
 	private final OutboxTopicConfig topicConfig;
 	private final Clock clock;
-
-	public OutboxPaymentEventPublisher(
-		PaymentOutboxRepository outboxRepository,
-		ObjectMapper objectMapper,
-		OutboxTopicConfig topicConfig,
-		Clock clock
-	) {
-		this.outboxRepository = outboxRepository;
-		this.objectMapper = objectMapper;
-		this.topicConfig = topicConfig;
-		this.clock = clock;
-	}
 
 	@Override
 	public void publishPaymentSucceeded(Payment payment) {
