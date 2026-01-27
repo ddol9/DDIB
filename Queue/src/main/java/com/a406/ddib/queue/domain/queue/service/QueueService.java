@@ -2,7 +2,6 @@ package com.a406.ddib.queue.domain.queue.service;
 
 import java.time.Duration;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 
@@ -11,6 +10,7 @@ import com.a406.ddib.queue.domain.queue.model.dto.QueueStatusResponse;
 import com.a406.ddib.queue.domain.queue.repository.QueueRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -74,7 +74,16 @@ public class QueueService {
                 .map(status -> ServerSentEvent.<QueueStatusResponse>builder()
                         .data(status)
                         .event("queue-status")
-                        .build());
+                        .build())
+                .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거
+                    log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
+                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                })
+                .doOnError(e -> {
+                    log.info("SSE Error for User: {}: {}. Removing from waiting queue.", userId, e.getMessage());
+                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                })
+                .onErrorResume(e -> Flux.empty());
     }
 
     /**

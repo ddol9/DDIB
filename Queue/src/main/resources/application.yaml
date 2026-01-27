@@ -23,6 +23,10 @@ spring:
 #    password: ${DB_PASSWORD:sang1234}
 #    driver-class-name: com.mysql.cj.jdbc.Driver
 
+springdoc:
+  api-docs:
+    path: /api/queue/v3/api-docs
+
 logging:
   level:
     root: info                          # 전체 기본 로그 레벨 (기본값: INFO)

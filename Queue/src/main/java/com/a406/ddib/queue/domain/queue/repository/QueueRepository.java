@@ -2,12 +2,12 @@ package com.a406.ddib.queue.domain.queue.repository;
 
 import java.time.Duration;
 
-import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.stereotype.Repository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
@@ -21,9 +21,13 @@ public class QueueRepository {
     // ZSet에 추가 (대기열)
     public Mono<Boolean> registerWaitQueue(String key, String value, double score) {
         log.info("ADD: Redis Waiting QueueToken: key={}", key);
-        return reactiveRedisTemplate.opsForZSet().add(key, value, score)
-                .doOnSuccess(result -> log.info("Redis ZADD Result: {}", result)) // 저장 성공 시 true, 이미 존재 시 false
-                .doOnError(e -> log.error("Redis ZADD Error: ", e));
+        return reactiveRedisTemplate.opsForZSet().add(key, value, score);
+    }
+
+    // ZSet에서 제거 (대기열 이탈)
+    public Mono<Long> removeWaitQueue(String key, String value) {
+        log.info("REMOVE: Redis Waiting QueueToken: key={}, value={}", key, value);
+        return reactiveRedisTemplate.opsForZSet().remove(key, value);
     }
 
     // ZSet에서 순위 조회
