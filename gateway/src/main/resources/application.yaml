@@ -65,6 +65,14 @@ springdoc:
         url: /api/payments/v3/api-docs
       - name: swap
         url: /api/swap/v3/api-docs
+      - name: reservation
+        url: /api/reservation/v3/api-docs
+      - name: ticketing
+        url: /api/ticketing/v3/api-docs
+      - name: queue
+        url: /api/queue/v3/api-docs
+      - name: realtime
+        url: /api/realtime/v3/api-docs
 
 logging:
   level:
