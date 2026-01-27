@@ -1,11 +1,13 @@
 package com.a406.ddib.realtime.domain.seat.service;
 
+import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
 import com.a406.ddib.realtime.domain.seat.dto.message.InitialStateMessage;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatLockedMessage;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatReleasedMessage;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatSoldMessage;
 import com.a406.ddib.realtime.domain.seat.dto.response.LockFailedResponse;
 import com.a406.ddib.realtime.domain.seat.dto.response.LockSuccessResponse;
+import com.a406.ddib.realtime.domain.seat.event.RedisEventPublisher;
 import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
 import com.a406.ddib.realtime.global.config.properties.RealtimeProperties;
 import com.a406.ddib.realtime.global.util.TimeUtils;
@@ -24,6 +26,7 @@ public class SeatLockService {
 
     private final SeatRedisRepository seatRedisRepository;
     private final BroadcastService broadcastService;
+    private final RedisEventPublisher redisEventPublisher;
     private final RealtimeProperties realtimeProperties;
 
     public void lockSeats(Long userId, Long performanceId, Long optionId, List<Long> seatIds) {
@@ -61,7 +64,10 @@ public class SeatLockService {
 
             SeatLockedMessage broadcastMessage = SeatLockedMessage.of(
                     performanceId, optionId, lockedSeats, timestamp);
-            broadcastService.broadcastToRoom(performanceId, optionId, broadcastMessage);
+            // Redis Pub/Sub로 발행 (모든 서버에 전파)
+            redisEventPublisher.publishToRoom(
+                    SeatBroadcastEvent.EventType.SEAT_LOCKED,
+                    performanceId, optionId, broadcastMessage);
         }
 
         if (!failedSeats.isEmpty()) {
@@ -88,7 +94,10 @@ public class SeatLockService {
             String timestamp = TimeUtils.nowIsoString();
             SeatReleasedMessage message = SeatReleasedMessage.of(
                     performanceId, optionId, releasedSeats, timestamp);
-            broadcastService.broadcastToRoom(performanceId, optionId, message);
+            // Redis Pub/Sub로 발행 (모든 서버에 전파)
+            redisEventPublisher.publishToRoom(
+                    SeatBroadcastEvent.EventType.SEAT_RELEASED,
+                    performanceId, optionId, message);
         }
     }
 
@@ -127,7 +136,10 @@ public class SeatLockService {
 
         String timestamp = TimeUtils.nowIsoString();
         SeatSoldMessage message = SeatSoldMessage.of(performanceId, optionId, seatIds, timestamp);
-        broadcastService.broadcastToRoom(performanceId, optionId, message);
+        // Redis Pub/Sub로 발행 (모든 서버에 전파)
+        redisEventPublisher.publishToRoom(
+                SeatBroadcastEvent.EventType.SEAT_SOLD,
+                performanceId, optionId, message);
 
         log.info("Payment success processed: userId={}, performanceId={}, optionId={}, seatIds={}",
                 userId, performanceId, optionId, seatIds);

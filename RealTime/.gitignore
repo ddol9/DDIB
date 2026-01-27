@@ -2,8 +2,18 @@ HELP.md
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
-!**/src/main/**/build/
-!**/src/test/**/build/
+.claude/
+.codex/
+.env
+.env.*
+!.env.example
+*.log
+logs/
+*.tmp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
 
 ### STS ###
 .apt_generated
@@ -14,8 +24,6 @@ build/
 .springBeans
 .sts4-cache
 bin/
-!**/src/main/**/bin/
-!**/src/test/**/bin/
 
 ### IntelliJ IDEA ###
 .idea
@@ -23,8 +31,9 @@ bin/
 *.iml
 *.ipr
 out/
-!**/src/main/**/out/
-!**/src/test/**/out/
+
+### Docs ###
+docs/
 
 ### NetBeans ###
 /nbproject/private/

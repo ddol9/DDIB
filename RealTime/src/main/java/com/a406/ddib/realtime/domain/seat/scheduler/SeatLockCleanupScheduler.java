@@ -3,6 +3,7 @@ package com.a406.ddib.realtime.domain.seat.scheduler;
 import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -25,8 +26,10 @@ public class SeatLockCleanupScheduler {
     /**
      * Lock이 만료된 좌석을 occupied:seats Set에서 제거
      * 30초마다 실행 (Listener 백업용)
+     * @SchedulerLock으로 분산 환경에서 중복 실행 방지
      */
     @Scheduled(fixedDelay = 30000, initialDelay = 5000)
+    @SchedulerLock(name = "seatLockCleanup", lockAtMostFor = "25s", lockAtLeastFor = "10s")
     public void cleanupExpiredLocks() {
         try {
             // 모든 occupied:seats 키 찾기

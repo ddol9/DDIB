@@ -3,7 +3,7 @@ package com.a406.ddib.realtime.domain.seat.service;
 import com.a406.ddib.realtime.domain.seat.dto.TokenInfo;
 import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
 import com.a406.ddib.realtime.global.exception.CustomException;
-import com.a406.ddib.realtime.global.exception.SeatErrorCode;
+import com.a406.ddib.realtime.domain.seat.exception.SeatErrorCode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;

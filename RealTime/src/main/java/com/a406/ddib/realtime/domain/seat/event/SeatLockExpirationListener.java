@@ -1,8 +1,8 @@
 package com.a406.ddib.realtime.domain.seat.event;
 
+import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatExpiredMessage;
 import com.a406.ddib.realtime.domain.seat.repository.SeatRedisRepository;
-import com.a406.ddib.realtime.domain.seat.service.BroadcastService;
 import com.a406.ddib.realtime.global.util.TimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
@@ -19,14 +19,14 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
     private static final String LOCK_KEY_MARKER = ":seat:lock:";
 
     private final SeatRedisRepository seatRedisRepository;
-    private final BroadcastService broadcastService;
+    private final RedisEventPublisher redisEventPublisher;
 
     public SeatLockExpirationListener(RedisMessageListenerContainer listenerContainer,
                                       SeatRedisRepository seatRedisRepository,
-                                      BroadcastService broadcastService) {
+                                      RedisEventPublisher redisEventPublisher) {
         super(listenerContainer);
         this.seatRedisRepository = seatRedisRepository;
-        this.broadcastService = broadcastService;
+        this.redisEventPublisher = redisEventPublisher;
     }
 
     @Override
@@ -54,7 +54,10 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
         String timestamp = TimeUtils.nowIsoString();
         SeatExpiredMessage messageBody = SeatExpiredMessage.of(
                 parts.performanceId, parts.optionId, List.of(parts.seatId), timestamp);
-        broadcastService.broadcastToRoom(parts.performanceId, parts.optionId, messageBody);
+        // Redis Pub/Sub로 발행 (모든 서버에 전파)
+        redisEventPublisher.publishToRoom(
+                SeatBroadcastEvent.EventType.SEAT_EXPIRED,
+                parts.performanceId, parts.optionId, messageBody);
 
         log.info("Seat lock expired: performanceId={}, optionId={}, seatId={}",
                 parts.performanceId, parts.optionId, parts.seatId);

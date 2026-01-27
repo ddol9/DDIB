@@ -1,5 +1,6 @@
-package com.a406.ddib.realtime.global.exception;
+package com.a406.ddib.realtime.domain.seat.exception;
 
+import com.a406.ddib.realtime.global.exception.ErrorCode;
 import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
