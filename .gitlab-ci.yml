@@ -123,6 +123,10 @@ deploy-gateway:
       --from-literal=AUTH_ROUTE_URL="$AUTH_ROUTE_URL" \
       --from-literal=PAYMENT_ROUTE_URL="$PAYMENT_ROUTE_URL" \
       --from-literal=SWAP_ROUTE_URL="$SWAP_ROUTE_URL" \
+      --from-literal=QUEUE_ROUTE_URL="$QUEUE_ROUTE_URL" \
+      --from-literal=TICKETING_ROUTE_URL="$TICKETING_ROUTE_URL" \
+      --from-literal=REALTIME_ROUTE_URL="$REALTIME_ROUTE_URL" \
+      --from-literal=RESERVATION_ROUTE_URL="$RESERVATION_ROUTE_URL" \
       --from-literal=JWT_SECRET="$JWT_SECRET" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
     sudo kubectl create secret docker-registry regcred \
