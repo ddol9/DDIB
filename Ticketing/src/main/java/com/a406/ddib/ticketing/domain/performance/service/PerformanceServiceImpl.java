@@ -11,7 +11,6 @@ import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceRequest;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
-import com.a406.ddib.ticketing.domain.venue.exception.VenueErrorCode;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
 import com.a406.ddib.ticketing.global.exception.CustomException;
@@ -30,7 +29,7 @@ public class PerformanceServiceImpl implements PerformanceService {
     @Transactional
     public PerformanceResponse createPerformance(PerformanceRequest request) {
         Venue venue = venueRepository.findById(request.getVenueId())
-                .orElseThrow(() -> new CustomException(VenueErrorCode.VENUE_NOT_FOUND));
+                .orElseThrow(() -> new CustomException(PerformanceErrorCode.VENUE_NOT_FOUND));
 
         Performance performance = Performance.create(
                 venue,

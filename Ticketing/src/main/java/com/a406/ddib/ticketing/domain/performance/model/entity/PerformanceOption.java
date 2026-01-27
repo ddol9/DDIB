@@ -17,7 +17,7 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "`option`")
+@Table(name = "performance_option")
 public class PerformanceOption {
 
     @Id
@@ -36,7 +36,7 @@ public class PerformanceOption {
     @Column(nullable = false)
     private String type;
 
-    @Column(nullable = false)
+    @Column(name = "performace_value", nullable = false)
     private String value;
 
     @Column(name = "display_order")
