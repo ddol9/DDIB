@@ -3,11 +3,12 @@ kind: Service
 metadata:
   name: auth
   namespace: auth
+  labels:
+    app: auth
 spec:
   selector:
     app: auth
   ports:
-    - port: 8081        # 🔴 Service 포트
-      targetPort: 8081 # 🔴 컨테이너 포트
-
-  
+    - name: http
+      port: 8081
+      targetPort: 8081

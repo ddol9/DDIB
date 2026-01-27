@@ -5,10 +5,12 @@ import com.a406.ddib.auth.global.config.properties.KakaoProperties;
 import io.netty.channel.ChannelOption;
 import io.netty.handler.timeout.ReadTimeoutHandler;
 import io.netty.handler.timeout.WriteTimeoutHandler;
+import org.slf4j.MDC;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.client.reactive.ReactorClientHttpConnector;
+import org.springframework.web.reactive.function.client.ClientRequest;
 import org.springframework.web.reactive.function.client.WebClient;
 import reactor.netty.http.client.HttpClient;
 
@@ -38,7 +40,15 @@ public class WebClientConfig {
                         .addHandlerLast(new WriteTimeoutHandler(5)));
 
         return WebClient.builder()
-                .clientConnector(new ReactorClientHttpConnector(httpClient))
+                .filter((request, next) -> {
+                    String traceId = MDC.get("traceId");
+
+                    ClientRequest newRequest = ClientRequest.from(request)
+                            .header("X-Trace-Id", traceId)
+                            .build();
+
+                    return next.exchange(newRequest);
+                })
                 .build();
     }
 }

@@ -31,17 +31,21 @@ ticketing:
 
 server:
   port: ${SWAP_SERVER_PORT:8083}
-
+springdoc:
+  api-docs:
+    path: /api/swap/v3/api-docs
 management:
   endpoints:
     web:
       exposure:
-        include: health
+        include: health,info,prometheus
   endpoint:
     health:
       probes:
         enabled: true
-
-springdoc:
-  api-docs:
-    path: /api/swap/v3/api-docs
+  metrics:
+    tags:
+      application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

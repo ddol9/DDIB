@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: swap
   namespace: swap
+  labels:
+    app: swap
 spec:
   replicas: 3
   selector:
