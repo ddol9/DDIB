@@ -14,17 +14,7 @@ public class SwaggerConfig {
     @Bean
     public OpenAPI openAPI() {
         return new OpenAPI()
-                .components(new Components()
-                        .addSecuritySchemes("userJWT", new SecurityScheme()
-                                .name("userJWT")
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT"))
-                        .addSecuritySchemes("adminJWT", new SecurityScheme()
-                                .name("adminJWT")
-                                .type(SecurityScheme.Type.HTTP)
-                                .scheme("bearer")
-                                .bearerFormat("JWT")))
+                .components(new Components())
                 .info(new Info()
                         .title("DDIB Queue API")
                         .description("DDIB 대기열 서버 API 명세서")

@@ -6,8 +6,8 @@ import lombok.Getter;
 @Getter
 @Builder
 public class QueueToken {
-    private String userId;
-    private String performanceId;
+    private Long userId;
+    private Long performanceId;
     private Long optionId;
     private Long createdAt;
 }
