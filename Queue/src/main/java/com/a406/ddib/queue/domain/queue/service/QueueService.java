@@ -1,5 +1,6 @@
 package com.a406.ddib.queue.domain.queue.service;
 
+import com.a406.ddib.queue.domain.queue.model.constant.QueueKeyManager;
 import java.time.Duration;
 
 import com.a406.ddib.queue.domain.queue.model.enums.QueueRequestStatus;
@@ -37,7 +38,7 @@ public class QueueService {
      * @return 등록 성공 여부
      */
     public Mono<Boolean> registerWaitQueue(Long performanceId, Long optionId, Long userId) {
-        String key = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
+        String key = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
         long score = System.currentTimeMillis();
         return queueRepository.registerWaitQueue(key, String.valueOf(userId), score);
     }
@@ -54,7 +55,7 @@ public class QueueService {
      * @return 대기열 상태 스트림
      */
     public Flux<ServerSentEvent<QueueStatusResponse>> subscribe(Long performanceId, Long optionId, Long userId) {
-        String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
+        String waitingKey = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
 
         // 스트림 A: 3초마다 대기열 순번 확인
         Flux<QueueStatusResponse> intervalStream = Flux.interval(Duration.ofSeconds(3))
@@ -75,7 +76,7 @@ public class QueueService {
         return Flux.merge(intervalStream, eventStream)
                 .map(status -> ServerSentEvent.<QueueStatusResponse>builder()
                         .data(status)
-                        .event("queue-status")
+                        .event(QueueConstants.SSE_EVENT_NAME)
                         .build())
                 .takeUntil(sse -> sse.data() != null && sse.data().getRank() == -1L)
                 .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거
@@ -97,11 +98,8 @@ public class QueueService {
      * @return 대기열 상태 응답
      */
     private Mono<QueueStatusResponse> checkRankOrQueueToken(String waitingKey, Long userId) {
-        // waitingKey에서 performanceId와 optionId 추출
-        // key format: "queue:waiting:performance:" + performanceId + ":option:" + optionId
-        String[] parts = waitingKey.split(":");
-        Long performanceId = Long.parseLong(parts[3]);
-        Long optionId = Long.parseLong(parts[5]);
+        Long performanceId = QueueKeyManager.getPerformanceIdFromKey(waitingKey);
+        Long optionId = QueueKeyManager.getOptionIdFromKey(waitingKey);
 
         return queueRepository.getUserQueueToken(userId, performanceId, optionId)
                 .map(queueToken -> QueueStatusResponse.builder()
@@ -168,12 +166,15 @@ public class QueueService {
     public Flux<Tuple2<Long, Long>> getWaitingTargets() {
         return queueRepository.scanWaitingQueues()
                 .map(key -> {
-                    // key format: queue:waiting:performance:{performanceId}:option:{optionId}
-                    String[] parts = key.split(":");
-                    if (parts.length > 5) {
-                        return Tuples.of(Long.parseLong(parts[3]), Long.parseLong(parts[5]));
+                    try {
+                        return Tuples.of(
+                            QueueKeyManager.getPerformanceIdFromKey(key),
+                            QueueKeyManager.getOptionIdFromKey(key)
+                        );
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid key format found in Redis scan: {}", key);
+                        return Tuples.of(0L, 0L);
                     }
-                    return Tuples.of(0L, 0L);
                 })
                 .filter(tuple -> tuple.getT1() != 0L && tuple.getT2() != 0L);
     }
@@ -188,7 +189,7 @@ public class QueueService {
      * @return Void
      */
     private Mono<Void> processTokenIssuance(Long performanceId, Long optionId, long maxCount) {
-        String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
+        String waitingKey = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
 
         // 1. 활성 토큰 수 확인 (Scan)
         return queueRepository.countActiveQueueTokens(performanceId, optionId)
@@ -211,9 +212,11 @@ public class QueueService {
                                 long createdAt = System.currentTimeMillis();
                                 String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
 
+                                Duration ttl = Duration.ofMinutes(QueueConstants.ACTIVE_USER_TIMEOUT);
+
                                 // 토큰 저장 (Performance 기준, User 기준)
-                                return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, Duration.ofMinutes(5))
-                                        .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, Duration.ofMinutes(5)))
+                                return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, ttl)
+                                        .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, ttl))
                                         // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
                                         .doOnSuccess(v -> {
                                             // 단일 서버: 로컬 Sink 방출
