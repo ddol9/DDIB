@@ -1,12 +1,17 @@
 package com.a406.ddib.queue.global.config;
 
+import com.a406.ddib.queue.global.interceptor.TraceIdInterceptor;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.web.servlet.config.annotation.CorsRegistry;
+import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
 @Configuration
 public class WebConfig implements WebMvcConfigurer {
-
+    @Override
+    public void addInterceptors(InterceptorRegistry registry) {
+        registry.addInterceptor(new TraceIdInterceptor());
+    }
     @Override
     public void addCorsMappings(CorsRegistry registry) {
         registry.addMapping("/**") //TODO: FE 도메인과 일치
