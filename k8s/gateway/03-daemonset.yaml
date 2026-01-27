@@ -57,6 +57,26 @@ spec:
                 secretKeyRef:
                   name: gateway-secret
                   key: SWAP_ROUTE_URL
+            - name: QUEUE_ROUTE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secret
+                  key: QUEUE_ROUTE_URL
+            - name: TICKETING_ROUTE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secret
+                  key: TICKETING_ROUTE_URL
+            - name: REALTIME_ROUTE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secret
+                  key: REALTIME_ROUTE_URL
+            - name: RESERVATION_ROUTE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: gateway-secret
+                  key: RESERVATION_ROUTE_URL
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
