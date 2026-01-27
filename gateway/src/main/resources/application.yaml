@@ -20,10 +20,10 @@ spring:
                 - Path=/api/users/**
               filters:
                 - StripPrefix=0
-            - id: payment
-              uri: ${PAYMENT_ROUTE_URL:http://localhost:8084}
+            - id: ticketing
+              uri: ${TICKETING_ROUTE_URL:http://localhost:8082}
               predicates:
-                - Path=/api/payments/**
+                - Path=/api/ticketing/**
               filters:
                 - StripPrefix=0
             - id: swap
@@ -32,6 +32,25 @@ spring:
                 - Path=/api/swap/**
               filters:
                 - StripPrefix=0
+            - id: payment
+              uri: ${PAYMENT_ROUTE_URL:http://localhost:8084}
+              predicates:
+                - Path=/api/payments/**
+              filters:
+                - StripPrefix=0
+            - id: queue
+              uri: ${QUEUE_ROUTE_URL:http://localhost:8085}
+              predicates:
+                - Path=/api/queue/**
+              filters:
+                - StripPrefix=0
+            - id: reservation
+              uri: ${RESERVATION_ROUTE_URL:http://localhost:8086}
+              predicates:
+                - Path=/api/reservation/**
+              filters:
+                - StripPrefix=0
+
 springdoc:
   swagger-ui:
     path: /swagger-ui
@@ -46,6 +65,14 @@ springdoc:
         url: /api/payments/v3/api-docs
       - name: swap
         url: /api/swap/v3/api-docs
+      - name: reservation
+        url: /api/reservation/v3/api-docs
+      - name: ticketing
+        url: /api/ticketing/v3/api-docs
+      - name: queue
+        url: /api/queue/v3/api-docs
+      - name: realtime
+        url: /api/realtime/v3/api-docs
 
 logging:
   level:
