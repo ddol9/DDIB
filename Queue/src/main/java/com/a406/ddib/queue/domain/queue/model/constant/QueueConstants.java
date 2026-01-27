@@ -6,4 +6,6 @@ public class QueueConstants {
 
     public static final long MAX_ENTRIES_PER_SECOND = 100L;
     public static final long ACTIVE_USER_TIMEOUT = 5L; // 5 minutes
+
+    public static final String SSE_EVENT_NAME = "queue-status";
 }

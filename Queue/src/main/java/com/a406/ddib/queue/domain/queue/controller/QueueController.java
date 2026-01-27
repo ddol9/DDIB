@@ -1,5 +1,6 @@
 package com.a406.ddib.queue.domain.queue.controller;
 
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
@@ -18,6 +19,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @RestController
+@Slf4j
 @RequestMapping("/api/queue")
 @RequiredArgsConstructor
 public class QueueController implements QueueApiDocs {

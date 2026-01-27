@@ -22,11 +22,12 @@ public class QueueEventListener implements MessageListener {
     public void onMessage(Message message, byte[] pattern) {
         try {
             String key = new String(message.getBody(), StandardCharsets.UTF_8);
+            log.debug("Redis Key Expired/Deleted Event: key={}", key);
             
             // key format: performance:{performanceId}:option:{optionId}:token:{tokenId}
             if (key.startsWith("performance:")) {
                 String[] parts = key.split(":");
-                // performance:{performanceId}:option:{optionId}:token:{tokenId}
+
                 if (parts.length >= 6) {
                     Long performanceId = Long.parseLong(parts[1]);
                     Long optionId = Long.parseLong(parts[3]);

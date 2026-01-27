@@ -7,6 +7,12 @@ spring:
     redis:
       host: ${QUEUE_REDIS_HOST:localhost}
       port: ${QUEUE_REDIS_PORT:6379}
+      
+logging:
+  level:
+    root: info                          # 전체 기본 로그 레벨 (기본값: INFO)
+    com.com.a406.ddib.queue: debug      # 특정 패키지만 상세히 출력
+    com.your.package: trace             # 본인 프로젝트 패키지만 가장 상세히 출력
 
 server:
   port: ${QUEUE_SERVER_PORT:8085}
