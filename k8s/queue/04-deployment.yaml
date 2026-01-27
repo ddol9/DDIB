@@ -31,12 +31,12 @@ spec:
                 secretKeyRef:
                   name: queue-secret
                   key: SPRING_PROFILES_ACTIVE
-            - name: queue_REDIS_HOST
+            - name: QUEUE_REDIS_HOST
               valueFrom:
                 secretKeyRef:
                   name: queue-secret
-                  key: queue_REDIS_HOST
-            - name: queue_REDIS_PORT
+                  key: QUEUE_REDIS_HOST
+            - name: QUEUE_REDIS_PORT
               value: "6379"
           readinessProbe:
             httpGet:
