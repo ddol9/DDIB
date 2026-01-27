@@ -1,4 +1,6 @@
 HELP.md
+AGENTS.md
+PRD.md
 .gradle
 build/
 !gradle/wrapper/gradle-wrapper.jar
@@ -34,6 +36,7 @@ out/
 
 ### Docs ###
 docs/
+docs/REDIS_KEYS.md
 
 ### NetBeans ###
 /nbproject/private/
