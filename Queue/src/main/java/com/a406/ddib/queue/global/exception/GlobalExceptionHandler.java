@@ -9,14 +9,13 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.context.request.async.AsyncRequestNotUsableException;
 
 import java.time.LocalDateTime;
 
 @Slf4j
 @RestControllerAdvice
 public class GlobalExceptionHandler {
-    //Lombok 사용으로 불필요한 코드 삭제
-    //    private static final Logger log = LoggerFactory.getLogger(GlobalExceptionHandler.class);
 
     @ExceptionHandler(CustomException.class)
     public ResponseEntity<ErrorResponse> handleCustomException(CustomException e, HttpServletRequest request) {
@@ -28,7 +27,6 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ErrorResponse> handleValidationException(MethodArgumentNotValidException e, HttpServletRequest request) {
         log.warn("Validation Failed: {}", e.getMessage());
 
-        // 팀원의 '친절한 에러 메시지' 로직 채용
         String message = e.getBindingResult().getFieldErrors().stream()
                 .findFirst()
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
@@ -46,6 +44,12 @@ public class GlobalExceptionHandler {
         return createErrorResponse(CommonErrorCode.INVALID_REQUEST, message, request.getRequestURI());
     }
 
+    @ExceptionHandler(AsyncRequestNotUsableException.class)
+    public ResponseEntity<ErrorResponse> handleAsyncRequestNotUsableException(AsyncRequestNotUsableException e, HttpServletRequest request) {
+        log.warn("Async Request Not Usable (Client Disconnected): {}", e.getMessage());
+        return null;
+    }
+
     @ExceptionHandler(Exception.class)
     public ResponseEntity<ErrorResponse> handleException(Exception e, HttpServletRequest request) {
         log.error("UnhandledException: ", e);
@@ -57,13 +61,12 @@ public class GlobalExceptionHandler {
     }
 
     private ResponseEntity<ErrorResponse> createErrorResponse(ErrorCode errorCode, String message, String path) {
-        // 팀원 스타일의 Builder 패턴을 Helper 메서드 안에 숨겨서 깔끔하게 만듦
         ErrorResponse response = ErrorResponse.builder()
                 .statusCode(errorCode.getStatus())
                 .errorCode(errorCode.getCode())
                 .message(message)
                 .path(path)
-                .timestamp(LocalDateTime.now()) // 팀원 코드에 있던 시간 필드 추가
+                .timestamp(LocalDateTime.now())
                 .build();
 
         return ResponseEntity.status(errorCode.getStatus()).body(response);
