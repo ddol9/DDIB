@@ -3,6 +3,8 @@ kind: Deployment
 metadata:
   name: auth
   namespace: auth
+  labels:
+    app: auth
 spec:
   replicas: 3
   selector:
