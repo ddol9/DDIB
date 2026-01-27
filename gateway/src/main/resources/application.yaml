@@ -50,6 +50,12 @@ spring:
                 - Path=/api/reservation/**
               filters:
                 - StripPrefix=0
+            - id: realtime
+              uri: ${REALTIME_ROUTE_URL:http://localhost:8087}
+              predicates:
+                - Path=/api/realtime/**
+              filters:
+                - StripPrefix=0
 
 springdoc:
   swagger-ui:
