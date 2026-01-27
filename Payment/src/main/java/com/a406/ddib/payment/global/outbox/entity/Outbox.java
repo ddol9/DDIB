@@ -1,8 +1,8 @@
-package com.a406.ddib.payment.domain.outbox.entity;
+package com.a406.ddib.payment.global.outbox.entity;
 
-import com.a406.ddib.payment.domain.outbox.OutboxStatus;
-import com.a406.ddib.payment.domain.payment.event.PaymentEventType;
 import com.a406.ddib.payment.global.entity.BaseTimeEntity;
+import com.a406.ddib.payment.global.outbox.OutboxStatus;
+import com.a406.ddib.payment.global.outbox.event.OutboxEvent;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -19,7 +19,7 @@ import lombok.NoArgsConstructor;
 
 @Entity
 @Table(
-	name = "payment_outbox",
+	name = "outbox",
 	indexes = {
 		@Index(name = "idx_outbox_status_created", columnList = "status, created_at"),
 		@Index(name = "idx_outbox_claimed", columnList = "claimed_at"),
@@ -28,7 +28,7 @@ import lombok.NoArgsConstructor;
 )
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-public class PaymentOutbox extends BaseTimeEntity {
+public class Outbox extends BaseTimeEntity {
 
 	@Id
 	@GeneratedValue(strategy = GenerationType.IDENTITY)
@@ -38,9 +38,8 @@ public class PaymentOutbox extends BaseTimeEntity {
 	@Column(name = "event_id", nullable = false, unique = true, length = 36)
 	private String eventId;
 
-	@Enumerated(EnumType.STRING)
-	@Column(name = "event_type", nullable = false, length = 30)
-	private PaymentEventType eventType;
+	@Column(name = "event_type", nullable = false, length = 50)
+	private String eventType;
 
 	@Column(name = "aggregate_id", nullable = false, length = 64)
 	private String aggregateId;
@@ -73,9 +72,9 @@ public class PaymentOutbox extends BaseTimeEntity {
 	@Column(name = "sent_at")
 	private Instant sentAt;
 
-	private PaymentOutbox(
+	private Outbox(
 		String eventId,
-		PaymentEventType eventType,
+		String eventType,
 		String aggregateId,
 		String payload,
 		String topic,
@@ -91,15 +90,26 @@ public class PaymentOutbox extends BaseTimeEntity {
 		this.retryCount = 0;
 	}
 
-	public static PaymentOutbox create(
+	public static Outbox create(
 		String eventId,
-		PaymentEventType eventType,
+		String eventType,
 		String aggregateId,
 		String payload,
 		String topic,
 		String traceId
 	) {
-		return new PaymentOutbox(eventId, eventType, aggregateId, payload, topic, traceId);
+		return new Outbox(eventId, eventType, aggregateId, payload, topic, traceId);
+	}
+
+	public static Outbox from(OutboxEvent event) {
+		return new Outbox(
+			event.eventId(),
+			event.eventTypeCode(),
+			event.aggregateId(),
+			event.payload(),
+			event.topic(),
+			event.traceId()
+		);
 	}
 
 	public void markProcessing(String instanceId, Instant claimedAt) {

@@ -1,6 +1,8 @@
 package com.a406.ddib.payment.domain.payment.event;
 
-public enum PaymentEventType {
+import com.a406.ddib.payment.global.outbox.event.OutboxEventType;
+
+public enum PaymentEventType implements OutboxEventType {
 	SUCCEEDED("payment.succeeded", PaymentSucceededEvent.class),
 	FAILED("payment.failed", PaymentFailedEvent.class),
 	INVALIDATED("payment.invalidated", PaymentInvalidatedEvent.class),
@@ -21,5 +23,10 @@ public enum PaymentEventType {
 
 	public Class<?> getEventClass() {
 		return eventClass;
+	}
+
+	@Override
+	public String code() {
+		return name();
 	}
 }

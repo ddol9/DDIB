@@ -1,4 +1,4 @@
-package com.a406.ddib.payment.domain.outbox.config;
+package com.a406.ddib.payment.domain.outbox;
 
 import lombok.Getter;
 import org.springframework.beans.factory.annotation.Value;
@@ -6,7 +6,7 @@ import org.springframework.context.annotation.Configuration;
 
 @Getter
 @Configuration
-public class OutboxTopicConfig {
+public class PaymentTopicConfig {
 
 	@Value("${payment.events.payment-succeeded-topic:payment.succeeded}")
 	private String succeededTopic;

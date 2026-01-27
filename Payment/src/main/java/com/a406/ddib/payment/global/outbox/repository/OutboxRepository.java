@@ -1,7 +1,7 @@
-package com.a406.ddib.payment.domain.outbox.repository;
+package com.a406.ddib.payment.global.outbox.repository;
 
-import com.a406.ddib.payment.domain.outbox.OutboxStatus;
-import com.a406.ddib.payment.domain.outbox.entity.PaymentOutbox;
+import com.a406.ddib.payment.global.outbox.OutboxStatus;
+import com.a406.ddib.payment.global.outbox.entity.Outbox;
 import java.time.Instant;
 import java.util.List;
 import org.springframework.data.jpa.repository.JpaRepository;
@@ -9,16 +9,16 @@ import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
-public interface PaymentOutboxRepository extends JpaRepository<PaymentOutbox, Long> {
+public interface OutboxRepository extends JpaRepository<Outbox, Long> {
 
 	@Modifying
 	@Query("""
-		UPDATE PaymentOutbox o
+		UPDATE Outbox o
 		SET o.status = 'PROCESSING',
 		    o.claimedBy = :instanceId,
 		    o.claimedAt = :now
 		WHERE o.id IN (
-		    SELECT sub.id FROM PaymentOutbox sub
+		    SELECT sub.id FROM Outbox sub
 		    WHERE sub.status = 'PENDING'
 		       OR (sub.status = 'PROCESSING' AND sub.claimedAt < :expiredTime)
 		    ORDER BY sub.createdAt ASC
@@ -33,19 +33,19 @@ public interface PaymentOutboxRepository extends JpaRepository<PaymentOutbox, Lo
 	);
 
 	@Query("""
-		SELECT o FROM PaymentOutbox o
+		SELECT o FROM Outbox o
 		WHERE o.status = 'PROCESSING' AND o.claimedBy = :instanceId
 		ORDER BY o.createdAt ASC
 		""")
-	List<PaymentOutbox> findClaimedEvents(@Param("instanceId") String instanceId);
+	List<Outbox> findClaimedEvents(@Param("instanceId") String instanceId);
 
 	@Modifying
 	@Query("""
-		DELETE FROM PaymentOutbox o
+		DELETE FROM Outbox o
 		WHERE o.status = 'SENT' AND o.sentAt < :threshold
 		""")
 	int deleteSentEventsBefore(@Param("threshold") Instant threshold);
 
-	@Query("SELECT COUNT(o) FROM PaymentOutbox o WHERE o.status = :status")
+	@Query("SELECT COUNT(o) FROM Outbox o WHERE o.status = :status")
 	long countByStatus(@Param("status") OutboxStatus status);
 }
