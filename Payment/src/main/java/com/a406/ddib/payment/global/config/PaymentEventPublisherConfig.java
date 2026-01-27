@@ -2,10 +2,12 @@ package com.a406.ddib.payment.global.config;
 
 import com.a406.ddib.payment.domain.payment.event.KafkaPaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.event.NoOpPaymentEventPublisher;
+import com.a406.ddib.payment.domain.payment.event.OutboxPaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
+import com.a406.ddib.payment.domain.payment.repository.PaymentOutboxRepository;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Clock;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -15,7 +17,18 @@ import org.springframework.kafka.core.KafkaTemplate;
 public class PaymentEventPublisherConfig {
 
 	@Bean
-	@ConditionalOnProperty(name = "payment.events.enabled", havingValue = "true", matchIfMissing = true)
+	@ConditionalOnProperty(name = "payment.outbox.enabled", havingValue = "true", matchIfMissing = true)
+	public PaymentEventPublisher outboxPaymentEventPublisher(
+		PaymentOutboxRepository outboxRepository,
+		ObjectMapper objectMapper,
+		OutboxTopicConfig topicConfig,
+		Clock clock
+	) {
+		return new OutboxPaymentEventPublisher(outboxRepository, objectMapper, topicConfig, clock);
+	}
+
+	@Bean
+	@ConditionalOnProperty(name = "payment.outbox.enabled", havingValue = "false")
 	public PaymentEventPublisher kafkaPaymentEventPublisher(
 		KafkaTemplate<String, Object> kafkaTemplate,
 		@Value("${payment.events.payment-succeeded-topic:payment.succeeded}") String succeededTopic,

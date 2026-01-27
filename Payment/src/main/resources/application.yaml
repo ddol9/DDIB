@@ -35,6 +35,12 @@ toss:
   secret-key: ${TOSS_SECRET_KEY}
 
 payment:
+  outbox:
+    enabled: ${PAYMENT_OUTBOX_ENABLED:true}
+    polling-interval-ms: ${PAYMENT_OUTBOX_POLLING_INTERVAL_MS:1000}
+    batch-size: ${PAYMENT_OUTBOX_BATCH_SIZE:100}
+    max-retry-count: ${PAYMENT_OUTBOX_MAX_RETRY_COUNT:5}
+    cleanup-cron: ${PAYMENT_OUTBOX_CLEANUP_CRON:0 0 3 * * ?}
   events:
     payment-succeeded-topic: ${PAYMENT_SUCCEEDED_TOPIC:payment.succeeded}
     payment-failed-topic: ${PAYMENT_FAILED_TOPIC:payment.failed}
