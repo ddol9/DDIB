@@ -75,6 +75,7 @@ public class QueueService {
                         .data(status)
                         .event("queue-status")
                         .build())
+                .takeUntil(sse -> sse.data() != null && sse.data().getRank() == -1L)
                 .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거
                     log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
                     queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();

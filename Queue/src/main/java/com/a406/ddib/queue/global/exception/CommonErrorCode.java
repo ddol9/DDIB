@@ -9,7 +9,8 @@ public enum CommonErrorCode implements ErrorCode {
     INTERNAL_SERVER_ERROR("C1000", "서버 내부 오류", 500),
     INVALID_REQUEST("C1001", "잘못된 요청", 400),
     UNAUTHORIZED("C1002", "인증 필요", 401),
-    FORBIDDEN("C1003", "접근 불가", 403);
+    FORBIDDEN("C1003", "접근 불가", 403),
+    NOT_VALID("C1004", "대기열에 진입하지 않은 사용자입니다", 401);
 
     private final String code;
     private final String message;
