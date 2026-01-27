@@ -1,14 +1,18 @@
-﻿# local profile datasource for development
-spring:
+﻿spring:
   config:
     import: optional:file:.env[.properties]
   datasource:
-    url: ${LOCAL_DB_URL:jdbc:mysql://localhost:3306/swap_db?useUnicode=true&characterEncoding=UTF-8&connectionCollation=utf8mb4_unicode_ci&serverTimezone=Asia/Seoul}
-    username: ${LOCAL_DB_USERNAME:swap}
-    password: ${LOCAL_DB_PASSWORD:swap}
-    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: ${LOCAL_DB_URL:jdbc:h2:mem:swap_db;MODE=MySQL;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE}
+    username: ${LOCAL_DB_USERNAME:sa}
+    password: ${LOCAL_DB_PASSWORD:}
+    driver-class-name: org.h2.Driver
 
   jpa:
     hibernate:
       ddl-auto: ${LOCAL_JPA_DDL_AUTO:update}
     show-sql: ${LOCAL_JPA_SHOW_SQL:false}
+
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
