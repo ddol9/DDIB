@@ -41,3 +41,7 @@ management:
     health:
       probes:
         enabled: true
+
+springdoc:
+  api-docs:
+    path: /api/swap/v3/api-docs
