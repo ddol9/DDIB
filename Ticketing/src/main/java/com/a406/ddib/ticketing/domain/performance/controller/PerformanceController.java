@@ -6,14 +6,15 @@ import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.service.PerformanceService;
 import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
-
 import java.util.List;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+
 
 @RestController
-@RequestMapping("/performances")
+@RequestMapping("/api/ticketing/performances")
 @RequiredArgsConstructor
 public class PerformanceController implements PerformanceApiDocs {
 

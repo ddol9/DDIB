@@ -31,7 +31,9 @@ ticketing:
 
 server:
   port: ${SWAP_SERVER_PORT:8083}
-
+springdoc:
+  api-docs:
+    path: /api/swap/v3/api-docs
 management:
   endpoints:
     web:
@@ -44,3 +46,6 @@ management:
   metrics:
     tags:
       application: ${spring.application.name}
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true

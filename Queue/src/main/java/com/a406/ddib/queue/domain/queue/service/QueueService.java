@@ -1,7 +1,9 @@
 package com.a406.ddib.queue.domain.queue.service;
 
+import com.a406.ddib.queue.domain.queue.model.constant.QueueKeyManager;
 import java.time.Duration;
 
+import com.a406.ddib.queue.domain.queue.model.enums.QueueRequestStatus;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 
@@ -10,6 +12,7 @@ import com.a406.ddib.queue.domain.queue.model.dto.QueueStatusResponse;
 import com.a406.ddib.queue.domain.queue.repository.QueueRepository;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
@@ -17,6 +20,7 @@ import reactor.util.function.Tuple2;
 import reactor.util.function.Tuples;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class QueueService {
     private final QueueRepository queueRepository;
@@ -34,7 +38,7 @@ public class QueueService {
      * @return 등록 성공 여부
      */
     public Mono<Boolean> registerWaitQueue(Long performanceId, Long optionId, Long userId) {
-        String key = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
+        String key = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
         long score = System.currentTimeMillis();
         return queueRepository.registerWaitQueue(key, String.valueOf(userId), score);
     }
@@ -51,29 +55,39 @@ public class QueueService {
      * @return 대기열 상태 스트림
      */
     public Flux<ServerSentEvent<QueueStatusResponse>> subscribe(Long performanceId, Long optionId, Long userId) {
-        String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
+        String waitingKey = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
 
         // 스트림 A: 3초마다 대기열 순번 확인
         Flux<QueueStatusResponse> intervalStream = Flux.interval(Duration.ofSeconds(3))
-                .flatMap(tick -> checkRankOrToken(waitingKey, userId));
+                .flatMap(tick -> checkRankOrQueueToken(waitingKey, userId));
 
         // 스트림 B: 토큰 발급 이벤트 구독
         // Sink에서 발생하는 이벤트 중, '내 userId'에 해당하는 것만 필터링
-        //TODO: redis로 캐시해서 해당 유저만 바로 발급할 수 있게 수정
         Flux<QueueStatusResponse> eventStream = tokenIssuanceSink.asFlux()
                 .filter(issuedUserId -> issuedUserId.equals(String.valueOf(userId)))
-                .flatMap(issuedUserId -> queueRepository.getUserToken(Long.valueOf(issuedUserId))) // 토큰 조회
-                .map(token -> QueueStatusResponse.builder()
+                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), performanceId, optionId)) // 토큰 조회
+                .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
-                        .token(token)
+                        .queueToken(queueToken)
+                        .status(QueueRequestStatus.ISSUED)
                         .build());
 
         // 두 스트림을 합침 (Merge) -> 둘 중 하나라도 데이터가 오면 즉시 전송
         return Flux.merge(intervalStream, eventStream)
                 .map(status -> ServerSentEvent.<QueueStatusResponse>builder()
                         .data(status)
-                        .event("queue-status")
-                        .build());
+                        .event(QueueConstants.SSE_EVENT_NAME)
+                        .build())
+                .takeUntil(sse -> sse.data() != null && sse.data().getRank() == -1L)
+                .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거
+                    log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
+                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                })
+                .doOnError(e -> {
+                    log.info("SSE Error for User: {}: {}. Removing from waiting queue.", userId, e.getMessage());
+                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                })
+                .onErrorResume(e -> Flux.empty());
     }
 
     /**
@@ -83,13 +97,26 @@ public class QueueService {
      * @param userId     사용자 ID
      * @return 대기열 상태 응답
      */
-    private Mono<QueueStatusResponse> checkRankOrToken(String waitingKey, Long userId) {
-        return queueRepository.getUserToken(userId)
-                .map(token -> QueueStatusResponse.builder().rank(0L).token(token).build())
+    private Mono<QueueStatusResponse> checkRankOrQueueToken(String waitingKey, Long userId) {
+        Long performanceId = QueueKeyManager.getPerformanceIdFromKey(waitingKey);
+        Long optionId = QueueKeyManager.getOptionIdFromKey(waitingKey);
+
+        return queueRepository.getUserQueueToken(userId, performanceId, optionId)
+                .map(queueToken -> QueueStatusResponse.builder()
+                        .rank(0L)
+                        .queueToken(queueToken)
+                        .status(QueueRequestStatus.ISSUED)
+                        .build())
                 .switchIfEmpty(
                         queueRepository.getRank(waitingKey, String.valueOf(userId))
-                                .map(rank -> QueueStatusResponse.builder().rank(rank + 1).build())
-                                .switchIfEmpty(Mono.just(QueueStatusResponse.builder().rank(-1L).build()))
+                                .map(rank -> QueueStatusResponse.builder()
+                                        .rank(rank + 1)
+                                        .status(QueueRequestStatus.WAITING)
+                                        .build())
+                                .switchIfEmpty(Mono.just(QueueStatusResponse.builder()
+                                        .rank(-1L)
+                                        .status(QueueRequestStatus.REJECT)
+                                        .build()))
                 );
     }
 
@@ -111,17 +138,17 @@ public class QueueService {
      *
      * @param performanceId 공연 ID
      * @param optionId      옵션 ID
-     * @param tokenId       토큰 ID
+     * @param queueToken       토큰
      * @return Void
      */
     //TODO: kafka에서 결제 완료 이번트 리스너에 추가해야함
-    public Mono<Void> userLeft(Long performanceId, Long optionId, String tokenId) {
-        return queueRepository.deleteToken(performanceId, optionId, tokenId)
+    public Mono<Void> userLeft(Long performanceId, Long optionId, String queueToken) {
+        return queueRepository.deleteQueueToken(performanceId, optionId, queueToken)
                 .then(replenishOne(performanceId, optionId));
     }
 
     /**
-     * 활성 사용자 퇴장 시 1명의 대기자를 입장시킵니다.
+     * (QueueEventListener) 활성 사용자 퇴장 시 1명의 대기자를 입장시킵니다.
      *
      * @param performanceId 공연 ID
      * @param optionId      옵션 ID
@@ -139,12 +166,15 @@ public class QueueService {
     public Flux<Tuple2<Long, Long>> getWaitingTargets() {
         return queueRepository.scanWaitingQueues()
                 .map(key -> {
-                    // key format: queue:waiting:performance:{performanceId}:option:{optionId}
-                    String[] parts = key.split(":");
-                    if (parts.length > 5) {
-                        return Tuples.of(Long.parseLong(parts[3]), Long.parseLong(parts[5]));
+                    try {
+                        return Tuples.of(
+                            QueueKeyManager.getPerformanceIdFromKey(key),
+                            QueueKeyManager.getOptionIdFromKey(key)
+                        );
+                    } catch (IllegalArgumentException e) {
+                        log.warn("Invalid key format found in Redis scan: {}", key);
+                        return Tuples.of(0L, 0L);
                     }
-                    return Tuples.of(0L, 0L);
                 })
                 .filter(tuple -> tuple.getT1() != 0L && tuple.getT2() != 0L);
     }
@@ -159,40 +189,45 @@ public class QueueService {
      * @return Void
      */
     private Mono<Void> processTokenIssuance(Long performanceId, Long optionId, long maxCount) {
-        String waitingKey = "queue:waiting:performance:" + performanceId + ":option:" + optionId;
+        String waitingKey = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
 
         // 1. 활성 토큰 수 확인 (Scan)
-        return queueRepository.countActiveTokens(performanceId, optionId)
+        return queueRepository.countActiveQueueTokens(performanceId, optionId)
                 .flatMap(currentActiveCount -> {
                     long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
 
-                    if (countToIssue > 0) {
-                        // popMin은 요청한 개수만큼 Flux<Tuple>을 반환한다고 가정
-                        return queueRepository.popMin(waitingKey, countToIssue)
-                                .flatMap(tuple -> {
-                                    String userId = tuple.getValue();
-                                    if (userId == null) return Mono.empty();
-
-                                    String tokenId = java.util.UUID.randomUUID().toString();
-                                    long createdAt = System.currentTimeMillis();
-                                    String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
-
-                                    // 토큰 저장 (Performance 기준, User 기준)
-                                    return queueRepository.saveToken(performanceId, optionId, tokenId, tokenJson, Duration.ofMinutes(5))
-                                            .then(queueRepository.saveUserToken(Long.parseLong(userId), tokenId, Duration.ofMinutes(5)))
-                                            // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
-                                            .doOnSuccess(v -> {
-                                                // 단일 서버: 로컬 Sink 방출
-                                                tokenIssuanceSink.tryEmitNext(userId);
-
-                                                // 다중 서버(Scale-out) 환경일 경우:
-                                                // redisTemplate.convertAndSend("queue:token-issued", userId); 로 대체 필요
-                                            });
-                                })
-                                .then(); // 모든 Flux 처리가 끝나면 Mono<Void> 반환
+                    if (availableSlots <= 0) {
+                        log.warn("여유 슬롯이 없어 발급을 건너뜁니다.");
+                        return Mono.empty();
                     }
-                    return Mono.empty();
+
+                    // popMin은 요청한 개수만큼 Flux<Tuple>을 반환한다고 가정
+                    return queueRepository.popMin(waitingKey, countToIssue)
+                            .flatMap(tuple -> {
+                                String userId = tuple.getValue();
+                                if (userId == null) return Mono.empty();
+
+                                String queueToken = java.util.UUID.randomUUID().toString();
+                                long createdAt = System.currentTimeMillis();
+                                String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
+
+                                Duration ttl = Duration.ofMinutes(QueueConstants.ACTIVE_USER_TIMEOUT);
+
+                                // 토큰 저장 (Performance 기준, User 기준)
+                                return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, ttl)
+                                        .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, ttl))
+                                        // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
+                                        .doOnSuccess(v -> {
+                                            // 단일 서버: 로컬 Sink 방출
+                                            log.info("실제 Redis 저장 완료: userId={}, token={}", userId, queueToken);
+                                            tokenIssuanceSink.tryEmitNext(userId);
+
+                                            // 다중 서버(Scale-out) 환경일 경우:
+                                            // redisTemplate.convertAndSend("queue:token-issued", userId); 로 대체 필요
+                                        });
+                            })
+                            .then(); // 모든 Flux 처리가 끝나면 Mono<Void> 반환
                 });
     }
 }
