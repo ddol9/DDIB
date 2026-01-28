@@ -33,7 +33,8 @@ public class Performance extends BaseTimeEntity {
     @JoinColumn(name = "venue_id")
     private Venue venue;
 
-    private String category;
+    @jakarta.persistence.Enumerated(jakarta.persistence.EnumType.STRING)
+    private com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category;
 
     private String title;
 
@@ -57,7 +58,7 @@ public class Performance extends BaseTimeEntity {
     private java.time.LocalDateTime bookingEndAt;
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Performance(Venue venue, String category, String title, String description,
+    private Performance(Venue venue, com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category, String title, String description,
                         LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg,
                         java.time.LocalDateTime bookingStartAt, java.time.LocalDateTime bookingEndAt) {
         this.venue = venue;
@@ -72,7 +73,7 @@ public class Performance extends BaseTimeEntity {
         this.bookingEndAt = bookingEndAt;
     }
 
-    public static Performance create(Venue venue, String category, String title, String description,
+    public static Performance create(Venue venue, com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category, String title, String description,
                                      LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg,
                                      java.time.LocalDateTime bookingStartAt, java.time.LocalDateTime bookingEndAt) {
         return Performance.builder()

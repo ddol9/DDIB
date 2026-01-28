@@ -3,6 +3,8 @@ package com.a406.ddib.ticketing.domain.performance.controller;
 import com.a406.ddib.ticketing.domain.performance.docs.PerformanceApiDocs;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceRequest;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
+import com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory;
+import com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceStatus;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.service.PerformanceService;
 import jakarta.validation.Valid;
@@ -43,8 +45,8 @@ public class PerformanceController implements PerformanceApiDocs {
     @Operation(summary = "공연 목록 조회", description = "모든 공연 목록을 조회합니다. 카테고리(category)와 상태(status: booking, ended)로 필터링 할 수 있습니다.")
     @GetMapping
     public ResponseEntity<List<PerformanceResponse>> getAllPerformances(
-            @RequestParam(required = false) String category,
-            @RequestParam(required = false) String status
+            @RequestParam(required = false) PerformanceCategory category,
+            @RequestParam(required = false) PerformanceStatus status
     ) {
         List<PerformanceResponse> responses = performanceService.getAllPerformances(category, status);
         return ResponseEntity.ok(responses);

@@ -16,8 +16,8 @@ public class PerformanceRequest {
     @NotNull(message = "공연장 ID는 필수입니다.")
     private Long venueId;
 
-    @NotBlank(message = "카테고리는 필수입니다.")
-    private String category;
+    @NotNull(message = "카테고리는 필수입니다.")
+    private com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category;
 
     @NotBlank(message = "공연 제목은 필수입니다.")
     private String title;

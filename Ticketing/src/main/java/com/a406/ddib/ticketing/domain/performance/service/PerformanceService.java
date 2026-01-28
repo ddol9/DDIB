@@ -77,25 +77,25 @@ public class PerformanceService {
         return PerformanceResponse.from(performance);
     }
 
-    public List<PerformanceResponse> getAllPerformances(String category, String status) {
+    public List<PerformanceResponse> getAllPerformances(com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category, com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceStatus status) {
         List<Performance> performances;
         java.time.LocalDateTime now = java.time.LocalDateTime.now();
         java.time.LocalDate today = java.time.LocalDate.now();
 
-        if ("booking".equalsIgnoreCase(status)) {
-            if (category != null && !category.isEmpty()) {
+        if (status == com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceStatus.BOOKING) {
+            if (category != null) {
                 performances = performanceRepository.findAllByCategoryAndBookingStartAtBeforeAndBookingEndAtAfter(category, now, now);
             } else {
                 performances = performanceRepository.findAllByBookingStartAtBeforeAndBookingEndAtAfter(now, now);
             }
-        } else if ("ended".equalsIgnoreCase(status)) {
-            if (category != null && !category.isEmpty()) {
+        } else if (status == com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceStatus.ENDED) {
+            if (category != null) {
                 performances = performanceRepository.findAllByCategoryAndEndDateBefore(category, today);
             } else {
                 performances = performanceRepository.findAllByEndDateBefore(today);
             }
         } else {
-            if (category != null && !category.isEmpty()) {
+            if (category != null) {
                 performances = performanceRepository.findAllByCategory(category);
             } else {
                 performances = performanceRepository.findAll();

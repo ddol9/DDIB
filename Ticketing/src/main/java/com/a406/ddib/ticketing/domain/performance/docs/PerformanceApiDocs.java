@@ -21,7 +21,7 @@ public interface PerformanceApiDocs {
     ResponseEntity<PerformanceResponse> getPerformance(@PathVariable Long performanceId);
 
     @ApiDoc(summary = "공연 목록 조회", description = "모든 공연 목록을 조회합니다. 카테고리(category)와 상태(status: booking, ended)로 필터링 할 수 있습니다.", responseSchema = PerformanceResponse.class)
-    ResponseEntity<List<PerformanceResponse>> getAllPerformances(@RequestParam(required = false) String category, @RequestParam(required = false) String status);
+    ResponseEntity<List<PerformanceResponse>> getAllPerformances(@RequestParam(required = false) com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category, @RequestParam(required = false) com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceStatus status);
 
     @ApiDoc(summary = "공연 좌석 조회", description = "공연 회차의 좌석 정보를 등급별로 조회합니다.", responseSchema = SeatRedisInfo.class)
     ResponseEntity<SeatRedisInfo> getSeatInfo(@PathVariable Long performanceId, @PathVariable Long optionId);

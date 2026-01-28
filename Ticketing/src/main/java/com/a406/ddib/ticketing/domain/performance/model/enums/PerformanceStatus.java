@@ -1,0 +1,6 @@
+package com.a406.ddib.ticketing.domain.performance.model.enums;
+
+public enum PerformanceStatus {
+    BOOKING,
+    ENDED
+}

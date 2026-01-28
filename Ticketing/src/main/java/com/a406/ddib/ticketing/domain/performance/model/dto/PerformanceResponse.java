@@ -14,7 +14,7 @@ public class PerformanceResponse {
     private Long performanceId;
     private Long venueId;
     private String venueName;
-    private String category;
+    private com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category;
     private String title;
     private String description;
     private LocalDate startDate;
