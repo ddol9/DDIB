@@ -36,8 +36,11 @@ public class PerformanceController implements PerformanceApiDocs {
 
     @Override
     @GetMapping
-    public ResponseEntity<List<PerformanceResponse>> getAllPerformances() {
-        List<PerformanceResponse> responses = performanceService.getAllPerformances();
+    public ResponseEntity<List<PerformanceResponse>> getAllPerformances(
+            @RequestParam(required = false) String category,
+            @RequestParam(required = false) String status
+    ) {
+        List<PerformanceResponse> responses = performanceService.getAllPerformances(category, status);
         return ResponseEntity.ok(responses);
     }
 

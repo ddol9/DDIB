@@ -77,8 +77,32 @@ public class PerformanceService {
         return PerformanceResponse.from(performance);
     }
 
-    public List<PerformanceResponse> getAllPerformances() {
-        return performanceRepository.findAll().stream()
+    public List<PerformanceResponse> getAllPerformances(String category, String status) {
+        List<Performance> performances;
+        java.time.LocalDateTime now = java.time.LocalDateTime.now();
+        java.time.LocalDate today = java.time.LocalDate.now();
+
+        if ("booking".equalsIgnoreCase(status)) {
+            if (category != null && !category.isEmpty()) {
+                performances = performanceRepository.findAllByCategoryAndBookingStartAtBeforeAndBookingEndAtAfter(category, now, now);
+            } else {
+                performances = performanceRepository.findAllByBookingStartAtBeforeAndBookingEndAtAfter(now, now);
+            }
+        } else if ("ended".equalsIgnoreCase(status)) {
+            if (category != null && !category.isEmpty()) {
+                performances = performanceRepository.findAllByCategoryAndEndDateBefore(category, today);
+            } else {
+                performances = performanceRepository.findAllByEndDateBefore(today);
+            }
+        } else {
+            if (category != null && !category.isEmpty()) {
+                performances = performanceRepository.findAllByCategory(category);
+            } else {
+                performances = performanceRepository.findAll();
+            }
+        }
+
+        return performances.stream()
                 .map(PerformanceResponse::from)
                 .collect(Collectors.toList());
     }
