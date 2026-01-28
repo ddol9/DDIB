@@ -64,12 +64,12 @@ class PaymentPrepareServiceTests {
 			123L,
 			List.of("A12", "A13")
 		);
-		PaymentTokenPayload payload = new PaymentTokenPayload(456L, 10L, 123L, List.of("A12", "A13"), 120000);
+		PaymentTokenPayload payload = new PaymentTokenPayload(456L);
 		Payment payment = readyPayment();
 
 		when(paymentTokenValidator.validateForPrepare(request)).thenReturn(payload);
 		when(paymentTokenValidator.resolveExpiresAt("paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
-		when(paymentAmountCalculator.calculateAmount(payload, request.seatIds())).thenReturn(120000);
+		when(paymentAmountCalculator.calculateAmount(request.seatIds())).thenReturn(120000);
 		when(paymentRepository.findByTokenId("paytok_abc123")).thenReturn(Optional.of(payment));
 
 		PaymentPrepareResponse response = paymentPrepareService.prepare(request);
