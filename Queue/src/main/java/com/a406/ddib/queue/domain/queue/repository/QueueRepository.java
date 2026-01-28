@@ -47,9 +47,9 @@ public class QueueRepository {
         // ReactiveRedisTemplate에서 scan을 사용하여 개수를 센다(keys는 블로킹이므로 scan 사용)
         // 1000개 내외이므로 성능상 큰 무리는 없음.
         return reactiveRedisTemplate.scan(org.springframework.data.redis.core.ScanOptions.scanOptions()
-                .match(pattern)
-                .count(1000)
-                .build())
+                        .match(pattern)
+                        .count(1000)
+                        .build())
                 .count();
     }
 
