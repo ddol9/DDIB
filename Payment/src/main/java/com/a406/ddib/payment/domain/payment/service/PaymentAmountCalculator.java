@@ -11,7 +11,7 @@ public class PaymentAmountCalculator {
 
 	private final int defaultSeatPrice;
 
-	public PaymentAmountCalculator(@Value("${payment.pricing.default-seat-price:0}") int defaultSeatPrice) {
+	public PaymentAmountCalculator(@Value("${payment.pricing.default-seat-price:100}") int defaultSeatPrice) {
 		this.defaultSeatPrice = defaultSeatPrice;
 	}
 

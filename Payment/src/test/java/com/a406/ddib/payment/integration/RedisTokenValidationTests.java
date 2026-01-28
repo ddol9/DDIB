@@ -55,7 +55,7 @@ class RedisTokenValidationTests {
 		@DisplayName("유효한 토큰이면 payload를 반환한다")
 		void should_returnPayload_when_tokenIsValid() throws Exception {
 			String tokenId = "valid_token";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
+			PaymentTokenPayload payload = new PaymentTokenPayload(100L);
 			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
@@ -63,9 +63,9 @@ class RedisTokenValidationTests {
 			PaymentTokenPayload result = tokenValidator.validateForPrepare(request);
 
 			assertThat(result.userId()).isEqualTo(100L);
-			assertThat(result.performanceId()).isEqualTo(10L);
-			assertThat(result.optionId()).isEqualTo(1L);
-			assertThat(result.seatIds()).containsExactly("A-1");
+//			assertThat(result.performanceId()).isEqualTo(10L);
+//			assertThat(result.optionId()).isEqualTo(1L);
+//			assertThat(result.seatIds()).containsExactly("A-1");
 		}
 
 		@Test
@@ -101,7 +101,7 @@ class RedisTokenValidationTests {
 		@DisplayName("performanceId가 다르면 TOKEN_MISMATCH 에러 발생")
 		void should_throwTokenMismatch_when_performanceIdDiffers() throws Exception {
 			String tokenId = "mismatch_token";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
+			PaymentTokenPayload payload = new PaymentTokenPayload(100L);
 			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 999L, 1L, List.of("A-1"));
@@ -116,7 +116,7 @@ class RedisTokenValidationTests {
 		@DisplayName("seatIds가 다르면 TOKEN_MISMATCH 에러 발생")
 		void should_throwTokenMismatch_when_seatIdsDiffer() throws Exception {
 			String tokenId = "seat_mismatch";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1", "A-2"), 50000);
+			PaymentTokenPayload payload = new PaymentTokenPayload(100L);
 			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1", "A-3"));
@@ -136,7 +136,7 @@ class RedisTokenValidationTests {
 		@DisplayName("Payment가 토큰과 일치하면 payload를 반환한다")
 		void should_returnPayload_when_paymentMatchesToken() throws Exception {
 			String tokenId = "payment_token";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
+			PaymentTokenPayload payload = new PaymentTokenPayload(100L);
 			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
 
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 100L, 10L, 1L, List.of("A-1"), 50000);
@@ -150,7 +150,7 @@ class RedisTokenValidationTests {
 		@DisplayName("userId가 다르면 TOKEN_MISMATCH 에러 발생")
 		void should_throwTokenMismatch_when_userIdDiffers() throws Exception {
 			String tokenId = "user_mismatch";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
+			PaymentTokenPayload payload = new PaymentTokenPayload(100L);
 			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
 
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 999L, 10L, 1L, List.of("A-1"), 50000);

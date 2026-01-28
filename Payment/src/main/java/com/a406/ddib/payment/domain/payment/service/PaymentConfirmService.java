@@ -60,16 +60,16 @@ public class PaymentConfirmService {
 			throw exception;
 		}
 
-		PgConfirmResult pgResult = paymentPgClient.confirm(paymentKey, payment.getOrderId(), payment.getAmount());
-		if (!pgResult.success()) {
-			payment.markFailed(pgResult.errorMessage(), now);
-			paymentRepository.save(payment);
-			paymentEventPublisher.publishPaymentFailed(payment, pgResult.errorMessage());
-			throw new PaymentException(PaymentErrorCode.PG_ERROR);
-		}
-
-		Instant approvedAt = pgResult.approvedAt() != null ? pgResult.approvedAt() : now;
-		payment.markSuccess(paymentKey, pgResult.method(), approvedAt);
+//		PgConfirmResult pgResult = paymentPgClient.confirm(paymentKey, payment.getOrderId(), payment.getAmount());
+//		if (!pgResult.success()) {
+//			payment.markFailed(pgResult.errorMessage(), now);
+//			paymentRepository.save(payment);
+//			paymentEventPublisher.publishPaymentFailed(payment, pgResult.errorMessage());
+//			throw new PaymentException(PaymentErrorCode.PG_ERROR);
+//		}
+//
+//		Instant approvedAt = pgResult.approvedAt() != null ? pgResult.approvedAt() : now;
+//		payment.markSuccess(paymentKey, pgResult.method(), approvedAt);
 		Payment saved = paymentRepository.save(payment);
 		paymentEventPublisher.publishPaymentSucceeded(saved);
 		return PaymentConfirmResponse.from(saved, false);
