@@ -4,15 +4,17 @@ import com.a406.ddib.payment.global.entity.BaseTimeEntity;
 import com.a406.ddib.payment.global.outbox.OutboxStatus;
 import com.a406.ddib.payment.global.outbox.event.OutboxEvent;
 import com.a406.ddib.payment.global.outbox.event.OutboxEventType;
+import com.a406.ddib.payment.global.outbox.event.OutboxEventTypeConverter;
 import jakarta.persistence.Column;
+import jakarta.persistence.Convert;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Index;
 import jakarta.persistence.Table;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import java.time.Instant;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -39,7 +41,7 @@ public class Outbox extends BaseTimeEntity {
 	@Column(name = "event_id", nullable = false, unique = true, length = 36)
 	private String eventId;
 
-	@Enumerated(EnumType.STRING)
+	@Convert(converter = OutboxEventTypeConverter.class)
 	@Column(name = "event_type", nullable = false, length = 50)
 	private OutboxEventType eventType;
 
