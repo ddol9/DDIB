@@ -1,6 +1,15 @@
 spring:
   config:
     import: optional:file:.env[.properties]
+  datasource:
+    url: jdbc:h2:mem:auth;MODE=MySQL
+    driver-class-name: org.h2.Driver
+    username: sa
+    password:
+  h2:
+    console:
+      enabled: true
+      path: /h2-console
   jpa:
     open-in-view: false
     hibernate:
