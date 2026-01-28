@@ -23,6 +23,7 @@ import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRe
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
+import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
@@ -40,6 +41,7 @@ public class DummyDataService {
     private final SeatRepository seatRepository;
     private final RedisTemplate<String, String> redisTemplate;
     private final ObjectMapper objectMapper;
+    private final QueueKeyManager queueKeyManager;
 
     @Transactional
     public void createDummyData() {
@@ -383,7 +385,7 @@ public class DummyDataService {
 
         // 3. Save to Redis
         SeatRedisInfo redisInfo = new SeatRedisInfo(finalConfigs, seatInfos);
-        String key = String.format("performance:%d:option:%d:seats:info", p.getId(), option.getId());
+        String key = queueKeyManager.getSeatInfoKey(p.getId(), option.getId());
 
         try {
             String jsonValue = objectMapper.writeValueAsString(redisInfo);
