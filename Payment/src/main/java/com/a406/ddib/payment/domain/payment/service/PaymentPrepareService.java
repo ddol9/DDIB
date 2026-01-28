@@ -43,7 +43,7 @@ public class PaymentPrepareService {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		PaymentTokenPayload payload = paymentTokenValidator.validateForPrepare(request);
-		int amount = paymentAmountCalculator.calculateAmount(payload, seatIds);
+		int amount = paymentAmountCalculator.calculateAmount(seatIds);
 
 		return paymentRepository.findByTokenId(request.tokenId())
 			.map(payment -> {
