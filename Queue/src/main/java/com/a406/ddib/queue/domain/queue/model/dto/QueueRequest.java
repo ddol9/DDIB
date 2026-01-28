@@ -1,5 +1,7 @@
 package com.a406.ddib.queue.domain.queue.model.dto;
 
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -12,7 +14,12 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 public class QueueRequest {
-    private Long eventId;
+
+    @NotNull
+    @Positive
+    private Long performanceId;
+
+    @NotNull
+    @Positive
     private Long optionId;
-    private Long userId;
 }

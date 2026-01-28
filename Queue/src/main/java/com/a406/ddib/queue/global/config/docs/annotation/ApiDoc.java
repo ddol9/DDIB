@@ -5,12 +5,20 @@ import java.lang.annotation.Retention;
 import java.lang.annotation.RetentionPolicy;
 import java.lang.annotation.Target;
 
-@Target({ElementType.METHOD})
-@Retention(RetentionPolicy.RUNTIME)
 public @interface ApiDoc {
+
     String summary();
+
     String description() default "";
+
+    String requestExample() default "";
+
+    String responseExample() default "";
+
     Class<?> responseSchema() default Void.class;
-    String responseExample() default ""; // JSON string or reference
+
+    /**
+     * 성공 응답 코드 (기본 200).
+     */
     String successStatus() default "200";
 }

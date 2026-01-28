@@ -5,6 +5,7 @@ import lombok.extern.slf4j.Slf4j;
 //import org.slf4j.Logger;
 //import org.slf4j.LoggerFactory;   //lombok 사용으로 제거
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -42,6 +43,12 @@ public class GlobalExceptionHandler {
                 .map(error -> error.getField() + " " + error.getDefaultMessage())
                 .orElse(CommonErrorCode.INVALID_REQUEST.getMessage());
         return createErrorResponse(CommonErrorCode.INVALID_REQUEST, message, request.getRequestURI());
+    }
+
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ErrorResponse> handleHttpMessageNotReadableException(HttpMessageNotReadableException e, HttpServletRequest request) {
+        log.warn("Request Body Missing or Malformed: {}", e.getMessage());
+        return createErrorResponse(CommonErrorCode.INVALID_REQUEST, "요청 본문이 비어있거나 잘못되었습니다.", request.getRequestURI());
     }
 
     @ExceptionHandler(AsyncRequestNotUsableException.class)
