@@ -29,6 +29,9 @@ public class SeatTypePrice {
     @JoinColumn(name = "performance_id")
     private Performance performance;
 
+    @Column(name = "seat_label", nullable = false)
+    private String seatLabel;
+
     @Column(name = "seat_type", nullable = false)
     private String seatType;
 
@@ -36,8 +39,9 @@ public class SeatTypePrice {
     private int price;
 
     @Builder
-    public SeatTypePrice(Performance performance, String seatType, int price) {
+    public SeatTypePrice(Performance performance, String seatLabel, String seatType, int price) {
         this.performance = performance;
+        this.seatLabel = seatLabel;
         this.seatType = seatType;
         this.price = price;
     }

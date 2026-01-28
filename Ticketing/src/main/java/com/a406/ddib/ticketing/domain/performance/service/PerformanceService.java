@@ -9,14 +9,14 @@ import org.springframework.transaction.annotation.Transactional;
 import com.a406.ddib.ticketing.domain.performance.exception.PerformanceErrorCode;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceRequest;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
-import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
-import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.dto.SeatResponse;
+import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
+import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
+import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
-import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
 import com.a406.ddib.ticketing.global.exception.CustomException;
 
@@ -46,8 +46,8 @@ public class PerformanceService {
                 request.getEndDate(),
                 request.getMaxTicketsPerUser(),
                 request.getPerformanceImg(),
-                request.getBookingStartDate(),
-                request.getBookingEndDate()
+                request.getBookingStartAt(),
+                request.getBookingEndAt()
         );
 
         Performance savedPerformance = performanceRepository.save(performance);
@@ -75,50 +75,50 @@ public class PerformanceService {
         Venue venue = performance.getVenue();
 
         List<SeatTypePrice> prices = seatTypePriceRepository.findAllByPerformanceId(performanceId);
-
         List<Seat> seats = seatRepository.findAllByVenueId(venue.getId());
 
         // Row 기준으로 그룹 그룹핑
         // A,B -> VVIP; C,D,E -> VIP; F,G,H -> R; Others -> S
         java.util.Map<String, List<String>> rowsByType = new java.util.HashMap<>();
+        java.util.Map<String, Integer> priceMap = new java.util.HashMap<>();
 
-        java.util.Map<String, Integer> priceMap = prices.stream()
-                .collect(Collectors.toMap(SeatTypePrice::getSeatType, SeatTypePrice::getPrice));
-
-        seats.stream().map(s -> s.getSeatLabel().split("-")[0])
-                .distinct()
-                .sorted()
-                .forEach(row -> {
-                    String type = mapRowToType(row);
-                    if (priceMap.containsKey(type)) {
-                        rowsByType.computeIfAbsent(type, k -> new java.util.ArrayList<>()).add(row);
-                    }
-                });
+        for (SeatTypePrice price : prices) {
+            String label = price.getSeatLabel();
+            String type = price.getSeatType();
+            priceMap.put(type, price.getPrice());
+            
+            rowsByType.computeIfAbsent(type, k -> new java.util.ArrayList<>()).add(label);
+        }
 
         return rowsByType.entrySet().stream()
                 .map(entry -> {
                     String type = entry.getKey();
                     List<String> rows = entry.getValue();
                     int price = priceMap.get(type);
-                    // Calculate seats per row (assuming symmetric)
-                    // Take the first row and count seats
-                    String sampleRow = rows.get(0);
-                    int count = (int) seats.stream().filter(s -> s.getSeatLabel().startsWith(sampleRow + "-")).count();
-                    
+
+                    // Count seats for these rows
+                    // Assuming rows list contains seatLabels like "A", "B"
+                    int count = (int) seats.stream()
+                            .filter(s -> rows.contains(s.getSeatLabel()))
+                            .count();
+                            
+                    // Normalize count per row? SeatResponse expects seatsPerRow. 
+                    // If multiple rows (labels) are grouped into one type, maybe avg or sum?
+                    // Previous logic: calculated for sampleRow. 
+                    // user says: seat_label is category (A, B...).
+                    // If we have multiple labels in this type?
+                    // Let's assume equal distribution for now or just total count / num rows
+                    int seatsPerRow = rows.isEmpty() ? 0 : count / rows.size();
+
                     return SeatResponse.builder()
                             .seatType(type)
                             .rows(rows)
-                            .seatsPerRow(count)
+                            .seatsPerRow(seatsPerRow)
                             .price(price)
                             .build();
                 })
                 .collect(Collectors.toList());
     }
 
-    private String mapRowToType(String row) {
-        if (row.equals("A") || row.equals("B")) return "VVIP";
-        if (row.equals("C") || row.equals("D") || row.equals("E")) return "VIP";
-        if (row.equals("F") || row.equals("G") || row.equals("H")) return "R";
-        return "S"; // Fallback
-    }
+
 }

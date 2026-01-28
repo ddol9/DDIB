@@ -17,40 +17,34 @@ import lombok.NoArgsConstructor;
 @Entity
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
-@Table(name = "performance_option")
+@Table(name = "performance_option", indexes = {
+        @jakarta.persistence.Index(name = "idx_performance_id", columnList = "performance_id")
+})
 public class PerformanceOption {
 
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column(name = "option_id")
+    @Column(name = "performance_option_id")
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "performance_id")
+    @JoinColumn(name = "performance_id", nullable = false)
     private Performance performance;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "parent_option_id")
-    private PerformanceOption parent;
+    @Column(name = "start_at", nullable = false)
+    private java.time.LocalDateTime startAt;
 
-    @Column(nullable = false)
-    private String type;
+    @Column(name = "option_order", nullable = false)
+    private int optionOrder;
 
-    @Column(name = "performace_value", nullable = false)
-    private String value;
-
-    @Column(name = "display_order")
-    private int displayOrder;
-
+    @Column(name = "status", nullable = false)
     private String status;
 
     @Builder
-    public PerformanceOption(Performance performance, PerformanceOption parent, String type, String value, int displayOrder, String status) {
+    public PerformanceOption(Performance performance, java.time.LocalDateTime startAt, int optionOrder, String status) {
         this.performance = performance;
-        this.parent = parent;
-        this.type = type;
-        this.value = value;
-        this.displayOrder = displayOrder;
+        this.startAt = startAt;
+        this.optionOrder = optionOrder;
         this.status = status;
     }
 }

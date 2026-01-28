@@ -21,8 +21,8 @@ public class PerformanceResponse {
     private LocalDate endDate;
     private int maxTicketsPerUser;
     private String performanceImg;
-    private java.time.LocalDateTime bookingStartDate;
-    private java.time.LocalDateTime bookingEndDate;
+    private java.time.LocalDateTime bookingStartAt;
+    private java.time.LocalDateTime bookingEndAt;
 
     public static PerformanceResponse from(Performance performance) {
         return PerformanceResponse.builder()
@@ -36,8 +36,8 @@ public class PerformanceResponse {
                 .endDate(performance.getEndDate())
                 .maxTicketsPerUser(performance.getMaxTicketsPerUser())
                 .performanceImg(performance.getPerformanceImg())
-                .bookingStartDate(performance.getBookingStartDate())
-                .bookingEndDate(performance.getBookingEndDate())
+                .bookingStartAt(performance.getBookingStartAt())
+                .bookingEndAt(performance.getBookingEndAt())
                 .build();
     }
 }

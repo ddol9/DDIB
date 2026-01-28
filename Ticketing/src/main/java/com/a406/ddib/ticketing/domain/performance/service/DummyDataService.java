@@ -92,11 +92,12 @@ public class DummyDataService {
         createSeats(venue, "A", 1, 50);
     }
 
-    private void createSeats(Venue venue, String prefix, int start, int end) {
+    private void createSeats(Venue venue, String label, int start, int end) {
         for (int i = start; i <= end; i++) {
             seatRepository.save(Seat.builder()
                     .venue(venue)
-                    .seatLabel(prefix + "-" + i)
+                    .seatLabel(label)
+                    .seatNumber(i)
                     .build());
         }
     }
@@ -115,13 +116,18 @@ public class DummyDataService {
                 "https://i.namu.wiki/i/MRi4QNUMhWWq1Mc10JHQahMgFfZkd8NhrnkXxoppVhyrIyH2oTlfL94MJ1mDEEaMqdXihVbs61YmyT5fStY_7g.webp",
                 LocalDateTime.of(2026, 2, 1, 10, 0, 0), LocalDateTime.of(2026, 2, 28, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-03-01", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "14:00", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "19:00", 2);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 3, 1, 14, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 3, 1, 19, 0), 2);
 
-        saveSeatTypePrice(p, "VVIP", 240000);
-        saveSeatTypePrice(p, "VIP", 180000);
-        saveSeatTypePrice(p, "R", 150000);
+        // Due to unique constraint on performance_id in SeatTypePrice, we can only add one price map
+        saveSeatTypePrice(p, "A", "VVIP", 240000);
+        saveSeatTypePrice(p, "B", "VVIP", 240000);
+        saveSeatTypePrice(p, "C", "VIP", 180000);
+        saveSeatTypePrice(p, "D", "VIP", 180000);
+        saveSeatTypePrice(p, "E", "VIP", 180000);
+        saveSeatTypePrice(p, "F", "R", 150000);
+        saveSeatTypePrice(p, "G", "R", 150000);
+        saveSeatTypePrice(p, "H", "R", 150000);
     }
 
     private void createPerformance2(Venue venue) {
@@ -133,10 +139,8 @@ public class DummyDataService {
                 "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcTbnaO1LI7QWYTGCvXSK6yTlsSCsxoqIqj0cA&s",
                 LocalDateTime.of(2026, 4, 1, 20, 0, 0), LocalDateTime.of(2026, 5, 10, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-05-15", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "18:00", 1);
-        PerformanceOption date2 = saveOption(p, null, "DATE", "2026-05-16", 2);
-        saveOptionAndTimeCache(p, date2, "TIME", "17:00", 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 5, 15, 18, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 5, 16, 17, 0), 2);
     }
 
     private void createPerformance3(Venue venue) {
@@ -148,10 +152,8 @@ public class DummyDataService {
                 "https://contents.kyobobook.co.kr/sih/fit-in/400x0/pdt/9791191200409.jpg",
                 LocalDateTime.of(2026, 10, 10, 13, 0, 0), LocalDateTime.of(2026, 11, 8, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-11-10", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "15:00", 1);
-        PerformanceOption date2 = saveOption(p, null, "DATE", "2026-11-11", 2);
-        saveOptionAndTimeCache(p, date2, "TIME", "19:30", 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 11, 10, 15, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 11, 11, 19, 30), 2);
     }
 
     private void createPerformance4(Venue venue) {
@@ -163,10 +165,8 @@ public class DummyDataService {
                 "https://i.namu.wiki/i/nQQ6Xf_5VPGTTj8Mcn_gtGAIdagco6JVA0m2cQvx3k5vDfRpWbVZ_MhVu3fceEYcl3_X5cqI8-T9z_X8rk9PUw.webp",
                 LocalDateTime.of(2026, 5, 1, 14, 0, 0), LocalDateTime.of(2026, 5, 31, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-06-01", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "14:30", 1);
-        PerformanceOption date2 = saveOption(p, null, "DATE", "2026-06-02", 2);
-        saveOptionAndTimeCache(p, date2, "TIME", "19:00", 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 6, 1, 14, 30), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 6, 2, 19, 0), 2);
     }
 
     private void createPerformance5(Venue venue) {
@@ -178,10 +178,8 @@ public class DummyDataService {
                 "https://i.namu.wiki/i/EvejpmhdIWrLWMTidwNREqKLMZSdg1aV68HvegOzsRb-FL1p_mYU7nvkNOytOFjBpw7Le3Gg-cJl6zOjanzdSA.webp",
                 LocalDateTime.of(2026, 9, 15, 14, 0, 0), LocalDateTime.of(2026, 10, 10, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-10-15", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "20:00", 1);
-        PerformanceOption date2 = saveOption(p, null, "DATE", "2026-10-16", 2);
-        saveOptionAndTimeCache(p, date2, "TIME", "15:00", 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 10, 15, 20, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 10, 16, 15, 0), 2);
     }
 
     private void createPerformance6(Venue venue) {
@@ -193,10 +191,8 @@ public class DummyDataService {
                 "https://encrypted-tbn0.gstatic.com/images?q=tbn:ANd9GcQUhEdqZ-BQ30h_QKtqBerfAQaibSdw4iVGog&s",
                 LocalDateTime.of(2026, 11, 20, 20, 0, 0), LocalDateTime.of(2026, 12, 20, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-12-24", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "19:00", 1);
-        PerformanceOption date2 = saveOption(p, null, "DATE", "2026-12-25", 2);
-        saveOptionAndTimeCache(p, date2, "TIME", "18:00", 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 12, 24, 19, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 12, 25, 18, 0), 2);
     }
 
     private void createPerformance7(Venue venue) {
@@ -208,9 +204,8 @@ public class DummyDataService {
                 "https://cdn.ikoreanspirit.com/news/photo/202308/73025_77008_3122.jpg",
                 LocalDateTime.of(2026, 6, 5, 10, 0, 0), LocalDateTime.of(2026, 7, 1, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-07-05", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "16:00", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "20:00", 2);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 7, 5, 16, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 7, 5, 20, 0), 2);
     }
 
     private void createPerformance8(Venue venue) {
@@ -222,9 +217,8 @@ public class DummyDataService {
                 "https://i.namu.wiki/i/0tPJzm4pdNN2_LenyFXH3MsL7Qa-vbxhwDEJac3fzsNqLlm8Kv-QFGyHsqug8RIbM9iK_DwvxtMqw8JL0b6NbQ.webp",
                 LocalDateTime.of(2026, 1, 15, 11, 0, 0), LocalDateTime.of(2026, 2, 10, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-02-15", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "14:00", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "19:30", 2);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 2, 15, 14, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 2, 15, 19, 30), 2);
     }
 
     private void createPerformance9(Venue venue) {
@@ -236,9 +230,8 @@ public class DummyDataService {
                 "https://dgmbc.com/storage/news/2024/08/19/095713-E45B-1711-AFFE-UMINQ4GW5R3HPJBA59WO.png",
                 LocalDateTime.of(2026, 7, 20, 19, 0, 0), LocalDateTime.of(2026, 8, 15, 23, 59, 59));
 
-        PerformanceOption date1 = saveOption(p, null, "DATE", "2026-08-20", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "13:00", 1);
-        saveOptionAndTimeCache(p, date1, "TIME", "18:00", 2);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 8, 20, 13, 0), 1);
+        saveOptionAndCache(p, LocalDateTime.of(2026, 8, 20, 18, 0), 2);
     }
 
     private boolean checkPerformanceExists(String title) {
@@ -253,19 +246,17 @@ public class DummyDataService {
         ));
     }
 
-    private PerformanceOption saveOption(Performance p, PerformanceOption parent, String type, String value, int order) {
+    private PerformanceOption saveOption(Performance p, LocalDateTime startAt, int order) {
         return performanceOptionRepository.save(PerformanceOption.builder()
                 .performance(p)
-                .parent(parent)
-                .type(type)
-                .value(value)
-                .displayOrder(order)
+                .startAt(startAt)
+                .optionOrder(order)
                 .status("ACTIVE")
                 .build());
     }
 
-    private void saveOptionAndTimeCache(Performance p, PerformanceOption parent, String type, String value, int order) {
-        PerformanceOption option = saveOption(p, parent, type, value, order);
+    private void saveOptionAndCache(Performance p, LocalDateTime startAt, int order) {
+        PerformanceOption option = saveOption(p, startAt, order);
         
         // Redis Caching for all seats
         java.util.List<Seat> seats = seatRepository.findAllByVenueId(p.getVenue().getId());
@@ -283,9 +274,10 @@ public class DummyDataService {
         }
     }
 
-    private void saveSeatTypePrice(Performance p, String type, int price) {
+    private void saveSeatTypePrice(Performance p, String seatLabel, String type, int price) {
         seatTypePriceRepository.save(SeatTypePrice.builder()
                 .performance(p)
+                .seatLabel(seatLabel)
                 .seatType(type)
                 .price(price)
                 .build());

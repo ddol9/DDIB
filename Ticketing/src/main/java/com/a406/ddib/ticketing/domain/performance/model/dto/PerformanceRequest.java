@@ -37,7 +37,7 @@ public class PerformanceRequest {
 
     private String performanceImg;
 
-    private java.time.LocalDateTime bookingStartDate;
+    private java.time.LocalDateTime bookingStartAt;
 
-    private java.time.LocalDateTime bookingEndDate;
+    private java.time.LocalDateTime bookingEndAt;
 }

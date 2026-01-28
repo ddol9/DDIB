@@ -50,16 +50,16 @@ public class Performance extends BaseTimeEntity {
     @Column(name = "performance_img")
     private String performanceImg;
 
-    @Column(name = "booking_start_date")
-    private java.time.LocalDateTime bookingStartDate;
+    @Column(name = "booking_start_at", nullable = false)
+    private java.time.LocalDateTime bookingStartAt;
 
-    @Column(name = "booking_end_date")
-    private java.time.LocalDateTime bookingEndDate;
+    @Column(name = "booking_end_at", nullable = false)
+    private java.time.LocalDateTime bookingEndAt;
 
     @Builder(access = AccessLevel.PRIVATE)
     private Performance(Venue venue, String category, String title, String description,
                         LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg,
-                        java.time.LocalDateTime bookingStartDate, java.time.LocalDateTime bookingEndDate) {
+                        java.time.LocalDateTime bookingStartAt, java.time.LocalDateTime bookingEndAt) {
         this.venue = venue;
         this.category = category;
         this.title = title;
@@ -68,13 +68,13 @@ public class Performance extends BaseTimeEntity {
         this.endDate = endDate;
         this.maxTicketsPerUser = maxTicketsPerUser;
         this.performanceImg = performanceImg;
-        this.bookingStartDate = bookingStartDate;
-        this.bookingEndDate = bookingEndDate;
+        this.bookingStartAt = bookingStartAt;
+        this.bookingEndAt = bookingEndAt;
     }
 
     public static Performance create(Venue venue, String category, String title, String description,
                                      LocalDate startDate, LocalDate endDate, int maxTicketsPerUser, String performanceImg,
-                                     java.time.LocalDateTime bookingStartDate, java.time.LocalDateTime bookingEndDate) {
+                                     java.time.LocalDateTime bookingStartAt, java.time.LocalDateTime bookingEndAt) {
         return Performance.builder()
                 .venue(venue)
                 .category(category)
@@ -84,8 +84,8 @@ public class Performance extends BaseTimeEntity {
                 .endDate(endDate)
                 .maxTicketsPerUser(maxTicketsPerUser)
                 .performanceImg(performanceImg)
-                .bookingStartDate(bookingStartDate)
-                .bookingEndDate(bookingEndDate)
+                .bookingStartAt(bookingStartAt)
+                .bookingEndAt(bookingEndAt)
                 .build();
     }
 }
