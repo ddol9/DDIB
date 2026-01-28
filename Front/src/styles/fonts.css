@@ -1,0 +1,10 @@
+/* Import Google Fonts for DDIB platform */
+@import url('https://fonts.googleapis.com/css2?family=Stack+Sans+Notch:wght@500&display=swap');
+
+.font-logo {
+  font-family: "Stack Sans Notch", sans-serif;
+}
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+}
