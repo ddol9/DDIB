@@ -140,7 +140,7 @@ public class OutboxPollingService {
 	private ProducerRecord<String, String> createProducerRecord(Outbox outbox) {
 		Headers headers = new RecordHeaders();
 		addHeader(headers, "eventId", outbox.getEventId());
-		addHeader(headers, "eventType", outbox.getEventType());
+		addHeader(headers, "eventType", outbox.getEventType().code());
 		addHeader(headers, "traceId", outbox.getTraceId());
 		addHeader(headers, "occurredAt", outbox.getCreatedAt().toString());
 
@@ -186,7 +186,7 @@ public class OutboxPollingService {
 			outboxRepository.findById(outboxId).ifPresent(outbox -> {
 				outbox.markSent(Instant.now());
 				outboxRepository.save(outbox);
-				meterRegistry.counter("outbox.sent", "eventType", outbox.getEventType()).increment();
+				meterRegistry.counter("outbox.sent", "eventType", outbox.getEventType().code()).increment();
 				log.debug("Kafka 전송 성공: eventId={}, topic={}", outbox.getEventId(), outbox.getTopic());
 			});
 			return null;
@@ -201,9 +201,9 @@ public class OutboxPollingService {
 					outbox.markFailed();
 					log.error("Outbox 최대 재시도 초과: eventId={}, retryCount={}",
 						outbox.getEventId(), outbox.getRetryCount());
-					meterRegistry.counter("outbox.failed", "eventType", outbox.getEventType()).increment();
+					meterRegistry.counter("outbox.failed", "eventType", outbox.getEventType().code()).increment();
 				} else {
-					meterRegistry.counter("outbox.retry", "eventType", outbox.getEventType()).increment();
+					meterRegistry.counter("outbox.retry", "eventType", outbox.getEventType().code()).increment();
 				}
 				outboxRepository.save(outbox);
 			});

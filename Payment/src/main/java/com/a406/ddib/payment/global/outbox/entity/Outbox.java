@@ -3,6 +3,7 @@ package com.a406.ddib.payment.global.outbox.entity;
 import com.a406.ddib.payment.global.entity.BaseTimeEntity;
 import com.a406.ddib.payment.global.outbox.OutboxStatus;
 import com.a406.ddib.payment.global.outbox.event.OutboxEvent;
+import com.a406.ddib.payment.global.outbox.event.OutboxEventType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -38,8 +39,9 @@ public class Outbox extends BaseTimeEntity {
 	@Column(name = "event_id", nullable = false, unique = true, length = 36)
 	private String eventId;
 
+	@Enumerated(EnumType.STRING)
 	@Column(name = "event_type", nullable = false, length = 50)
-	private String eventType;
+	private OutboxEventType eventType;
 
 	@Column(name = "aggregate_id", nullable = false, length = 64)
 	private String aggregateId;
@@ -74,7 +76,7 @@ public class Outbox extends BaseTimeEntity {
 
 	private Outbox(
 		String eventId,
-		String eventType,
+		OutboxEventType eventType,
 		String aggregateId,
 		String payload,
 		String topic,
@@ -92,7 +94,7 @@ public class Outbox extends BaseTimeEntity {
 
 	public static Outbox create(
 		String eventId,
-		String eventType,
+		OutboxEventType eventType,
 		String aggregateId,
 		String payload,
 		String topic,
@@ -104,7 +106,7 @@ public class Outbox extends BaseTimeEntity {
 	public static Outbox from(OutboxEvent event) {
 		return new Outbox(
 			event.eventId(),
-			event.eventTypeCode(),
+			event.eventType(),
 			event.aggregateId(),
 			event.payload(),
 			event.topic(),
