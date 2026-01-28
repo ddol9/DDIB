@@ -18,6 +18,9 @@ import com.a406.ddib.ticketing.domain.performance.model.entity.PerformanceOption
 import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatTypeInfo;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatInfo;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceOptionRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
@@ -317,12 +320,12 @@ public class DummyDataService {
 
         // 1. Build SeatConfiguration
         // Group prices by seatType and price
-        Map<String, SeatConfig> configMap = new HashMap<>(); // key: type_price
+        Map<String, SeatTypeInfo> configMap = new HashMap<>(); // key: type_price
 
         for (PriceData pd : prices) {
             String key = pd.type() + "_" + pd.price();
-            configMap.computeIfAbsent(key, k -> new SeatConfig(pd.type(), pd.price(), new ArrayList<>(), 0));
-            SeatConfig config = configMap.get(key);
+            configMap.computeIfAbsent(key, k -> new SeatTypeInfo(pd.type(), pd.price(), new ArrayList<>(), 0));
+            SeatTypeInfo config = configMap.get(key);
             config.rows().add(pd.label());
         }
 
@@ -334,8 +337,8 @@ public class DummyDataService {
         // R F, G, H -> 1-14 (14 seats)
         // So we can hardcode or calculate. Calculating is safer.
         
-        List<SeatConfig> seatConfigurations = new ArrayList<>(configMap.values());
-        for (SeatConfig config : seatConfigurations) {
+        List<SeatTypeInfo> seatConfigurations = new ArrayList<>(configMap.values());
+        for (SeatTypeInfo config : seatConfigurations) {
             int maxSeats = 0;
             for (String rowLabel : config.rows()) {
                 long count = seats.stream().filter(s -> s.getSeatLabel().equals(rowLabel)).count();
@@ -348,7 +351,7 @@ public class DummyDataService {
         }
         
         // Re-doing the config construction properly
-        List<SeatConfig> finalConfigs = new ArrayList<>();
+        List<SeatTypeInfo> finalConfigs = new ArrayList<>();
         
         // Group by type+price
         Map<String, List<String>> typePriceToRows = new HashMap<>();
@@ -374,7 +377,7 @@ public class DummyDataService {
                 seatsPerRow = (int) seats.stream().filter(s -> s.getSeatLabel().equals(representativeRow)).count();
             }
 
-            finalConfigs.add(new SeatConfig(type, price, rows, seatsPerRow));
+            finalConfigs.add(new SeatTypeInfo(type, price, rows, seatsPerRow));
         }
         
         // 2. Build Seat List
@@ -417,8 +420,5 @@ public class DummyDataService {
 
     record PriceData(String label, String type, int price) {}
 
-    // Redis Cache Structure
-    record SeatRedisInfo(List<SeatConfig> seatConfiguration, List<SeatInfo> seats) {}
-    record SeatConfig(String seatType, int price, List<String> rows, int seatsPerRow) {}
-    record SeatInfo(Long id, String label, int number) {}
+    // Redis Cache Structure defined in model.redis package
 }

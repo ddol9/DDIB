@@ -1,8 +1,14 @@
 package com.a406.ddib.ticketing.domain.performance.service;
 
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 
+import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,11 +20,17 @@ import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatTypeInfo;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatInfo;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
 import com.a406.ddib.ticketing.global.exception.CustomException;
+import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
 
@@ -31,6 +43,9 @@ public class PerformanceService {
     private final VenueRepository venueRepository;
     private final SeatRepository seatRepository;
     private final SeatTypePriceRepository seatTypePriceRepository;
+    private final RedisTemplate<String, String> redisTemplate;
+    private final ObjectMapper objectMapper;
+    private final QueueKeyManager queueKeyManager;
 
     @Transactional
     public PerformanceResponse createPerformance(PerformanceRequest request) {
@@ -68,7 +83,22 @@ public class PerformanceService {
                 .collect(Collectors.toList());
     }
 
-    public List<SeatResponse> getSeatInfo(Long performanceId) {
+    public List<SeatResponse> getSeatInfo(Long performanceId, Long optionId) {
+        String key = queueKeyManager.getSeatInfoKey(performanceId, optionId);
+
+        // 1. Try Cache
+        String cachedValue = redisTemplate.opsForValue().get(key);
+        if (cachedValue != null) {
+            try {
+                SeatRedisInfo redisInfo = objectMapper.readValue(cachedValue, SeatRedisInfo.class);
+                return mapToSeatResponse(redisInfo);
+            } catch (JsonProcessingException e) {
+                // Log error and fall back to DB
+                // log.error("Redis JSON parsing error", e);
+            }
+        }
+
+        // 2. Cache Miss - Fetch DB
         Performance performance = performanceRepository.findById(performanceId)
                 .orElseThrow(() -> new CustomException(PerformanceErrorCode.PERFORMANCE_NOT_FOUND));
 
@@ -77,46 +107,61 @@ public class PerformanceService {
         List<SeatTypePrice> prices = seatTypePriceRepository.findAllByPerformanceId(performanceId);
         List<Seat> seats = seatRepository.findAllByVenueId(venue.getId());
 
-        // Row 기준으로 그룹 그룹핑
-        // A,B -> VVIP; C,D,E -> VIP; F,G,H -> R; Others -> S
-        java.util.Map<String, List<String>> rowsByType = new java.util.HashMap<>();
-        java.util.Map<String, Integer> priceMap = new java.util.HashMap<>();
+        // 3. Construct Redis Info
+        SeatRedisInfo redisInfo = constructRedisInfo(prices, seats);
 
-        for (SeatTypePrice price : prices) {
-            String label = price.getSeatLabel();
-            String type = price.getSeatType();
-            priceMap.put(type, price.getPrice());
-            
-            rowsByType.computeIfAbsent(type, k -> new java.util.ArrayList<>()).add(label);
+        // 4. Save to Redis
+        try {
+            String jsonValue = objectMapper.writeValueAsString(redisInfo);
+            // Cache for a reasonable duration, e.g., 30 minutes or until performance end
+            redisTemplate.opsForValue().set(key, jsonValue, 30, TimeUnit.MINUTES);
+        } catch (JsonProcessingException e) {
+            // log.error("Redis caching error", e);
         }
 
-        return rowsByType.entrySet().stream()
-                .map(entry -> {
-                    String type = entry.getKey();
-                    List<String> rows = entry.getValue();
-                    int price = priceMap.get(type);
+        return mapToSeatResponse(redisInfo);
+    }
 
-                    // Count seats for these rows
-                    // Assuming rows list contains seatLabels like "A", "B"
-                    int count = (int) seats.stream()
-                            .filter(s -> rows.contains(s.getSeatLabel()))
-                            .count();
-                            
-                    // Normalize count per row? SeatResponse expects seatsPerRow. 
-                    // If multiple rows (labels) are grouped into one type, maybe avg or sum?
-                    // Previous logic: calculated for sampleRow. 
-                    // user says: seat_label is category (A, B...).
-                    // If we have multiple labels in this type?
-                    // Let's assume equal distribution for now or just total count / num rows
-                    int seatsPerRow = rows.isEmpty() ? 0 : count / rows.size();
+    private SeatRedisInfo constructRedisInfo(List<SeatTypePrice> prices, List<Seat> seats) {
+        // 1. Build SeatConfiguration
+        Map<String, SeatTypeInfo> configMap = new HashMap<>(); // key: type_price
 
-                    return SeatResponse.builder()
-                            .seatType(type)
-                            .rows(rows)
-                            .seatsPerRow(seatsPerRow)
-                            .price(price)
-                            .build();
-                })
+        for (SeatTypePrice pr : prices) {
+            String key = pr.getSeatType() + "_" + pr.getPrice();
+            configMap.computeIfAbsent(key, k -> new SeatTypeInfo(pr.getSeatType(), pr.getPrice(), new ArrayList<>(), 0));
+            SeatTypeInfo config = configMap.get(key);
+            config.rows().add(pr.getSeatLabel());
+        }
+
+        List<SeatTypeInfo> finalConfigs = new ArrayList<>();
+
+        for (SeatTypeInfo config : configMap.values()) {
+            int maxSeats = 0;
+            for (String rowLabel : config.rows()) {
+                long count = seats.stream().filter(s -> s.getSeatLabel().equals(rowLabel)).count();
+                maxSeats = Math.max(maxSeats, (int) count);
+            }
+            // Since records are immutable, we create new one with correct seatsPerRow
+            finalConfigs.add(new SeatTypeInfo(config.seatType(), config.price(), config.rows(), maxSeats));
+        }
+
+        // 2. Build Seat List
+        List<SeatInfo> seatInfos = seats.stream()
+                .map(s -> new SeatInfo(s.getId(), s.getSeatLabel(), s.getSeatNumber()))
+                .sorted(Comparator.comparing(SeatInfo::label).thenComparingInt(SeatInfo::number))
+                .collect(Collectors.toList());
+
+        return new SeatRedisInfo(finalConfigs, seatInfos);
+    }
+
+    private List<SeatResponse> mapToSeatResponse(SeatRedisInfo redisInfo) {
+        return redisInfo.seatConfiguration().stream()
+                .map(config -> SeatResponse.builder()
+                        .seatType(config.seatType())
+                        .rows(config.rows())
+                        .seatsPerRow(config.seatsPerRow())
+                        .price(config.price())
+                        .build())
                 .collect(Collectors.toList());
     }
 

@@ -41,8 +41,8 @@ public class PerformanceController implements PerformanceApiDocs {
     }
 
     @Override
-    @GetMapping("/{performanceId}/seats")
-    public ResponseEntity<List<SeatResponse>> getSeatInfo(@PathVariable Long performanceId) {
-        return ResponseEntity.ok(performanceService.getSeatInfo(performanceId));
+    @GetMapping("/{performanceId}/options/{optionId}/seats")
+    public ResponseEntity<List<SeatResponse>> getSeatInfo(@PathVariable Long performanceId, @PathVariable Long optionId) {
+        return ResponseEntity.ok(performanceService.getSeatInfo(performanceId, optionId));
     }
 }
