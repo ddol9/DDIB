@@ -17,15 +17,19 @@ import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.header.Headers;
 import org.apache.kafka.common.header.internals.RecordHeaders;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.kafka.support.SendResult;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Slf4j
 @Service
-@ConditionalOnProperty(name = "outbox.enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class OutboxPollingService {
 
 	private static final int SEND_TIMEOUT_SECONDS = 5;
@@ -35,18 +39,24 @@ public class OutboxPollingService {
 	private final MeterRegistry meterRegistry;
 	private final OutboxProperties properties;
 	private final String instanceId;
+	private final TransactionTemplate claimTx;
+	private final TransactionTemplate updateTx;
 
 	public OutboxPollingService(
 		OutboxRepository outboxRepository,
 		KafkaTemplate<String, String> kafkaTemplate,
 		MeterRegistry meterRegistry,
-		OutboxProperties properties
+		OutboxProperties properties,
+		PlatformTransactionManager transactionManager
 	) {
 		this.outboxRepository = outboxRepository;
 		this.kafkaTemplate = kafkaTemplate;
 		this.meterRegistry = meterRegistry;
 		this.properties = properties;
 		this.instanceId = UUID.randomUUID().toString();
+		this.claimTx = new TransactionTemplate(transactionManager);
+		this.updateTx = new TransactionTemplate(transactionManager);
+		this.updateTx.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
 
 		log.info("OutboxPollingService 초기화: instanceId={}, batchSize={}, maxRetryCount={}",
 			instanceId, properties.getBatchSize(), properties.getMaxRetryCount());
@@ -55,31 +65,62 @@ public class OutboxPollingService {
 	@Scheduled(fixedDelayString = "${outbox.polling-interval-ms:1000}")
 	public void processOutbox() {
 		try {
-			claimAndProcessEvents();
+			processClaimedEvents();
 		} catch (Exception e) {
 			log.error("Outbox 처리 중 오류 발생", e);
 		}
 	}
 
-	@Transactional
-	public void claimAndProcessEvents() {
-		Instant now = Instant.now();
-		Instant expiredTime = now.minus(Duration.ofMinutes(properties.getClaimExpiryMinutes()));
-
-		int claimedCount = outboxRepository.claimPendingEvents(
-			instanceId, now, expiredTime, properties.getBatchSize());
-
-		if (claimedCount == 0) {
+	public void processClaimedEvents() {
+		ClaimBatch batch = claimTx.execute(status -> claimBatchIdsInternal());
+		if (batch == null) {
+			return;
+		}
+		if (batch.ids().isEmpty()) {
 			return;
 		}
 
-		log.debug("Outbox claim 완료: instanceId={}, count={}", instanceId, claimedCount);
-
-		List<Outbox> claimedEvents = outboxRepository.findClaimedEvents(instanceId);
+		List<Outbox> claimedEvents = outboxRepository.findClaimedEvents(
+			instanceId,
+			batch.claimedAt(),
+			OutboxStatus.PROCESSING
+		);
 
 		for (Outbox outbox : claimedEvents) {
 			processEvent(outbox);
 		}
+	}
+
+	private ClaimBatch claimBatchIdsInternal() {
+		Instant now = Instant.now();
+		Instant expiredTime = now.minus(Duration.ofMinutes(properties.getClaimExpiryMinutes()));
+
+		List<Long> ids = outboxRepository.findClaimCandidateIds(
+			OutboxStatus.PENDING,
+			OutboxStatus.PROCESSING,
+			expiredTime,
+			PageRequest.of(0, properties.getBatchSize())
+		);
+
+		if (ids.isEmpty()) {
+			return new ClaimBatch(now, List.of());
+		}
+
+		int claimedCount = outboxRepository.claimByIds(
+			ids,
+			instanceId,
+			now,
+			expiredTime,
+			OutboxStatus.PENDING,
+			OutboxStatus.PROCESSING
+		);
+
+		if (claimedCount == 0) {
+			return new ClaimBatch(now, List.of());
+		}
+
+		log.debug("Outbox claim 완료: instanceId={}, count={}", instanceId, claimedCount);
+		return new ClaimBatch(now, ids);
 	}
 
 	private void processEvent(Outbox outbox) {
@@ -89,11 +130,7 @@ public class OutboxPollingService {
 			CompletableFuture<SendResult<String, String>> future = kafkaTemplate.send(record);
 			future.get(SEND_TIMEOUT_SECONDS, TimeUnit.SECONDS);
 
-			outbox.markSent(Instant.now());
-			outboxRepository.save(outbox);
-
-			meterRegistry.counter("outbox.sent", "eventType", outbox.getEventType()).increment();
-			log.debug("Kafka 전송 성공: eventId={}, topic={}", outbox.getEventId(), outbox.getTopic());
+			markSent(outbox.getId());
 
 		} catch (Exception e) {
 			handleSendFailure(outbox, e);
@@ -123,28 +160,15 @@ public class OutboxPollingService {
 	}
 
 	private void handleSendFailure(Outbox outbox, Exception e) {
-		log.warn("Kafka 전송 실패: eventId={}, retryCount={}, error={}",
-			outbox.getEventId(), outbox.getRetryCount(), e.getMessage());
-
-		outbox.incrementRetry(e.getMessage());
-
-		if (outbox.isMaxRetryExceeded(properties.getMaxRetryCount())) {
-			outbox.markFailed();
-			log.error("Outbox 최대 재시도 초과: eventId={}, retryCount={}",
-				outbox.getEventId(), outbox.getRetryCount());
-			meterRegistry.counter("outbox.failed", "eventType", outbox.getEventType()).increment();
-		} else {
-			meterRegistry.counter("outbox.retry", "eventType", outbox.getEventType()).increment();
-		}
-
-		outboxRepository.save(outbox);
+		log.warn("Kafka 전송 실패: eventId={}, error={}", outbox.getEventId(), e.getMessage());
+		markFailed(outbox.getId(), e.getMessage());
 	}
 
 	@Scheduled(cron = "${outbox.cleanup-cron:0 0 3 * * ?}")
 	@Transactional
 	public void cleanupSentEvents() {
 		Instant threshold = Instant.now().minus(Duration.ofHours(properties.getRetentionHours()));
-		int deleted = outboxRepository.deleteSentEventsBefore(threshold);
+		int deleted = outboxRepository.deleteSentEventsBefore(threshold, OutboxStatus.SENT);
 		log.info("Outbox 정리 완료: deletedCount={}", deleted);
 		meterRegistry.counter("outbox.cleanup.deleted").increment(deleted);
 	}
@@ -155,5 +179,38 @@ public class OutboxPollingService {
 
 	public long getFailedCount() {
 		return outboxRepository.countByStatus(OutboxStatus.FAILED);
+	}
+
+	public void markSent(Long outboxId) {
+		updateTx.execute(status -> {
+			outboxRepository.findById(outboxId).ifPresent(outbox -> {
+				outbox.markSent(Instant.now());
+				outboxRepository.save(outbox);
+				meterRegistry.counter("outbox.sent", "eventType", outbox.getEventType()).increment();
+				log.debug("Kafka 전송 성공: eventId={}, topic={}", outbox.getEventId(), outbox.getTopic());
+			});
+			return null;
+		});
+	}
+
+	public void markFailed(Long outboxId, String errorMessage) {
+		updateTx.execute(status -> {
+			outboxRepository.findById(outboxId).ifPresent(outbox -> {
+				outbox.incrementRetry(errorMessage);
+				if (outbox.isMaxRetryExceeded(properties.getMaxRetryCount())) {
+					outbox.markFailed();
+					log.error("Outbox 최대 재시도 초과: eventId={}, retryCount={}",
+						outbox.getEventId(), outbox.getRetryCount());
+					meterRegistry.counter("outbox.failed", "eventType", outbox.getEventType()).increment();
+				} else {
+					meterRegistry.counter("outbox.retry", "eventType", outbox.getEventType()).increment();
+				}
+				outboxRepository.save(outbox);
+			});
+			return null;
+		});
+	}
+
+	public record ClaimBatch(Instant claimedAt, List<Long> ids) {
 	}
 }
