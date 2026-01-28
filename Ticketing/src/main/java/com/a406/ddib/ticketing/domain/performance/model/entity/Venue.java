@@ -1,4 +1,4 @@
-package com.a406.ddib.ticketing.domain.venue.model.entity;
+package com.a406.ddib.ticketing.domain.performance.model.entity;
 
 import com.a406.ddib.ticketing.global.model.entity.BaseTimeEntity;
 import jakarta.persistence.*;

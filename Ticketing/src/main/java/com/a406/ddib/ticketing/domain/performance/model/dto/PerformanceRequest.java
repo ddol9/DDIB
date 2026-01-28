@@ -1,13 +1,13 @@
 package com.a406.ddib.ticketing.domain.performance.model.dto;
 
+import java.time.LocalDate;
+
 import jakarta.validation.constraints.Future;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-
-import java.time.LocalDate;
 
 @Getter
 @NoArgsConstructor
@@ -16,8 +16,8 @@ public class PerformanceRequest {
     @NotNull(message = "공연장 ID는 필수입니다.")
     private Long venueId;
 
-    @NotBlank(message = "카테고리는 필수입니다.")
-    private String category;
+    @NotNull(message = "카테고리는 필수입니다.")
+    private com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category;
 
     @NotBlank(message = "공연 제목은 필수입니다.")
     private String title;
@@ -36,4 +36,8 @@ public class PerformanceRequest {
     private int maxTicketsPerUser;
 
     private String performanceImg;
+
+    private java.time.LocalDateTime bookingStartAt;
+
+    private java.time.LocalDateTime bookingEndAt;
 }
