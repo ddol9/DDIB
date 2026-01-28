@@ -50,7 +50,7 @@ payment:
     payment-invalidated-topic: ${PAYMENT_INVALIDATED_TOPIC:payment.invalidated}
     payment-expired-topic: ${PAYMENT_EXPIRED_TOPIC:payment.expired}
     payment-canceled-topic: ${PAYMENT_CANCELED_TOPIC:payment.canceled}
-
+    enabled: ${PAYMENT_EVENTS_ENABLED:true}
 management:
   endpoints:
     web:
