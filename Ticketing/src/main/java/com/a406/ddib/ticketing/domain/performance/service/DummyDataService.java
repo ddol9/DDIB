@@ -2,7 +2,12 @@ package com.a406.ddib.ticketing.domain.performance.service;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.stream.Collectors;
 
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
@@ -238,12 +243,12 @@ public class DummyDataService {
                     data.startDate, data.endDate, data.maxTickets, data.img,
                     data.bookingStart, data.bookingEnd);
 
-            for (OptionData opt : data.options) {
-                saveOptionAndCache(p, opt.startAt, opt.order);
-            }
-
             for (PriceData pr : data.prices) {
                 saveSeatTypePrice(p, pr.label, pr.type, pr.price);
+            }
+
+            for (OptionData opt : data.options) {
+                saveOptionAndCache(p, opt.startAt, opt.order, data.prices);
             }
         }
 
@@ -302,22 +307,89 @@ public class DummyDataService {
                 .build());
     }
 
-    private void saveOptionAndCache(Performance p, LocalDateTime startAt, int order) {
+    private void saveOptionAndCache(Performance p, LocalDateTime startAt, int order, List<PriceData> prices) {
         PerformanceOption option = saveOption(p, startAt, order);
         
         // Redis Caching for all seats
-        java.util.List<Seat> seats = seatRepository.findAllByVenueId(p.getVenue().getId());
+        List<Seat> seats = seatRepository.findAllByVenueId(p.getVenue().getId());
+
+        // 1. Build SeatConfiguration
+        // Group prices by seatType and price
+        Map<String, SeatConfig> configMap = new HashMap<>(); // key: type_price
+
+        for (PriceData pd : prices) {
+            String key = pd.type() + "_" + pd.price();
+            configMap.computeIfAbsent(key, k -> new SeatConfig(pd.type(), pd.price(), new ArrayList<>(), 0));
+            SeatConfig config = configMap.get(key);
+            config.rows().add(pd.label());
+        }
+
+        // Calculate seatsPerRow (assuming widely used max or specific logic, here simplified to max of rows in that group)
+        // Since we create seats rectangularly in createSeatsForSeoulArtsCenter, we can check the seats.
+        // Actually, we can check the dummy creation logic:
+        // VVIP A, B -> 1-10 (10 seats)
+        // VIP C, D, E -> 1-12 (12 seats)
+        // R F, G, H -> 1-14 (14 seats)
+        // So we can hardcode or calculate. Calculating is safer.
         
-        for (Seat seat : seats) {
-            String key = String.format("seat:%d:performance:%d:option:%d", seat.getId(), p.getId(), option.getId());
-            com.a406.ddib.ticketing.domain.performance.model.dto.SeatStatusRedisDto status = 
-                    new com.a406.ddib.ticketing.domain.performance.model.dto.SeatStatusRedisDto("AVAILABLE", null, null);
-            try {
-                String jsonValue = objectMapper.writeValueAsString(status);
-                redisTemplate.opsForValue().set(key, jsonValue);
-            } catch (Exception e) {
-                log.error("Failed to cache seat status for key: " + key, e);
+        List<SeatConfig> seatConfigurations = new ArrayList<>(configMap.values());
+        for (SeatConfig config : seatConfigurations) {
+            int maxSeats = 0;
+            for (String rowLabel : config.rows()) {
+                long count = seats.stream().filter(s -> s.getSeatLabel().equals(rowLabel)).count();
+                maxSeats = Math.max(maxSeats, (int) count);
             }
+            // For the record, we can't easily modify the record, so we needed a mutable class or re-instantiate.
+            // But wait, SeatConfig above has 'seatsPerRow' as int. I initialized it as 0.
+            // Records are immutable. I should use a temporary object or just creating the list at the end.
+            // Let's refactor to allow creating the final record list.
+        }
+        
+        // Re-doing the config construction properly
+        List<SeatConfig> finalConfigs = new ArrayList<>();
+        
+        // Group by type+price
+        Map<String, List<String>> typePriceToRows = new HashMap<>();
+        Map<String, Integer> typePriceToPrice = new HashMap<>();
+        Map<String, String> typePriceToType = new HashMap<>();
+
+        for (PriceData pd : prices) {
+            String key = pd.type() + "_" + pd.price();
+            typePriceToRows.computeIfAbsent(key, k -> new ArrayList<>()).add(pd.label());
+            typePriceToPrice.put(key, pd.price());
+            typePriceToType.put(key, pd.type());
+        }
+
+        for (String key : typePriceToRows.keySet()) {
+            List<String> rows = typePriceToRows.get(key);
+            String type = typePriceToType.get(key);
+            Integer price = typePriceToPrice.get(key);
+
+            // Calculate seatsPerRow (take the first row's count as representative or max)
+            int seatsPerRow = 0;
+            if (!rows.isEmpty()) {
+                String representativeRow = rows.get(0);
+                seatsPerRow = (int) seats.stream().filter(s -> s.getSeatLabel().equals(representativeRow)).count();
+            }
+
+            finalConfigs.add(new SeatConfig(type, price, rows, seatsPerRow));
+        }
+        
+        // 2. Build Seat List
+        List<SeatInfo> seatInfos = seats.stream()
+                .map(s -> new SeatInfo(s.getId(), s.getSeatLabel(), s.getSeatNumber()))
+                .sorted(Comparator.comparing(SeatInfo::label).thenComparingInt(SeatInfo::number))
+                .collect(Collectors.toList());
+
+        // 3. Save to Redis
+        SeatRedisInfo redisInfo = new SeatRedisInfo(finalConfigs, seatInfos);
+        String key = String.format("performance:%d:option:%d:seats:info", p.getId(), option.getId());
+
+        try {
+            String jsonValue = objectMapper.writeValueAsString(redisInfo);
+            redisTemplate.opsForValue().set(key, jsonValue);
+        } catch (Exception e) {
+            log.error("Failed to cache seat info for key: " + key, e);
         }
     }
 
@@ -342,4 +414,9 @@ public class DummyDataService {
     record OptionData(LocalDateTime startAt, int order) {}
 
     record PriceData(String label, String type, int price) {}
+
+    // Redis Cache Structure
+    record SeatRedisInfo(List<SeatConfig> seatConfiguration, List<SeatInfo> seats) {}
+    record SeatConfig(String seatType, int price, List<String> rows, int seatsPerRow) {}
+    record SeatInfo(Long id, String label, int number) {}
 }
