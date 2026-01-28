@@ -3,7 +3,7 @@ package com.a406.ddib.ticketing.domain.performance.controller;
 import com.a406.ddib.ticketing.domain.performance.docs.PerformanceApiDocs;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceRequest;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
-import com.a406.ddib.ticketing.domain.performance.model.dto.SeatResponse;
+import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.service.PerformanceService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -42,7 +42,7 @@ public class PerformanceController implements PerformanceApiDocs {
 
     @Override
     @GetMapping("/{performanceId}/options/{optionId}/seats")
-    public ResponseEntity<List<SeatResponse>> getSeatInfo(@PathVariable Long performanceId, @PathVariable Long optionId) {
+    public ResponseEntity<SeatRedisInfo> getSeatInfo(@PathVariable Long performanceId, @PathVariable Long optionId) {
         return ResponseEntity.ok(performanceService.getSeatInfo(performanceId, optionId));
     }
 }

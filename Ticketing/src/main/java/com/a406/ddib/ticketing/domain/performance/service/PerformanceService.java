@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.a406.ddib.ticketing.domain.performance.exception.PerformanceErrorCode;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceRequest;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
-import com.a406.ddib.ticketing.domain.performance.model.dto.SeatResponse;
+
 import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
@@ -83,7 +83,7 @@ public class PerformanceService {
                 .collect(Collectors.toList());
     }
 
-    public List<SeatResponse> getSeatInfo(Long performanceId, Long optionId) {
+    public SeatRedisInfo getSeatInfo(Long performanceId, Long optionId) {
         String key = queueKeyManager.getSeatInfoKey(performanceId, optionId);
 
         // 1. Try Cache
@@ -91,7 +91,7 @@ public class PerformanceService {
         if (cachedValue != null) {
             try {
                 SeatRedisInfo redisInfo = objectMapper.readValue(cachedValue, SeatRedisInfo.class);
-                return mapToSeatResponse(redisInfo);
+                return redisInfo;
             } catch (JsonProcessingException e) {
                 // Log error and fall back to DB
                 // log.error("Redis JSON parsing error", e);
@@ -119,7 +119,7 @@ public class PerformanceService {
             // log.error("Redis caching error", e);
         }
 
-        return mapToSeatResponse(redisInfo);
+        return redisInfo;
     }
 
     private SeatRedisInfo constructRedisInfo(List<SeatTypePrice> prices, List<Seat> seats) {
@@ -153,17 +153,4 @@ public class PerformanceService {
 
         return new SeatRedisInfo(finalConfigs, seatInfos);
     }
-
-    private List<SeatResponse> mapToSeatResponse(SeatRedisInfo redisInfo) {
-        return redisInfo.seatConfiguration().stream()
-                .map(config -> SeatResponse.builder()
-                        .seatType(config.seatType())
-                        .rows(config.rows())
-                        .seatsPerRow(config.seatsPerRow())
-                        .price(config.price())
-                        .build())
-                .collect(Collectors.toList());
-    }
-
-
 }
