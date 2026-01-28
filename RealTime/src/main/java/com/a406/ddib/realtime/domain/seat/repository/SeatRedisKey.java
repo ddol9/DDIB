@@ -16,7 +16,8 @@ public final class SeatRedisKey {
     private static final String SEAT = "seat";
     private static final String LOCK = "lock";
     private static final String USER = "user";
-    private static final String QUEUE_TOKEN = "queue_token";
+    private static final String QUEUE_TOKEN = "queueToken";
+    private static final String TOKEN_TO_USER = "tokenToUser";
     private static final String OCCUPIED_SEATS = "occupied:seats";
     private static final String SOLD_SEATS = "sold:seats";
 
@@ -65,6 +66,18 @@ public final class SeatRedisKey {
      */
     public static String userQueueToken(Long userId, Long performanceId, Long optionId) {
         return USER + ":" + userId + ":" + performanceOption(performanceId, optionId) + ":" + QUEUE_TOKEN;
+    }
+
+    public static String tokenToUser(Long performanceId, Long optionId, String tokenId) {
+        return performanceOption(performanceId, optionId) + ":" + TOKEN_TO_USER + ":" + tokenId;
+    }
+
+    /**
+     * 사용자 점유 좌석 역인덱스 키: user:{userId}:performance:{id}:option:{id}:locked:seats
+     * 재접속 시 해당 유저가 점유한 좌석 목록을 빠르게 조회
+     */
+    public static String userLockedSeats(Long userId, Long performanceId, Long optionId) {
+        return USER + ":" + userId + ":" + performanceOption(performanceId, optionId) + ":locked:seats";
     }
 
     // ==================== Key Parsing ====================
@@ -119,6 +132,116 @@ public final class SeatRedisKey {
             this.performanceId = performanceId;
             this.optionId = optionId;
             this.seatId = seatId;
+        }
+    }
+
+    // ==================== Queue Token Key Parsing ====================
+
+    /**
+     * queueToken 키인지 확인
+     * 형식: performance:{id}:option:{id}:queueToken:{tokenId}
+     */
+    public static boolean isQueueTokenKey(String key) {
+        return key != null && key.contains(":" + QUEUE_TOKEN + ":") && !key.startsWith(USER);
+    }
+
+    /**
+     * queueToken 키에서 정보 추출
+     * 형식: performance:{id}:option:{id}:queueToken:{tokenId}
+     */
+    public static Optional<ParsedQueueTokenKey> parseQueueTokenKey(String key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+
+        String[] parts = key.split(":");
+        // performance:1:option:2:queueToken:abc123 = 6 parts
+        if (parts.length != 6) {
+            return Optional.empty();
+        }
+
+        if (!PERFORMANCE.equals(parts[0]) || !OPTION.equals(parts[2]) || !QUEUE_TOKEN.equals(parts[4])) {
+            return Optional.empty();
+        }
+
+        try {
+            Long performanceId = Long.parseLong(parts[1]);
+            Long optionId = Long.parseLong(parts[3]);
+            String tokenId = parts[5];
+            return Optional.of(new ParsedQueueTokenKey(performanceId, optionId, tokenId));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * 파싱된 queueToken 키 정보
+     */
+    @Getter
+    public static class ParsedQueueTokenKey {
+        private final Long performanceId;
+        private final Long optionId;
+        private final String tokenId;
+
+        public ParsedQueueTokenKey(Long performanceId, Long optionId, String tokenId) {
+            this.performanceId = performanceId;
+            this.optionId = optionId;
+            this.tokenId = tokenId;
+        }
+    }
+
+    // ==================== User Locked Seats Key Parsing ====================
+
+    /**
+     * user:locked:seats 키인지 확인
+     * 형식: user:{userId}:performance:{id}:option:{id}:locked:seats
+     */
+    public static boolean isUserLockedSeatsKey(String key) {
+        return key != null && key.startsWith(USER + ":") && key.endsWith(":locked:seats");
+    }
+
+    /**
+     * user:locked:seats 키에서 정보 추출
+     * 형식: user:{userId}:performance:{id}:option:{id}:locked:seats
+     */
+    public static Optional<ParsedUserLockedSeatsKey> parseUserLockedSeatsKey(String key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+
+        String[] parts = key.split(":");
+        // user:123:performance:1:option:2:locked:seats = 8 parts
+        if (parts.length != 8) {
+            return Optional.empty();
+        }
+
+        if (!USER.equals(parts[0]) || !PERFORMANCE.equals(parts[2]) || !OPTION.equals(parts[4])) {
+            return Optional.empty();
+        }
+
+        try {
+            Long userId = Long.parseLong(parts[1]);
+            Long performanceId = Long.parseLong(parts[3]);
+            Long optionId = Long.parseLong(parts[5]);
+            return Optional.of(new ParsedUserLockedSeatsKey(userId, performanceId, optionId));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * 파싱된 user:locked:seats 키 정보
+     */
+    @Getter
+    public static class ParsedUserLockedSeatsKey {
+        private final Long userId;
+        private final Long performanceId;
+        private final Long optionId;
+
+        public ParsedUserLockedSeatsKey(Long userId, Long performanceId, Long optionId) {
+            this.userId = userId;
+            this.performanceId = performanceId;
+            this.optionId = optionId;
         }
     }
 }

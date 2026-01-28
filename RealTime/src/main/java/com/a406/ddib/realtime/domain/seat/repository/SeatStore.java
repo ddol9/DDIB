@@ -27,6 +27,14 @@ public interface SeatStore {
 
     Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId);
 
+    Optional<Long> findUserIdByToken(Long performanceId, Long optionId, String tokenId);
+
+    /**
+     * 토큰 만료 후 역인덱스 키 정리 (tokenToUser, userQueueToken)
+     * 메인 토큰이 이미 만료된 후 호출
+     */
+    void deleteTokenMappings(Long performanceId, Long optionId, String tokenId, Long userId);
+
     // ==================== Seat Lock Operations ====================
 
     boolean lockSeat(Long performanceId, Long optionId, Long seatId, Long userId);
@@ -64,4 +72,17 @@ public interface SeatStore {
     Set<Long> getSoldSeats(Long performanceId, Long optionId);
 
     boolean isSold(Long performanceId, Long optionId, Long seatId);
+
+    // ==================== User Seat Operations ====================
+
+    /**
+     * 특정 유저가 점유한 좌석 목록 조회 (occupied:seats 순회하며 holder 확인)
+     */
+    Set<Long> getMyLockedSeats(Long userId, Long performanceId, Long optionId);
+
+    /**
+     * 특정 유저의 모든 좌석 강제 해제 (queueToken 만료 시 사용)
+     * @return 해제된 좌석 ID 목록
+     */
+    Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId);
 }

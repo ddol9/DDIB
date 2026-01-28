@@ -29,12 +29,14 @@ public class RedisSeatStore implements SeatStore {
     // Lua Scripts
     private final DefaultRedisScript<Long> lockSeatScript;
     private final DefaultRedisScript<Long> releaseSeatScript;
+    private final DefaultRedisScript<Long> deleteTokenScript;
 
     public RedisSeatStore(StringRedisTemplate redisTemplate, RealtimeProperties realtimeProperties) {
         this.redisTemplate = redisTemplate;
         this.lockTtlSeconds = realtimeProperties.getSeat().getLockTtlSeconds();
         this.lockSeatScript = createLockSeatScript();
         this.releaseSeatScript = createReleaseSeatScript();
+        this.deleteTokenScript = createDeleteTokenScript();
         log.info("RedisSeatStore initialized with lockTtlSeconds={}", lockTtlSeconds);
     }
 
@@ -66,6 +68,7 @@ public class RedisSeatStore implements SeatStore {
 
             -- occupied:seats에 추가
             redis.call('SADD', occupiedKey, seatId)
+
             return 1
             """;
 
@@ -105,6 +108,48 @@ public class RedisSeatStore implements SeatStore {
         return redisScript;
     }
 
+    /**
+     * Lua Script: 원자적 토큰 삭제
+     * 3개 키(mainKey, tokenToUserKey, userKey)를 원자적으로 삭제
+     * 1. mainKey에서 userId 조회
+     * 2. userId가 있으면 userKey 생성 후 삭제
+     * 3. 3개 키 모두 삭제
+     * Returns: 삭제된 키 수
+     */
+    private DefaultRedisScript<Long> createDeleteTokenScript() {
+        String script = """
+            local mainKey = KEYS[1]
+            local tokenToUserKey = KEYS[2]
+            local userKeyPrefix = ARGV[1]
+            local userKeySuffix = ARGV[2]
+
+            -- mainKey에서 userId 조회
+            local userId = redis.call('GET', mainKey)
+
+            -- 삭제 카운트
+            local deleted = 0
+
+            -- mainKey 삭제
+            deleted = deleted + redis.call('DEL', mainKey)
+
+            -- tokenToUserKey 삭제
+            deleted = deleted + redis.call('DEL', tokenToUserKey)
+
+            -- userId가 있으면 userKey도 삭제
+            if userId then
+                local userKey = userKeyPrefix .. userId .. userKeySuffix
+                deleted = deleted + redis.call('DEL', userKey)
+            end
+
+            return deleted
+            """;
+
+        DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>();
+        redisScript.setScriptText(script);
+        redisScript.setResultType(Long.class);
+        return redisScript;
+    }
+
     // ==================== 설정 조회 ====================
 
     @Override
@@ -118,12 +163,18 @@ public class RedisSeatStore implements SeatStore {
     public void saveToken(Long performanceId, Long optionId, String tokenId, Long userId, int ttlSeconds) {
         try {
             Duration ttl = Duration.ofSeconds(ttlSeconds);
+            // 역인덱스는 메인 토큰보다 60초 더 길게 (만료 이벤트 처리용)
+            Duration userKeyTtl = Duration.ofSeconds(ttlSeconds + 60);
+            Duration tokenToUserTtl = Duration.ofSeconds(ttlSeconds + 120);
 
             String mainKey = SeatRedisKey.queueToken(performanceId, optionId, tokenId);
             redisTemplate.opsForValue().set(mainKey, String.valueOf(userId), ttl);
 
             String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
-            redisTemplate.opsForValue().set(userKey, tokenId, ttl);
+            redisTemplate.opsForValue().set(userKey, tokenId, userKeyTtl);
+
+            String tokenToUserKey = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
+            redisTemplate.opsForValue().set(tokenToUserKey, String.valueOf(userId), tokenToUserTtl);
 
             log.info("Token saved: performanceId={}, optionId={}, tokenId={}, userId={}, ttl={}s",
                     performanceId, optionId, tokenId, userId, ttlSeconds);
@@ -150,21 +201,32 @@ public class RedisSeatStore implements SeatStore {
 
     @Override
     public void deleteToken(Long performanceId, Long optionId, String tokenId) {
-        Optional<TokenInfo> tokenInfo = findToken(performanceId, optionId, tokenId);
-
         String mainKey = SeatRedisKey.queueToken(performanceId, optionId, tokenId);
-        redisTemplate.delete(mainKey);
+        String tokenToUserKey = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
 
-        if (tokenInfo.isPresent()) {
-            Long userId = tokenInfo.get().getUserId();
-            String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
-            redisTemplate.delete(userKey);
-            log.info("Token deleted: performanceId={}, optionId={}, tokenId={}, userId={}",
-                    performanceId, optionId, tokenId, userId);
-        } else {
-            log.info("Token deleted (main key only): performanceId={}, optionId={}, tokenId={}",
-                    performanceId, optionId, tokenId);
-        }
+        // userKey 패턴: user:{userId}:performance:{id}:option:{id}:queueToken
+        String userKeyPrefix = "user:";
+        String userKeySuffix = ":" + SeatRedisKey.performanceOption(performanceId, optionId) + ":queueToken";
+
+        Long deleted = redisTemplate.execute(
+                deleteTokenScript,
+                Arrays.asList(mainKey, tokenToUserKey),
+                userKeyPrefix,
+                userKeySuffix
+        );
+
+        log.info("Token deleted atomically: performanceId={}, optionId={}, tokenId={}, keysDeleted={}",
+                performanceId, optionId, tokenId, deleted);
+    }
+
+    @Override
+    public void deleteTokenMappings(Long performanceId, Long optionId, String tokenId, Long userId) {
+        String tokenToUserKey = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
+        String userTokenKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
+
+        redisTemplate.delete(Arrays.asList(tokenToUserKey, userTokenKey));
+
+        log.debug("Token mappings deleted: tokenId={}, userId={}", tokenId, userId);
     }
 
     @Override
@@ -172,6 +234,21 @@ public class RedisSeatStore implements SeatStore {
         String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
         String tokenId = redisTemplate.opsForValue().get(userKey);
         return Optional.ofNullable(tokenId);
+    }
+
+    @Override
+    public Optional<Long> findUserIdByToken(Long performanceId, Long optionId, String tokenId) {
+        String key = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
+        String value = redisTemplate.opsForValue().get(key);
+        if (value == null) {
+            return Optional.empty();
+        }
+        try {
+            return Optional.of(Long.parseLong(value));
+        } catch (Exception e) {
+            log.error("Failed to parse token userId: {}", tokenId, e);
+            return Optional.empty();
+        }
     }
 
     // ==================== Seat Lock Operations (Lua Script) ====================
@@ -319,5 +396,51 @@ public class RedisSeatStore implements SeatStore {
     public boolean isSold(Long performanceId, Long optionId, Long seatId) {
         String key = SeatRedisKey.soldSeats(performanceId, optionId);
         return Boolean.TRUE.equals(redisTemplate.opsForSet().isMember(key, String.valueOf(seatId)));
+    }
+
+    // ==================== User Locked Seats Operations (역인덱스) ====================
+
+    @Override
+    public Set<Long> getMyLockedSeats(Long userId, Long performanceId, Long optionId) {
+        // occupied:seats 순회하며 holder가 userId인 좌석 찾기
+        Set<Long> occupiedSeats = getOccupiedSeats(performanceId, optionId);
+        Set<Long> mySeats = new java.util.HashSet<>();
+
+        for (Long seatId : occupiedSeats) {
+            Optional<Long> holder = getSeatLockHolder(performanceId, optionId, seatId);
+            if (holder.isPresent() && holder.get().equals(userId)) {
+                mySeats.add(seatId);
+            }
+        }
+
+        return mySeats;
+    }
+
+    @Override
+    public Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId) {
+        // occupied:seats에서 해당 유저가 점유한 좌석 찾기
+        Set<Long> mySeats = getMyLockedSeats(userId, performanceId, optionId);
+        Set<Long> releasedSeats = new java.util.HashSet<>();
+
+        for (Long seatId : mySeats) {
+            // 판매 완료된 좌석은 해제하지 않음
+            if (isSold(performanceId, optionId, seatId)) {
+                continue;
+            }
+
+            // Lock 키 삭제
+            String lockKey = SeatRedisKey.seatLock(performanceId, optionId, seatId);
+            redisTemplate.delete(lockKey);
+
+            // occupied:seats에서 제거
+            removeOccupiedSeat(performanceId, optionId, seatId);
+
+            releasedSeats.add(seatId);
+        }
+
+        log.info("Force released all seats for user: userId={}, performanceId={}, optionId={}, seats={}",
+                userId, performanceId, optionId, releasedSeats);
+
+        return releasedSeats;
     }
 }

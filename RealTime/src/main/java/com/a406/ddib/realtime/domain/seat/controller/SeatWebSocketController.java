@@ -80,10 +80,11 @@ public class SeatWebSocketController {
             return null;
         }
 
+        Long userId = (Long) attributes.get(TokenAuthInterceptor.ATTR_USER_ID);
         Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
         Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
 
-        return seatLockService.getInitialState(performanceId, optionId);
+        return seatLockService.getInitialState(userId, performanceId, optionId);
     }
 
     @MessageMapping("/token/invalidate")

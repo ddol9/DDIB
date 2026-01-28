@@ -76,10 +76,20 @@ public class SeatLockService {
 
         for (Long seatId : seatIds) {
             // Lua 스크립트가 소유자 확인 + lock 삭제 + occupied 제거를 원자적으로 처리
-            if (seatStore.releaseSeat(performanceId, optionId, seatId, userId)) {
+            boolean released = seatStore.releaseSeat(performanceId, optionId, seatId, userId);
+
+            if (released) {
                 releasedSeats.add(seatId);
                 log.info("Seat released: userId={}, performanceId={}, optionId={}, seatId={}",
                         userId, performanceId, optionId, seatId);
+            } else {
+                // lock이 이미 만료된 경우에도 성공으로 처리
+                // (프론트에서 "내 좌석"으로 보이지만 실제로는 만료된 경우)
+                if (!seatStore.isSeatLocked(performanceId, optionId, seatId)) {
+                    releasedSeats.add(seatId);
+                    log.info("Seat already expired: userId={}, performanceId={}, optionId={}, seatId={}",
+                            userId, performanceId, optionId, seatId);
+                }
             }
         }
 
@@ -119,5 +129,26 @@ public class SeatLockService {
         String timestamp = TimeUtils.nowIsoString();
 
         return InitialStateMessage.of(performanceId, optionId, occupiedSeats, soldSeats, timestamp);
+    }
+
+    public InitialStateMessage getInitialState(Long userId, Long performanceId, Long optionId) {
+        Set<Long> occupiedSeats = seatStore.getOccupiedSeats(performanceId, optionId);
+        Set<Long> soldSeats = seatStore.getSoldSeats(performanceId, optionId);
+        String timestamp = TimeUtils.nowIsoString();
+
+        // occupied:seats 순회하며 내 좌석 찾기 (역인덱스 없이 직접 확인)
+        Set<Long> myLockedSeats = seatStore.getMyLockedSeats(userId, performanceId, optionId);
+        Long expiresAt = null;
+
+        // 첫 번째 좌석의 TTL로 만료 시간 계산
+        if (!myLockedSeats.isEmpty()) {
+            Long firstSeat = myLockedSeats.iterator().next();
+            long ttl = seatStore.getSeatLockTtl(performanceId, optionId, firstSeat);
+            if (ttl > 0) {
+                expiresAt = TimeUtils.nowEpochSeconds() + ttl;
+            }
+        }
+
+        return InitialStateMessage.of(performanceId, optionId, occupiedSeats, soldSeats, myLockedSeats, expiresAt, timestamp);
     }
 }
