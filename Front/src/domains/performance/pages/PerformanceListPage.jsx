@@ -32,7 +32,7 @@ export function PerformanceListPage() {
       title: item.title || item.name || '공연명',
       venue: item.venue || item.venueName || '공연장',
       dateRange: item.dateRange || `${item.startDate || ''} - ${item.endDate || ''}`,
-      image: item.image || item.posterUrl || 'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
+      image: item.performanceImg || 'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
       status: statusMap[item.status] || item.status || '예매 가능',
       category: item.category || '뮤지컬',
     }));

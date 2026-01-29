@@ -4,13 +4,15 @@ import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Users, Clock, AlertCircle, TrendingDown } from 'lucide-react';
+import { registerQueue, connectQueueStatusSSE } from '../api/queue.api';
+
 
 export function QueueWaitingPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const location = useLocation();
   const ticket = location.state;
-
+  const optionId = ticket.optionId;
   const [queueNumber, setQueueNumber] = useState(287);
   const [estimatedWait, setEstimatedWait] = useState(45); // seconds
   const [totalWaiting, setTotalWaiting] = useState(312);
