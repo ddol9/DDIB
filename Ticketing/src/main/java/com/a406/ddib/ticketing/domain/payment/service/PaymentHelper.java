@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.a406.ddib.ticketing.domain.payment.dto.PaymentSuccessEvent;
 import com.a406.ddib.ticketing.domain.payment.dto.SeatSoldEvent;
+import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
@@ -21,6 +22,7 @@ public class PaymentHelper {
 
     private final RedisTemplate<String, String> redisTemplate;
     private final ObjectMapper objectMapper;
+    private final QueueKeyManager queueKeyManager;
 
     public void handlePaymentSuccess(PaymentSuccessEvent event) {
         // 1. Redis Publish: seat:broadcast
@@ -76,8 +78,7 @@ public class PaymentHelper {
             log.info("Deleted user queue token key: {}", userQueueKey);
 
             // Remove token specific key
-            String tokenKey = String.format("performance:%d:option:%d:queueToken:%s",
-                    event.getPerformanceId(), event.getOptionId(), queueToken);
+            String tokenKey = queueKeyManager.getQueueTokenKey(event.getPerformanceId(), event.getOptionId(), queueToken);
             redisTemplate.delete(tokenKey);
             log.info("Deleted token key: {}", tokenKey);
         } else {
