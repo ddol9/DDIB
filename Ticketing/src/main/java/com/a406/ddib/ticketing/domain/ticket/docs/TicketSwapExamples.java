@@ -16,7 +16,7 @@ public final class TicketSwapExamples {
 
     public static final String SWAP_RESPONSE_COMPLETED = """
             {
-              "status": "COMPLETED",
+              "result": "COMPLETED",
               "swappedAt": "2026-01-26T10:00:00",
               "reason": null,
               "message": "교환 완료"
@@ -25,7 +25,7 @@ public final class TicketSwapExamples {
 
     public static final String SWAP_RESPONSE_REJECTED = """
             {
-              "status": "REJECTED",
+              "result": "REJECTED",
               "swappedAt": null,
               "reason": "PRICE_MISMATCH",
               "message": "가격 불일치로 교환 불가"
