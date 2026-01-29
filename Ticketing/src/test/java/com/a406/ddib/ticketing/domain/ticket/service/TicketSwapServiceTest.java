@@ -8,6 +8,7 @@ import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapReason;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapRequest;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapResponse;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
+import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -78,7 +79,7 @@ class TicketSwapServiceTest {
         return ticketRepository.save(Ticket.create(
                 owner,
                 paymentId,
-                "ISSUED",
+                TicketStatus.ISSUED,
                 price,
                 performanceId,
                 performanceOptionId,
