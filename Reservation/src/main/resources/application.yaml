@@ -27,4 +27,4 @@ spring:
       port: ${REDIS_PORT:6379}
 
 server:
-  port: ${SERVER_PORT:8082}
+  port: ${SERVER_PORT:8086}

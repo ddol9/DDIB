@@ -400,7 +400,7 @@
 
             // Pass performanceId, optionId as required params
             // userId is for test mode only (when no queueToken)
-            const wsUrl = `http://localhost:8086/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
+            const wsUrl = `http://localhost:8087/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
             const socket = new SockJS(wsUrl);
             stompClient = Stomp.over(socket);
 
@@ -481,18 +481,37 @@
             switch (message.type) {
                 case 'INITIAL_STATE':
                     // Reset state from server
+                    myLockedSeats.clear();
                     othersLockedSeats.clear();
                     soldSeats.clear();
 
-                    // Set occupied seats (locked by others)
-                    if (message.occupiedSeats) {
-                        message.occupiedSeats.forEach(id => othersLockedSeats.add(id));
+                    // Set my locked seats first (재접속 시 복구)
+                    if (message.myLockedSeats) {
+                        message.myLockedSeats.forEach(id => myLockedSeats.add(id));
                     }
+
+                    // Set occupied seats (exclude my seats → others only)
+                    if (message.occupiedSeats) {
+                        message.occupiedSeats.forEach(id => {
+                            if (!myLockedSeats.has(id)) {
+                                othersLockedSeats.add(id);
+                            }
+                        });
+                    }
+
                     // Set sold seats
                     if (message.soldSeats) {
                         message.soldSeats.forEach(id => soldSeats.add(id));
                     }
-                    log('info', `Initial state: ${othersLockedSeats.size} occupied, ${soldSeats.size} sold`);
+
+                    // Log expires info if I have locked seats
+                    if (message.myLockedSeats && message.myLockedSeats.length > 0) {
+                        const expiresAt = message.expiresAt
+                            ? new Date(message.expiresAt * 1000).toLocaleTimeString()
+                            : 'N/A';
+                        log('success', `Restored MY seats: [${message.myLockedSeats.join(', ')}], expires: ${expiresAt}`);
+                    }
+                    log('info', `Initial state: ${myLockedSeats.size} mine, ${othersLockedSeats.size} others, ${soldSeats.size} sold`);
                     break;
 
                 case 'SEAT_LOCKED':
@@ -557,6 +576,22 @@
                         });
                     }
                     log('success', `Broadcast: Seats SOLD [${message.seatIds?.join(', ')}]`);
+                    break;
+
+                case 'TOKEN_EXPIRED':
+                    // Queue token expired - redirect to queue
+                    log('error', `TOKEN EXPIRED! Reason: ${message.reason}`);
+                    log('error', `Redirecting to: ${message.redirectUrl}`);
+
+                    // Clear all state
+                    myLockedSeats.clear();
+
+                    // Show alert and redirect (in real app, redirect to queue page)
+                    alert('대기열 토큰이 만료되었습니다. 대기열로 이동합니다.');
+
+                    // Disconnect and redirect
+                    disconnect();
+                    // In real app: window.location.href = message.redirectUrl;
                     break;
             }
 

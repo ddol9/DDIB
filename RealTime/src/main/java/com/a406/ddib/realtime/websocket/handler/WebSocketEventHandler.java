@@ -1,8 +1,5 @@
 package com.a406.ddib.realtime.websocket.handler;
 
-import com.a406.ddib.realtime.domain.seat.dto.message.InitialStateMessage;
-import com.a406.ddib.realtime.domain.seat.service.BroadcastService;
-import com.a406.ddib.realtime.domain.seat.service.SeatLockService;
 import com.a406.ddib.realtime.websocket.interceptor.TokenAuthInterceptor;
 import com.a406.ddib.realtime.websocket.room.RoomManager;
 import lombok.RequiredArgsConstructor;
@@ -21,8 +18,6 @@ import java.util.Map;
 public class WebSocketEventHandler {
 
     private final RoomManager roomManager;
-    private final SeatLockService seatLockService;
-    private final BroadcastService broadcastService;
 
     @EventListener
     public void handleSessionConnected(SessionConnectedEvent event) {
@@ -45,9 +40,6 @@ public class WebSocketEventHandler {
         }
 
         roomManager.joinRoom(performanceId, optionId, sessionId, userId);
-
-        InitialStateMessage initialState = seatLockService.getInitialState(performanceId, optionId);
-        broadcastService.sendToUser(userId, initialState);
 
         log.info("Session connected: sessionId={}, userId={}, room={}:{}",
                 sessionId, userId, performanceId, optionId);

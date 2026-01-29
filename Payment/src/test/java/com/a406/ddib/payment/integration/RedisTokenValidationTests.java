@@ -2,7 +2,6 @@ package com.a406.ddib.payment.integration;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.when;
 
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
@@ -11,7 +10,6 @@ import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
 import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.service.PaymentTokenPayload;
 import com.a406.ddib.payment.domain.payment.service.PaymentTokenValidator;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
@@ -30,49 +28,44 @@ import reactor.core.publisher.Mono;
 @DisplayName("Redis 토큰 검증 테스트")
 class RedisTokenValidationTests {
 
-	private static final String TOKEN_PREFIX = "token:";
-
 	@Mock
 	private ReactiveStringRedisTemplate redisTemplate;
 
 	@Mock
 	private ReactiveValueOperations<String, String> valueOperations;
 
-	private ObjectMapper objectMapper;
 	private PaymentTokenValidator tokenValidator;
 
 	@BeforeEach
 	void setUp() {
-		objectMapper = new ObjectMapper();
-		tokenValidator = new PaymentTokenValidator(redisTemplate, objectMapper);
+		tokenValidator = new PaymentTokenValidator(redisTemplate);
 	}
 
 	@Nested
-	@DisplayName("validateForPrepare 테스트")
+	@DisplayName("validateForPrepare")
 	class ValidateForPrepareTests {
 
 		@Test
-		@DisplayName("유효한 토큰이면 payload를 반환한다")
-		void should_returnPayload_when_tokenIsValid() throws Exception {
+		@DisplayName("유효한 토큰이면 userId payload를 반환한다")
+		void should_returnPayload_when_tokenIsValid() {
 			String tokenId = "valid_token";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
-			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ofMinutes(5));
+			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+			when(valueOperations.get(key)).thenReturn(Mono.just("100"));
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
-
 			PaymentTokenPayload result = tokenValidator.validateForPrepare(request);
 
 			assertThat(result.userId()).isEqualTo(100L);
-			assertThat(result.performanceId()).isEqualTo(10L);
-			assertThat(result.optionId()).isEqualTo(1L);
-			assertThat(result.seatIds()).containsExactly("A-1");
 		}
 
 		@Test
-		@DisplayName("토큰이 존재하지 않으면 TOKEN_EXPIRED 에러 발생")
-		void should_throwTokenExpired_when_tokenNotExists() {
+		@DisplayName("TTL이 없으면 TOKEN_EXPIRED")
+		void should_throwTokenExpired_when_ttlMissing() {
 			String tokenId = "nonexistent";
-			setupExpiredToken(tokenId);
+			String key = key(10L, 1L, tokenId);
+			when(redisTemplate.getExpire(key)).thenReturn(Mono.empty());
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
 
@@ -83,11 +76,11 @@ class RedisTokenValidationTests {
 		}
 
 		@Test
-		@DisplayName("TTL이 0이면 TOKEN_EXPIRED 에러 발생")
+		@DisplayName("TTL이 0이면 TOKEN_EXPIRED")
 		void should_throwTokenExpired_when_ttlIsZero() {
 			String tokenId = "zero_ttl";
-			when(redisTemplate.getExpire(TOKEN_PREFIX + tokenId))
-				.thenReturn(Mono.just(Duration.ZERO));
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ZERO);
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
 
@@ -98,13 +91,15 @@ class RedisTokenValidationTests {
 		}
 
 		@Test
-		@DisplayName("performanceId가 다르면 TOKEN_MISMATCH 에러 발생")
-		void should_throwTokenMismatch_when_performanceIdDiffers() throws Exception {
-			String tokenId = "mismatch_token";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
-			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
+		@DisplayName("값이 숫자가 아니면 TOKEN_MISMATCH")
+		void should_throwTokenMismatch_when_valueNotNumeric() {
+			String tokenId = "bad_value";
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ofMinutes(5));
+			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+			when(valueOperations.get(key)).thenReturn(Mono.just("not-a-number"));
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 999L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
 				.isInstanceOf(PaymentException.class)
@@ -113,45 +108,48 @@ class RedisTokenValidationTests {
 		}
 
 		@Test
-		@DisplayName("seatIds가 다르면 TOKEN_MISMATCH 에러 발생")
-		void should_throwTokenMismatch_when_seatIdsDiffer() throws Exception {
-			String tokenId = "seat_mismatch";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1", "A-2"), 50000);
-			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
+		@DisplayName("performance/option이 다르면 다른 키를 보게 되므로 TOKEN_EXPIRED")
+		void should_throwExpired_when_performanceOptionDiffers() {
+			String tokenId = "tok";
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1", "A-3"));
+			// 다른 performanceId로 요청 -> 해당 키에 TTL이 없다고 가정
+			String wrongKey = key(999L, 1L, tokenId);
+			when(redisTemplate.getExpire(wrongKey)).thenReturn(Mono.empty());
 
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 999L, 1L, List.of("A-1"));
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
 				.isInstanceOf(PaymentException.class)
 				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
-					.isEqualTo(PaymentErrorCode.TOKEN_MISMATCH));
+					.isEqualTo(PaymentErrorCode.TOKEN_EXPIRED));
 		}
 	}
 
 	@Nested
-	@DisplayName("validateForPayment 테스트")
+	@DisplayName("validateForPayment")
 	class ValidateForPaymentTests {
 
 		@Test
-		@DisplayName("Payment가 토큰과 일치하면 payload를 반환한다")
-		void should_returnPayload_when_paymentMatchesToken() throws Exception {
+		@DisplayName("Payment.userId와 Redis userId가 일치하면 payload 반환")
+		void should_returnPayload_when_paymentMatchesToken() {
 			String tokenId = "payment_token";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
-			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ofMinutes(5));
+			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+			when(valueOperations.get(key)).thenReturn(Mono.just("100"));
 
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 100L, 10L, 1L, List.of("A-1"), 50000);
-
 			PaymentTokenPayload result = tokenValidator.validateForPayment(payment);
-
 			assertThat(result.userId()).isEqualTo(100L);
 		}
 
 		@Test
-		@DisplayName("userId가 다르면 TOKEN_MISMATCH 에러 발생")
-		void should_throwTokenMismatch_when_userIdDiffers() throws Exception {
+		@DisplayName("Payment.userId와 Redis userId가 다르면 TOKEN_MISMATCH")
+		void should_throwTokenMismatch_when_userIdDiffers() {
 			String tokenId = "user_mismatch";
-			PaymentTokenPayload payload = new PaymentTokenPayload(100L, 10L, 1L, List.of("A-1"), 50000);
-			setupValidToken(tokenId, payload, Duration.ofMinutes(5));
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ofMinutes(5));
+			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+			when(valueOperations.get(key)).thenReturn(Mono.just("100"));
 
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 999L, 10L, 1L, List.of("A-1"), 50000);
 
@@ -162,10 +160,11 @@ class RedisTokenValidationTests {
 		}
 
 		@Test
-		@DisplayName("confirm 시 토큰이 만료되었으면 TOKEN_EXPIRED 에러 발생")
-		void should_throwTokenExpired_when_tokenExpiredOnConfirm() {
+		@DisplayName("TTL이 없으면 TOKEN_EXPIRED")
+		void should_throwTokenExpired_when_ttlMissing() {
 			String tokenId = "expired_confirm";
-			setupExpiredToken(tokenId);
+			String key = key(10L, 1L, tokenId);
+			when(redisTemplate.getExpire(key)).thenReturn(Mono.empty());
 
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 100L, 10L, 1L, List.of("A-1"), 50000);
 
@@ -177,47 +176,39 @@ class RedisTokenValidationTests {
 	}
 
 	@Nested
-	@DisplayName("resolveExpiresAt 테스트")
+	@DisplayName("resolveExpiresAt")
 	class ResolveExpiresAtTests {
 
 		@Test
-		@DisplayName("유효한 토큰이면 만료 시간을 반환한다")
+		@DisplayName("TTL이 있으면 now+ttl 반환")
 		void should_returnExpiresAt_when_tokenValid() {
 			String tokenId = "valid";
-			when(redisTemplate.getExpire(TOKEN_PREFIX + tokenId))
-				.thenReturn(Mono.just(Duration.ofMinutes(5)));
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ofMinutes(5));
 
-			Instant now = Instant.now();
-			Instant expiresAt = tokenValidator.resolveExpiresAt(tokenId, now);
+			Instant now = Instant.parse("2026-01-20T10:00:00Z");
+			Instant expiresAt = tokenValidator.resolveExpiresAt(10L, 1L, tokenId, now);
 
-			assertThat(expiresAt).isAfter(now);
-			assertThat(expiresAt).isBefore(now.plus(Duration.ofMinutes(6)));
+			assertThat(expiresAt).isEqualTo(now.plus(Duration.ofMinutes(5)));
 		}
 
 		@Test
-		@DisplayName("토큰이 만료되었으면 null을 반환한다")
+		@DisplayName("TTL이 없으면 null")
 		void should_returnNull_when_tokenExpired() {
 			String tokenId = "expired";
-			when(redisTemplate.getExpire(TOKEN_PREFIX + tokenId))
-				.thenReturn(Mono.empty());
+			String key = key(10L, 1L, tokenId);
+			when(redisTemplate.getExpire(key)).thenReturn(Mono.empty());
 
-			Instant expiresAt = tokenValidator.resolveExpiresAt(tokenId, Instant.now());
-
+			Instant expiresAt = tokenValidator.resolveExpiresAt(10L, 1L, tokenId, Instant.now());
 			assertThat(expiresAt).isNull();
 		}
 	}
 
-	private void setupValidToken(String tokenId, PaymentTokenPayload payload, Duration ttl) throws Exception {
-		String json = objectMapper.writeValueAsString(payload);
-		when(redisTemplate.getExpire(TOKEN_PREFIX + tokenId))
-			.thenReturn(Mono.just(ttl));
-		when(redisTemplate.opsForValue()).thenReturn(valueOperations);
-		when(valueOperations.get(TOKEN_PREFIX + tokenId))
-			.thenReturn(Mono.just(json));
+	private static String key(Long performanceId, Long optionId, String tokenId) {
+		return "performance:%d:option:%d:queueToken:%s".formatted(performanceId, optionId, tokenId);
 	}
 
-	private void setupExpiredToken(String tokenId) {
-		when(redisTemplate.getExpire(TOKEN_PREFIX + tokenId))
-			.thenReturn(Mono.empty());
+	private void setupTtl(String key, Duration ttl) {
+		when(redisTemplate.getExpire(key)).thenReturn(Mono.just(ttl));
 	}
 }

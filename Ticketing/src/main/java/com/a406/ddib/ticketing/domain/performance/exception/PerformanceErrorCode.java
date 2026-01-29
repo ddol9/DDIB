@@ -7,7 +7,8 @@ import lombok.RequiredArgsConstructor;
 @Getter
 @RequiredArgsConstructor
 public enum PerformanceErrorCode implements ErrorCode {
-    PERFORMANCE_NOT_FOUND("P1001", "공연을 찾을 수 없습니다.", 404);
+    PERFORMANCE_NOT_FOUND("P1001", "공연을 찾을 수 없습니다.", 404),
+    VENUE_NOT_FOUND("P1002", "장소를 찾을 수 없습니다.", 404);
 
     private final String code;
     private final String message;

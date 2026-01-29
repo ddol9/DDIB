@@ -13,18 +13,27 @@ import java.util.Set;
  */
 public interface SeatStore {
 
-    // ==================== 설정 조회 ====================
+    // ==================== QueueToken TTL 조회 ====================
 
-    int getLockTtlSeconds();
+    /**
+     * 사용자의 queueToken 남은 TTL 조회 (초 단위)
+     * @return TTL 초, 키가 없으면 -2, 만료가 없으면 -1
+     */
+    long getQueueTokenTtl(Long userId, Long performanceId, Long optionId);
 
-    // ==================== Queue Token Operations ====================
+    // ==================== Queue Token Operations (대기열 서버에서 저장, RealTime은 조회만) ====================
 
-    void saveToken(Long performanceId, Long optionId, String tokenId, Long userId, int ttlSeconds);
-
+    /**
+     * 토큰 조회 (대기열 서버가 저장한 JSON 형식 파싱)
+     * 키: performance:{id}:option:{id}:queueToken:{tokenId}
+     * 값: {"userId":1,"createdAt":...}
+     */
     Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId);
 
-    void deleteToken(Long performanceId, Long optionId, String tokenId);
-
+    /**
+     * 유저의 토큰ID 조회
+     * 키: user:{userId}:performance:{id}:option:{id}:queueToken
+     */
     Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId);
 
     // ==================== Seat Lock Operations ====================
@@ -38,8 +47,6 @@ public interface SeatStore {
     Optional<Long> getSeatLockHolder(Long performanceId, Long optionId, Long seatId);
 
     boolean isSeatLocked(Long performanceId, Long optionId, Long seatId);
-
-    long getSeatLockTtl(Long performanceId, Long optionId, Long seatId);
 
     // ==================== Occupied Seats Operations ====================
 
@@ -64,4 +71,17 @@ public interface SeatStore {
     Set<Long> getSoldSeats(Long performanceId, Long optionId);
 
     boolean isSold(Long performanceId, Long optionId, Long seatId);
+
+    // ==================== User Seat Operations ====================
+
+    /**
+     * 특정 유저가 점유한 좌석 목록 조회 (occupied:seats 순회하며 holder 확인)
+     */
+    Set<Long> getMyLockedSeats(Long userId, Long performanceId, Long optionId);
+
+    /**
+     * 특정 유저의 모든 좌석 강제 해제 (queueToken 만료 시 사용)
+     * @return 해제된 좌석 ID 목록
+     */
+    Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId);
 }

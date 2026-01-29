@@ -2,7 +2,10 @@ package com.a406.ddib.realtime.domain.seat.event;
 
 import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
 import com.a406.ddib.realtime.domain.seat.dto.message.SeatExpiredMessage;
+import com.a406.ddib.realtime.domain.seat.dto.message.TokenExpiredMessage;
+import com.a406.ddib.realtime.domain.seat.repository.SeatRedisKey;
 import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
+import com.a406.ddib.realtime.domain.seat.service.BroadcastService;
 import com.a406.ddib.realtime.global.util.TimeUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.connection.Message;
@@ -10,87 +13,72 @@ import org.springframework.data.redis.listener.KeyExpirationEventMessageListener
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.stereotype.Component;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 @Slf4j
 @Component
 public class SeatLockExpirationListener extends KeyExpirationEventMessageListener {
 
-    private static final String LOCK_KEY_MARKER = ":seat:lock:";
-
     private final SeatStore seatStore;
     private final RedisEventPublisher redisEventPublisher;
+    private final BroadcastService broadcastService;
 
     public SeatLockExpirationListener(RedisMessageListenerContainer listenerContainer,
                                       SeatStore seatStore,
-                                      RedisEventPublisher redisEventPublisher) {
+                                      RedisEventPublisher redisEventPublisher,
+                                      BroadcastService broadcastService) {
         super(listenerContainer);
         this.seatStore = seatStore;
         this.redisEventPublisher = redisEventPublisher;
+        this.broadcastService = broadcastService;
     }
 
     @Override
     public void onMessage(Message message, byte[] pattern) {
         String expiredKey = message.toString();
-        if (!expiredKey.contains(LOCK_KEY_MARKER)) {
+
+        // user:{userId}:performance:{id}:option:{id}:queueToken 만료 감지
+        if (SeatRedisKey.isUserQueueTokenKey(expiredKey)) {
+            handleUserQueueTokenExpired(expiredKey);
+        }
+    }
+
+    /**
+     * user:queueToken 만료 처리 - 모든 좌석 강제 해제 + TOKEN_EXPIRED 메시지 전송
+     * 키 형식: user:{userId}:performance:{id}:option:{id}:queueToken
+     */
+    private void handleUserQueueTokenExpired(String expiredKey) {
+        SeatRedisKey.ParsedUserQueueTokenKey parsed = SeatRedisKey.parseUserQueueTokenKey(expiredKey)
+                .orElse(null);
+
+        if (parsed == null) {
             return;
         }
 
-        SeatKeyParts parts = parseSeatLockKey(expiredKey);
-        if (parts == null) {
-            return;
-        }
+        Long userId = parsed.getUserId();
+        Long performanceId = parsed.getPerformanceId();
+        Long optionId = parsed.getOptionId();
 
-        if (!seatStore.isOccupied(parts.performanceId, parts.optionId, parts.seatId)) {
-            return;
-        }
-
-        if (seatStore.isSold(parts.performanceId, parts.optionId, parts.seatId)) {
-            return;
-        }
-
-        seatStore.removeOccupiedSeat(parts.performanceId, parts.optionId, parts.seatId);
-
+        // 해당 유저의 모든 좌석 강제 해제
+        Set<Long> releasedSeats = seatStore.forceReleaseAllSeatsForUser(userId, performanceId, optionId);
         String timestamp = TimeUtils.nowIsoString();
-        SeatExpiredMessage messageBody = SeatExpiredMessage.of(
-                parts.performanceId, parts.optionId, List.of(parts.seatId), timestamp);
-        // Redis Pub/Sub로 발행 (모든 서버에 전파)
-        redisEventPublisher.publishToRoom(
-                SeatBroadcastEvent.EventType.SEAT_EXPIRED,
-                parts.performanceId, parts.optionId, messageBody);
 
-        log.info("Seat lock expired: performanceId={}, optionId={}, seatId={}",
-                parts.performanceId, parts.optionId, parts.seatId);
-    }
+        if (!releasedSeats.isEmpty()) {
+            SeatExpiredMessage seatExpiredMessage = SeatExpiredMessage.of(
+                    new ArrayList<>(releasedSeats), timestamp);
 
-    private SeatKeyParts parseSeatLockKey(String key) {
-        String[] parts = key.split(":");
-        if (parts.length != 7) {
-            return null;
+            redisEventPublisher.publishToRoom(
+                    SeatBroadcastEvent.EventType.SEAT_EXPIRED,
+                    performanceId, optionId, seatExpiredMessage);
         }
-        if (!"performance".equals(parts[0]) || !"option".equals(parts[2])
-                || !"seat".equals(parts[4]) || !"lock".equals(parts[5])) {
-            return null;
-        }
-        try {
-            Long performanceId = Long.parseLong(parts[1]);
-            Long optionId = Long.parseLong(parts[3]);
-            Long seatId = Long.parseLong(parts[6]);
-            return new SeatKeyParts(performanceId, optionId, seatId);
-        } catch (NumberFormatException e) {
-            return null;
-        }
-    }
 
-    private static class SeatKeyParts {
-        private final Long performanceId;
-        private final Long optionId;
-        private final Long seatId;
+        // TOKEN_EXPIRED 사용자에게 전송 (대기열 이동 유도)
+        TokenExpiredMessage tokenExpiredMessage = TokenExpiredMessage.of(performanceId, optionId, timestamp);
+        broadcastService.sendToUser(userId, tokenExpiredMessage);
 
-        private SeatKeyParts(Long performanceId, Long optionId, Long seatId) {
-            this.performanceId = performanceId;
-            this.optionId = optionId;
-            this.seatId = seatId;
-        }
+        log.info("UserQueueToken expired: userId={}, performanceId={}, optionId={}, releasedSeats={}",
+                userId, performanceId, optionId, releasedSeats);
     }
 }

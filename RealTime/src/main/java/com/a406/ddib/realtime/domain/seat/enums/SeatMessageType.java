@@ -10,7 +10,8 @@ public enum SeatMessageType {
     SEAT_LOCKED("SEAT_LOCKED"),
     SEAT_RELEASED("SEAT_RELEASED"),
     SEAT_EXPIRED("SEAT_EXPIRED"),
-    SEAT_SOLD("SEAT_SOLD");
+    SEAT_SOLD("SEAT_SOLD"),
+    TOKEN_EXPIRED("TOKEN_EXPIRED");
 
     private final String value;
 }

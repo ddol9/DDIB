@@ -43,7 +43,7 @@ public class PaymentPrepareService {
 			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
 		}
 		PaymentTokenPayload payload = paymentTokenValidator.validateForPrepare(request);
-		int amount = paymentAmountCalculator.calculateAmount(payload, seatIds);
+		int amount = paymentAmountCalculator.calculateAmount(seatIds);
 
 		return paymentRepository.findByTokenId(request.tokenId())
 			.map(payment -> {
@@ -78,7 +78,12 @@ public class PaymentPrepareService {
 	private PaymentPrepareResponse buildResponse(Payment payment, Long userId, List<String> seatIds) {
 		String orderName = "티켓 " + seatIds.size() + "매";
 		String customerKey = "user-" + userId;
-		Instant expiresAt = paymentTokenValidator.resolveExpiresAt(payment.getTokenId(), Instant.now(clock));
+		Instant expiresAt = paymentTokenValidator.resolveExpiresAt(
+			payment.getPerformanceId(),
+			payment.getOptionId(),
+			payment.getTokenId(),
+			Instant.now(clock)
+		);
 		return new PaymentPrepareResponse(
 			payment.getOrderId(),
 			payment.getAmount(),

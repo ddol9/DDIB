@@ -15,16 +15,12 @@ import java.util.List;
 public class SeatLockedMessage {
 
     private SeatMessageType type;
-    private Long performanceId;
-    private Long optionId;
     private List<Long> seatIds;
     private String timestamp;
 
-    public static SeatLockedMessage of(Long performanceId, Long optionId, List<Long> seatIds, String timestamp) {
+    public static SeatLockedMessage of(List<Long> seatIds, String timestamp) {
         return SeatLockedMessage.builder()
                 .type(SeatMessageType.SEAT_LOCKED)
-                .performanceId(performanceId)
-                .optionId(optionId)
                 .seatIds(seatIds)
                 .timestamp(timestamp)
                 .build();

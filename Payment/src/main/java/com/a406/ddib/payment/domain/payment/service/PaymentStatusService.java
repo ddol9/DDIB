@@ -25,7 +25,12 @@ public class PaymentStatusService {
 			.orElseThrow(() -> new PaymentException(PaymentErrorCode.ORDER_NOT_FOUND));
 		return PaymentStatusResponse.from(
 			payment,
-			paymentTokenValidator.resolveExpiresAt(payment.getTokenId(), Instant.now(clock))
+			paymentTokenValidator.resolveExpiresAt(
+				payment.getPerformanceId(),
+				payment.getOptionId(),
+				payment.getTokenId(),
+				Instant.now(clock)
+			)
 		);
 	}
 }
