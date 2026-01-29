@@ -3,7 +3,7 @@ server:
 
 spring:
   application:
-    name: realtime-service
+    name: realtime
   data:
     redis:
       host: ${REALTIME_REDIS_HOST:localhost}
@@ -11,9 +11,6 @@ spring:
       # notify-keyspace-events는 RedisConfig에서 자동 설정됨 (Ex)
       # - E: Keyevent events (expired, del, etc)
       # - x: Expired events
-realtime:
-  seat:
-    lock-ttl-seconds: 10  # 테스트용 (운영: 300)
 springdoc:
   api-docs:
     path: /api/realtime/v3/api-docs
