@@ -17,13 +17,17 @@ spring:
     username: ${TICKETING_DB_USERNAME:root}
     password: ${TICKETING_DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
-
   data:
     redis:
       host: ${TICKETING_REDIS_HOST:localhost}
       port: ${TICKETING_REDIS_PORT:6379}
       refresh: auth:refresh:{userId}
       blacklist: auth:blacklist:{tokenId}
+  kafka:
+    bootstrap-servers: ${TICKETING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.apache.kafka.common.serialization.StringSerializer
 
 server:
   port: ${TICKETING_SERVER_PORT:8082}
