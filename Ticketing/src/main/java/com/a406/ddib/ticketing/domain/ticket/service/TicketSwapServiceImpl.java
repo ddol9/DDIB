@@ -4,6 +4,7 @@ import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapReason;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapRequest;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapResponse;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
+import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
@@ -21,9 +22,6 @@ import org.springframework.transaction.annotation.Transactional;
 // 두 장의 티켓을 동시에 잠그고, 검증한 뒤, 주인을 맞바꾸는 원자적 작업
 public class TicketSwapServiceImpl implements TicketSwapService {
 
-    // 교환 가능한 티켓 상태
-    private static final String STATUS_ISSUED = "ISSUED";
-
     private final TicketRepository ticketRepository;
 
     @Override
@@ -35,10 +33,11 @@ public class TicketSwapServiceImpl implements TicketSwapService {
 
         // 자기 자신과 교환하려는 경우 방어
         if (request.getTicketIdA().equals(request.getTicketIdB())) {
+            TicketSwapReason reason = TicketSwapReason.ALREADY_TRADED;
             TicketSwapResponse response = TicketSwapResponse.rejected(
-                    TicketSwapReason.ALREADY_TRADED, "동일 티켓으로는 교환 불가"
+                    reason, "동일 티켓으로는 교환 불가"
             );
-            logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+            logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
             return response;
         }
 
@@ -53,10 +52,11 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             List<Ticket> lockedTickets = ticketRepository.findAllByIdForUpdate(sortedIds);
 
             if (lockedTickets.size() != 2) {
+                TicketSwapReason reason = TicketSwapReason.STATE_INVALID;
                 TicketSwapResponse response = TicketSwapResponse.rejected(
-                        TicketSwapReason.STATE_INVALID, "티켓을 찾을 수 없어 교환 불가"
+                        reason, "티켓을 찾을 수 없어 교환 불가"
                 );
-                logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+                logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
                 return response;
             }
 
@@ -70,39 +70,43 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                     .orElse(null);
 
             if (ticketA == null || ticketB == null) {
+                TicketSwapReason reason = TicketSwapReason.STATE_INVALID;
                 TicketSwapResponse response = TicketSwapResponse.rejected(
-                        TicketSwapReason.STATE_INVALID, "티켓을 찾을 수 없어 교환 불가"
+                        reason, "티켓을 찾을 수 없어 교환 불가"
                 );
-                // 실패 로그 기록
-                logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+                logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
                 return response;
             }
 
-            if (!STATUS_ISSUED.equals(ticketA.getStatus()) || !STATUS_ISSUED.equals(ticketB.getStatus())) {
-                TicketSwapResponse response = TicketSwapResponse.rejected(TicketSwapReason.STATE_INVALID);
-                logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+            if (ticketA.getStatus() != TicketStatus.ISSUED || ticketB.getStatus() != TicketStatus.ISSUED) {
+                TicketSwapReason reason = TicketSwapReason.STATE_INVALID;
+                TicketSwapResponse response = TicketSwapResponse.rejected(reason);
+                logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
                 return response;
             }
 
             if (!ticketA.getPrice().equals(ticketB.getPrice())) {
-                TicketSwapResponse response = TicketSwapResponse.rejected(TicketSwapReason.PRICE_MISMATCH);
-                logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+                TicketSwapReason reason = TicketSwapReason.PRICE_MISMATCH;
+                TicketSwapResponse response = TicketSwapResponse.rejected(reason);
+                logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
                 return response;
             }
 
             if (!ticketA.getPerformanceId().equals(ticketB.getPerformanceId())) {
+                TicketSwapReason reason = TicketSwapReason.STATE_INVALID;
                 TicketSwapResponse response = TicketSwapResponse.rejected(
-                        TicketSwapReason.STATE_INVALID, "공연 불일치로 교환 불가"
+                        reason, "공연 불일치로 교환 불가"
                 );
-                logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+                logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
                 return response;
             }
 
             if (!ticketA.getPerformanceOptionId().equals(ticketB.getPerformanceOptionId())) {
+                TicketSwapReason reason = TicketSwapReason.STATE_INVALID;
                 TicketSwapResponse response = TicketSwapResponse.rejected(
-                        TicketSwapReason.STATE_INVALID, "회차 불일치로 교환 불가"
+                        reason, "회차 불일치로 교환 불가"
                 );
-                logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+                logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
                 return response;
             }
 
@@ -121,18 +125,20 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             LocalDateTime swappedAt = LocalDateTime.now();
             TicketSwapResponse response = TicketSwapResponse.completed(swappedAt);
             // 성공 로그 기록
-            logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+            logSwapResult(request, response.getResult(), null, response.getSwappedAt());
             return response;
         } catch (PessimisticLockException | LockTimeoutException | PessimisticLockingFailureException ex) {
             // 예외 처리 강화
-            TicketSwapResponse response = TicketSwapResponse.rejected(TicketSwapReason.LOCK_TIMEOUT);
-            logSwapResult(request, response.getResult(), response.getReason(), response.getSwappedAt());
+            TicketSwapReason reason = TicketSwapReason.LOCK_TIMEOUT;
+            TicketSwapResponse response = TicketSwapResponse.rejected(reason);
+            logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
             return response;
         }
     }
 
     // 로그 포맷을 통일하여 ELK 스택이나 로그 파일에서 검색하기 쉽도록 만듦
-    private void logSwapResult(TicketSwapRequest request, String result, String reason, LocalDateTime swappedAt) {
+    private void logSwapResult(TicketSwapRequest request, String result, TicketSwapReason reason,
+                               LocalDateTime swappedAt) {
         log.info(
                 "ticket swap result. correlationId={}, refSwapRequestId={}, ticketIdA={}, ticketIdB={}, result={}, reason={}, swappedAt={}",
                 request.getCorrelationId(),
@@ -140,7 +146,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 request.getTicketIdA(),
                 request.getTicketIdB(),
                 result,
-                reason,
+                reason != null ? reason.name() : null,
                 swappedAt
         );
     }
