@@ -78,7 +78,12 @@ public class PaymentPrepareService {
 	private PaymentPrepareResponse buildResponse(Payment payment, Long userId, List<String> seatIds) {
 		String orderName = "티켓 " + seatIds.size() + "매";
 		String customerKey = "user-" + userId;
-		Instant expiresAt = paymentTokenValidator.resolveExpiresAt(payment.getTokenId(), Instant.now(clock));
+		Instant expiresAt = paymentTokenValidator.resolveExpiresAt(
+			payment.getPerformanceId(),
+			payment.getOptionId(),
+			payment.getTokenId(),
+			Instant.now(clock)
+		);
 		return new PaymentPrepareResponse(
 			payment.getOrderId(),
 			payment.getAmount(),

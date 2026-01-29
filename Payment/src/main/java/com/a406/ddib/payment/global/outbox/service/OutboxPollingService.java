@@ -29,7 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 
 @Slf4j
 @Service
-@ConditionalOnProperty(prefix = "outbox", name = "enabled", havingValue = "true", matchIfMissing = true)
+@ConditionalOnProperty(name = "payment.events.enabled", havingValue = "true", matchIfMissing = true)
 public class OutboxPollingService {
 
 	private static final int SEND_TIMEOUT_SECONDS = 5;

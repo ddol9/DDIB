@@ -68,7 +68,7 @@ class PaymentPrepareServiceTests {
 		Payment payment = readyPayment();
 
 		when(paymentTokenValidator.validateForPrepare(request)).thenReturn(payload);
-		when(paymentTokenValidator.resolveExpiresAt("paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
+		when(paymentTokenValidator.resolveExpiresAt(10L, 123L, "paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
 		when(paymentAmountCalculator.calculateAmount(request.seatIds())).thenReturn(120000);
 		when(paymentRepository.findByTokenId("paytok_abc123")).thenReturn(Optional.of(payment));
 
