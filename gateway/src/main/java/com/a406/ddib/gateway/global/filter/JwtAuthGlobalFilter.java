@@ -55,6 +55,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter {
             // ===== Test Page =====
             "/test-seats.html",
             "/test-seats-dev.html",
+            "/test-seats-token.html",
             // == must be deleted
             "/ws/**"
     );
