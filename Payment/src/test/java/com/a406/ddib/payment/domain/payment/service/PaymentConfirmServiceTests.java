@@ -11,7 +11,6 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
 import com.a406.ddib.payment.domain.payment.pg.PgConfirmResult;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
@@ -20,6 +19,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -118,7 +119,7 @@ class PaymentConfirmServiceTests {
 			.thenReturn(PgConfirmResult.failure("DECLINED"));
 
 		assertThatThrownBy(() -> paymentConfirmService.confirm(request))
-			.isInstanceOf(PaymentException.class)
+			.isInstanceOf(CustomException.class)
 			.hasMessage("PG 연동에 실패했습니다.");
 
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);

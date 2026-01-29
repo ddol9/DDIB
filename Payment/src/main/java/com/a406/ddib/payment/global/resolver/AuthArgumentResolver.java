@@ -1,8 +1,9 @@
-package com.a406.ddib.auth.global.resolver;
+package com.a406.ddib.payment.global.resolver;
 
 import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 
+import com.a406.ddib.payment.global.exception.CommonErrorCode;
 import org.springframework.core.MethodParameter;
 import org.springframework.stereotype.Component;
 import org.springframework.web.bind.support.WebDataBinderFactory;
@@ -10,12 +11,10 @@ import org.springframework.web.context.request.NativeWebRequest;
 import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.method.support.ModelAndViewContainer;
 
-import com.a406.ddib.auth.global.annotation.UserId;
-import com.a406.ddib.auth.global.annotation.UserName;
-import com.a406.ddib.auth.global.annotation.UserRole;
-import com.a406.ddib.auth.global.enums.Role;
-import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
+import com.a406.ddib.payment.global.annotation.UserId;
+import com.a406.ddib.payment.global.annotation.UserName;
+import com.a406.ddib.payment.global.annotation.UserRole;
+import com.a406.ddib.payment.global.exception.CustomException;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -25,7 +24,7 @@ public class AuthArgumentResolver implements HandlerMethodArgumentResolver {
     @Override
     public boolean supportsParameter(MethodParameter parameter) {
         return (parameter.hasParameterAnnotation(UserId.class) && parameter.getParameterType().equals(Long.class)) ||
-               (parameter.hasParameterAnnotation(UserRole.class) && parameter.getParameterType().equals(Role.class)) ||
+               (parameter.hasParameterAnnotation(UserRole.class) && parameter.getParameterType().equals(String.class)) ||
                (parameter.hasParameterAnnotation(UserName.class) && parameter.getParameterType().equals(String.class));
     }
 
@@ -54,19 +53,19 @@ public class AuthArgumentResolver implements HandlerMethodArgumentResolver {
         try {
             return Long.parseLong(userId);
         } catch (NumberFormatException e) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED_REQUEST);
+            throw new CustomException(CommonErrorCode.UNAUTHORIZED);
         }
     }
 
-    private Role resolveUserRole(HttpServletRequest request) {
+    private String resolveUserRole(HttpServletRequest request) {
         String roleHeader = request.getHeader("X-User-Role");
         if (roleHeader == null || roleHeader.trim().isEmpty()) {
             return null;
         }
         try {
-            return Role.valueOf(roleHeader);
+            return roleHeader;
         } catch (IllegalArgumentException e) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED_REQUEST);
+            throw new CustomException(CommonErrorCode.UNAUTHORIZED);
         }
     }
 

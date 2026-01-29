@@ -1,8 +1,10 @@
 package com.a406.ddib.payment.domain.payment.service;
 
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
+
 import java.util.List;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -19,6 +21,6 @@ public class PaymentAmountCalculator {
 		if (defaultSeatPrice > 0 && seatIds != null && !seatIds.isEmpty()) {
 			return seatIds.size() * defaultSeatPrice;
 		}
-		throw new PaymentException(PaymentErrorCode.INVALID_AMOUNT);
+		throw new CustomException(PaymentErrorCode.INVALID_AMOUNT);
 	}
 }

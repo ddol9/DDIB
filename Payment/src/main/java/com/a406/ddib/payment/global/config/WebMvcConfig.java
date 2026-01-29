@@ -8,7 +8,7 @@ import org.springframework.web.method.support.HandlerMethodArgumentResolver;
 import org.springframework.web.servlet.config.annotation.InterceptorRegistry;
 import org.springframework.web.servlet.config.annotation.WebMvcConfigurer;
 
-import com.a406.ddib.auth.global.resolver.AuthArgumentResolver;
+import com.a406.ddib.payment.global.resolver.AuthArgumentResolver;
 
 import lombok.RequiredArgsConstructor;
 

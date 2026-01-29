@@ -8,13 +8,14 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -90,10 +91,10 @@ class PaymentPrepareServiceTests {
 		);
 
 		when(paymentTokenValidator.validateForPrepare(request))
-			.thenThrow(new PaymentException(PaymentErrorCode.TOKEN_EXPIRED));
+			.thenThrow(new CustomException(PaymentErrorCode.TOKEN_EXPIRED));
 
 		assertThatThrownBy(() -> paymentPrepareService.prepare(request))
-			.isInstanceOf(PaymentException.class)
+			.isInstanceOf(CustomException.class)
 			.hasMessage("토큰이 만료되었습니다.");
 	}
 
