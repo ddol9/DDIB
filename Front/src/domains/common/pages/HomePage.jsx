@@ -114,6 +114,18 @@ export function HomePage() {
     const handleHoldStart = () => {
         clearTimers();
     };
+
+    const handlePanelClick = (index, isActive) => (event) => {
+        if (isActive) {
+            return;
+        }
+        const target = event.target;
+        if (target instanceof HTMLElement && target.closest('button')) {
+            return;
+        }
+        clearTimers();
+        flickingRef.current?.moveTo(index).catch(() => void 0);
+    };
     // 추천 공연 데이터
     const featuredShows = [
         {
@@ -218,7 +230,11 @@ export function HomePage() {
                             const thumbImage = show.thumbnailImage || show.image;
 
                             return (
-                                <div key={show.carouselKey ?? show.id} className={`home-carousel-panel ${isActive ? 'is-active' : ''}`}>
+                                <div
+                                    key={show.carouselKey ?? show.id}
+                                    className={`home-carousel-panel ${isActive ? 'is-active' : ''}`}
+                                    onClick={handlePanelClick(index, isActive)}
+                                >
                                     <div className={`home-carousel-card ${isActive ? 'is-active' : ''}`}>
                                         <img
                                             src={thumbImage}

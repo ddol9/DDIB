@@ -223,15 +223,28 @@
     overflow: hidden;
     color: #fff;
     opacity: 1;
-    transition: box-shadow 0.45s ease;
+    transition: box-shadow 0.45s ease, transform 0.35s ease;
     box-shadow: 0 4px 40px rgba(15, 23, 42, 0.12);
     z-index: 1;
+  }
+
+  .home-carousel-panel:not(.is-active) .home-carousel-card {
+    cursor: pointer;
   }
 
   .home-carousel-card.is-active {
     opacity: 1;
     box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22);
     z-index: 2;
+  }
+
+  .home-carousel-panel:not(.is-active) .home-carousel-card:hover {
+    transform: translateY(-4px);
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.18);
+  }
+
+  .home-carousel-panel:not(.is-active) .home-carousel-card:hover .home-carousel-card__bg--thumb {
+    transform: scale(1.04);
   }
 
   .home-carousel-card__bg {
