@@ -24,7 +24,10 @@ public class Ticket extends BaseTimeEntity {
     private Long id;
 
     @Column(name = "owner_user_id", nullable = false)
-    private String ownerUserId;
+    private Long ownerUserId;
+
+    @Column(name = "payment_id", nullable = false)
+    private Long paymentId;
 
     @Column(name = "status", nullable = false)
     private String status;
@@ -35,6 +38,9 @@ public class Ticket extends BaseTimeEntity {
     @Column(name = "performance_id", nullable = false)
     private Long performanceId;
 
+    @Column(name = "performance_option_id", nullable = false)
+    private Long performanceOptionId;
+
     @Column(name = "seat_id", nullable = false)
     private Long seatId;
 
@@ -42,28 +48,39 @@ public class Ticket extends BaseTimeEntity {
     private String seatType;
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Ticket(String ownerUserId, String status, Integer price, Long performanceId, Long seatId, String seatType) {
+    private Ticket(Long ownerUserId, Long paymentId, String status, Integer price,
+                   Long performanceId, Long performanceOptionId, Long seatId, String seatType) {
         this.ownerUserId = ownerUserId;
+        this.paymentId = paymentId;
         this.status = status;
         this.price = price;
         this.performanceId = performanceId;
+        this.performanceOptionId = performanceOptionId;
         this.seatId = seatId;
         this.seatType = seatType;
     }
 
-    public static Ticket create(String ownerUserId, String status, Integer price,
-                                Long performanceId, Long seatId, String seatType) {
+    public static Ticket create(Long ownerUserId, Long paymentId, String status, Integer price,
+                                Long performanceId, Long performanceOptionId, Long seatId, String seatType) {
         return Ticket.builder()
                 .ownerUserId(ownerUserId)
+                .paymentId(paymentId)
                 .status(status)
                 .price(price)
                 .performanceId(performanceId)
+                .performanceOptionId(performanceOptionId)
                 .seatId(seatId)
                 .seatType(seatType)
                 .build();
     }
 
-    public void updateOwnerUserId(String ownerUserId) {
+    // 소유자 변경 메소드
+    public void updateOwnerUserId(Long ownerUserId) {
         this.ownerUserId = ownerUserId;
+    }
+
+    // 결제 정보 변경 메소드 (교환 시 호출)
+    public void updatePaymentId(Long paymentId) {
+        this.paymentId = paymentId;
     }
 }
