@@ -7,12 +7,13 @@ import static org.mockito.Mockito.when;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.service.PaymentTokenPayload;
 import com.a406.ddib.payment.domain.payment.service.PaymentTokenValidator;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -70,8 +71,8 @@ class RedisTokenValidationTests {
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
-				.isInstanceOf(PaymentException.class)
-				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
+				.isInstanceOf(CustomException.class)
+				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
 					.isEqualTo(PaymentErrorCode.TOKEN_EXPIRED));
 		}
 
@@ -85,8 +86,8 @@ class RedisTokenValidationTests {
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
-				.isInstanceOf(PaymentException.class)
-				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
+				.isInstanceOf(CustomException.class)
+				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
 					.isEqualTo(PaymentErrorCode.TOKEN_EXPIRED));
 		}
 
@@ -102,8 +103,8 @@ class RedisTokenValidationTests {
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
-				.isInstanceOf(PaymentException.class)
-				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
+				.isInstanceOf(CustomException.class)
+				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
 					.isEqualTo(PaymentErrorCode.TOKEN_MISMATCH));
 		}
 
@@ -118,8 +119,8 @@ class RedisTokenValidationTests {
 
 			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 999L, 1L, List.of("A-1"));
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
-				.isInstanceOf(PaymentException.class)
-				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
+				.isInstanceOf(CustomException.class)
+				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
 					.isEqualTo(PaymentErrorCode.TOKEN_EXPIRED));
 		}
 	}
@@ -154,8 +155,8 @@ class RedisTokenValidationTests {
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 999L, 10L, 1L, List.of("A-1"), 50000);
 
 			assertThatThrownBy(() -> tokenValidator.validateForPayment(payment))
-				.isInstanceOf(PaymentException.class)
-				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
+				.isInstanceOf(CustomException.class)
+				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
 					.isEqualTo(PaymentErrorCode.TOKEN_MISMATCH));
 		}
 
@@ -169,8 +170,8 @@ class RedisTokenValidationTests {
 			Payment payment = Payment.createReady(tokenId, "ORDER-001", 100L, 10L, 1L, List.of("A-1"), 50000);
 
 			assertThatThrownBy(() -> tokenValidator.validateForPayment(payment))
-				.isInstanceOf(PaymentException.class)
-				.satisfies(ex -> assertThat(((PaymentException) ex).getErrorCode())
+				.isInstanceOf(CustomException.class)
+				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
 					.isEqualTo(PaymentErrorCode.TOKEN_EXPIRED));
 		}
 	}

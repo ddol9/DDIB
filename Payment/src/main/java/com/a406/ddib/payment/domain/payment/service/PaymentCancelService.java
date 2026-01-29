@@ -6,12 +6,14 @@ import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
 import com.a406.ddib.payment.domain.payment.pg.PgCancelResult;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.Instant;
+
+import com.a406.ddib.payment.global.exception.CommonErrorCode;
+import com.a406.ddib.payment.global.exception.CustomException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,7 +30,7 @@ public class PaymentCancelService {
 	@Transactional
 	public PaymentCancelResponse cancel(Long paymentId, PaymentCancelRequest request) {
 		Payment payment = paymentRepository.findById(paymentId)
-			.orElseThrow(() -> new PaymentException(PaymentErrorCode.ORDER_NOT_FOUND));
+			.orElseThrow(() -> new CustomException(PaymentErrorCode.ORDER_NOT_FOUND));
 		return cancelInternal(payment, request.reason());
 	}
 
@@ -37,10 +39,10 @@ public class PaymentCancelService {
 			return PaymentCancelResponse.from(payment, true);
 		}
 		if (payment.getStatus() != PaymentStatus.SUCCESS) {
-			throw new PaymentException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
+			throw new CustomException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
 		}
 		if (payment.getPaymentKey() == null || payment.getPaymentKey().isBlank()) {
-			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
+			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
 		}
 
 		PgCancelResult pgResult = paymentPgClient.cancel(
@@ -50,7 +52,7 @@ public class PaymentCancelService {
 		);
 
 		if (!pgResult.success()) {
-			throw new PaymentException(PaymentErrorCode.PG_ERROR);
+			throw new CustomException(PaymentErrorCode.PG_ERROR);
 		}
 
 		Instant canceledAt = pgResult.canceledAt() != null ? pgResult.canceledAt() : Instant.now(clock);

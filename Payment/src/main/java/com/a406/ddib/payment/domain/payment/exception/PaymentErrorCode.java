@@ -4,7 +4,6 @@ import com.a406.ddib.payment.global.exception.ErrorCode;
 import org.springframework.http.HttpStatus;
 
 public enum PaymentErrorCode implements ErrorCode {
-	INVALID_REQUEST("P2001", "잘못된 요청입니다.", HttpStatus.BAD_REQUEST),
 	INVALID_AMOUNT("P2002", "금액이 일치하지 않습니다.", HttpStatus.BAD_REQUEST),
 	TOKEN_MISMATCH("P2101", "토큰 정보와 요청이 일치하지 않습니다.", HttpStatus.UNAUTHORIZED),
 	ORDER_NOT_FOUND("P2201", "orderId를 찾을 수 없습니다.", HttpStatus.NOT_FOUND),
@@ -12,8 +11,7 @@ public enum PaymentErrorCode implements ErrorCode {
 	ALREADY_CONFIRMED("P2302", "이미 승인 완료되었습니다.", HttpStatus.CONFLICT),
 	PAYMENT_EXPIRED("P2401", "결제 시도가 만료되었습니다.", HttpStatus.GONE),
 	TOKEN_EXPIRED("P2402", "토큰이 만료되었습니다.", HttpStatus.GONE),
-	PG_ERROR("P2501", "PG 연동에 실패했습니다.", HttpStatus.BAD_GATEWAY),
-	INTERNAL_SERVER_ERROR("P5000", "서버 내부 오류입니다.", HttpStatus.INTERNAL_SERVER_ERROR);
+	PG_ERROR("P2501", "PG 연동에 실패했습니다.", HttpStatus.BAD_GATEWAY);
 
 	private final String code;
 	private final String message;
