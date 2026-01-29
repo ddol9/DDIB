@@ -217,6 +217,10 @@
                     <div id="connection-status" class="status disconnected">Disconnected</div>
 
                     <div class="form-group">
+                        <label>Server URL</label>
+                        <input type="text" id="serverUrl" placeholder="auto-detect" />
+                    </div>
+                    <div class="form-group">
                         <label>User ID (userId)</label>
                         <input type="number" id="userId" value="1" />
                     </div>
@@ -396,11 +400,20 @@
             }
 
             updateConnectionStatus('connecting');
-            log('info', `Connecting as userId=${userId}, performanceId=${performanceId}, optionId=${optionId}`);
+
+            // Server URL: use input value or auto-detect from current location
+            let serverUrl = document.getElementById('serverUrl').value.trim();
+            if (!serverUrl) {
+                serverUrl = window.location.origin;
+            }
+            // Remove trailing slash
+            serverUrl = serverUrl.replace(/\/$/, '');
+
+            log('info', `Connecting to ${serverUrl} as userId=${userId}, performanceId=${performanceId}, optionId=${optionId}`);
 
             // Pass performanceId, optionId as required params
             // userId is for test mode only (when no queueToken)
-            const wsUrl = `/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
+            const wsUrl = `${serverUrl}/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
             const socket = new SockJS(wsUrl);
             stompClient = Stomp.over(socket);
 
@@ -576,6 +589,9 @@
         // Initialize
         generateSeats();
         renderSeatMap();
+
+        // Auto-detect server URL on page load
+        document.getElementById('serverUrl').value = window.location.origin;
     </script>
 </body>
 </html>
