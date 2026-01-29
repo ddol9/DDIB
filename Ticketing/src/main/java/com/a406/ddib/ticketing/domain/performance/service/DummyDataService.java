@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
 import com.a406.ddib.ticketing.domain.performance.model.entity.PerformanceOption;
-import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
+import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
 import com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory;
@@ -24,7 +24,7 @@ import com.a406.ddib.ticketing.domain.performance.model.record.SeatInfo;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceOptionRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
-import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
+import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
 import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
@@ -229,11 +229,7 @@ public class DummyDataService {
 
     private void createSeats(Venue venue, String label, int start, int end) {
         for (int i = start; i <= end; i++) {
-            seatRepository.save(Seat.builder()
-                    .venue(venue)
-                    .seatLabel(label)
-                    .seatNumber(i)
-                    .build());
+            seatRepository.save(Seat.create(venue.getId(), label, i));
         }
     }
 
