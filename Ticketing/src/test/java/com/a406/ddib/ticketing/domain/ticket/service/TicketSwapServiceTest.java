@@ -8,7 +8,6 @@ import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapReason;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapRequest;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapResponse;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
-import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketHistoryRepository;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,13 +26,10 @@ class TicketSwapServiceTest {
     @Autowired
     private TicketRepository ticketRepository;
 
-    @Autowired
-    private TicketHistoryRepository ticketHistoryRepository;
-
     @Test
-    void swapCompleted_shouldSwapOwnersAndCreateHistory() {
-        Ticket ticketA = saveTicket("userA", 10000, 10L, 101L);
-        Ticket ticketB = saveTicket("userB", 10000, 10L, 102L);
+    void swapCompleted_shouldSwapOwnerAndPayment() {
+        Ticket ticketA = saveTicket(1L, 101L, 10000, 10L, 100L, 101L);
+        Ticket ticketB = saveTicket(2L, 202L, 10000, 10L, 100L, 102L);
 
         TicketSwapRequest request = new TicketSwapRequest(
                 123L, ticketA.getId(), ticketB.getId(), "swap-123"
@@ -41,22 +37,23 @@ class TicketSwapServiceTest {
 
         TicketSwapResponse response = ticketSwapService.swap(request);
 
-        assertEquals("COMPLETED", response.getStatus());
+        assertEquals("COMPLETED", response.getResult());
         assertNotNull(response.getSwappedAt());
         assertNull(response.getReason());
 
         Ticket updatedA = ticketRepository.findById(ticketA.getId()).orElseThrow();
         Ticket updatedB = ticketRepository.findById(ticketB.getId()).orElseThrow();
 
-        assertEquals("userB", updatedA.getOwnerUserId());
-        assertEquals("userA", updatedB.getOwnerUserId());
-        assertEquals(2L, ticketHistoryRepository.count());
+        assertEquals(2L, updatedA.getOwnerUserId());
+        assertEquals(1L, updatedB.getOwnerUserId());
+        assertEquals(202L, updatedA.getPaymentId());
+        assertEquals(101L, updatedB.getPaymentId());
     }
 
     @Test
-    void swapRejected_priceMismatch_shouldNotChangeOwnersOrHistory() {
-        Ticket ticketA = saveTicket("userA", 10000, 10L, 101L);
-        Ticket ticketB = saveTicket("userB", 20000, 10L, 102L);
+    void swapRejected_priceMismatch_shouldNotChangeOwnerOrPayment() {
+        Ticket ticketA = saveTicket(1L, 101L, 10000, 10L, 100L, 101L);
+        Ticket ticketB = saveTicket(2L, 202L, 20000, 10L, 100L, 102L);
 
         TicketSwapRequest request = new TicketSwapRequest(
                 124L, ticketA.getId(), ticketB.getId(), "swap-124"
@@ -64,18 +61,29 @@ class TicketSwapServiceTest {
 
         TicketSwapResponse response = ticketSwapService.swap(request);
 
-        assertEquals("REJECTED", response.getStatus());
+        assertEquals("REJECTED", response.getResult());
         assertEquals(TicketSwapReason.PRICE_MISMATCH.getCode(), response.getReason());
 
         Ticket updatedA = ticketRepository.findById(ticketA.getId()).orElseThrow();
         Ticket updatedB = ticketRepository.findById(ticketB.getId()).orElseThrow();
 
-        assertEquals("userA", updatedA.getOwnerUserId());
-        assertEquals("userB", updatedB.getOwnerUserId());
-        assertEquals(0L, ticketHistoryRepository.count());
+        assertEquals(1L, updatedA.getOwnerUserId());
+        assertEquals(2L, updatedB.getOwnerUserId());
+        assertEquals(101L, updatedA.getPaymentId());
+        assertEquals(202L, updatedB.getPaymentId());
     }
 
-    private Ticket saveTicket(String owner, int price, long performanceId, long seatId) {
-        return ticketRepository.save(Ticket.create(owner, "ISSUED", price, performanceId, seatId, "R"));
+    private Ticket saveTicket(Long owner, Long paymentId, int price, long performanceId,
+                              long performanceOptionId, long seatId) {
+        return ticketRepository.save(Ticket.create(
+                owner,
+                paymentId,
+                "ISSUED",
+                price,
+                performanceId,
+                performanceOptionId,
+                seatId,
+                "R"
+        ));
     }
 }
