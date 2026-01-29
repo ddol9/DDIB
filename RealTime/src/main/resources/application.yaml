@@ -6,8 +6,8 @@ spring:
     name: realtime-service
   data:
     redis:
-      host: ${REDIS_HOST:localhost}
-      port: ${REDIS_PORT:6379}
+      host: ${REALTIME_REDIS_HOST:localhost}
+      port: ${REALTIME_REDIS_PORT:6379}
       # notify-keyspace-events는 RedisConfig에서 자동 설정됨 (Ex)
       # - E: Keyevent events (expired, del, etc)
       # - x: Expired events
