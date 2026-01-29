@@ -14,8 +14,8 @@ import com.a406.ddib.auth.global.annotation.UserId;
 import com.a406.ddib.auth.global.annotation.UserName;
 import com.a406.ddib.auth.global.annotation.UserRole;
 import com.a406.ddib.auth.global.enums.Role;
+import com.a406.ddib.auth.global.exception.CommonErrorCode;
 import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
 
 import jakarta.servlet.http.HttpServletRequest;
 
@@ -54,7 +54,7 @@ public class AuthArgumentResolver implements HandlerMethodArgumentResolver {
         try {
             return Long.parseLong(userId);
         } catch (NumberFormatException e) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED_REQUEST);
+            throw new CustomException(CommonErrorCode.UNAUTHORIZED);
         }
     }
 
@@ -66,7 +66,7 @@ public class AuthArgumentResolver implements HandlerMethodArgumentResolver {
         try {
             return Role.valueOf(roleHeader);
         } catch (IllegalArgumentException e) {
-            throw new CustomException(ErrorCode.UNAUTHORIZED_REQUEST);
+            throw new CustomException(CommonErrorCode.UNAUTHORIZED);
         }
     }
 
