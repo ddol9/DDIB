@@ -400,7 +400,7 @@
 
             // Pass performanceId, optionId as required params
             // userId is for test mode only (when no queueToken)
-            const wsUrl = `http://localhost:8086/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
+            const wsUrl = `http://localhost:8087/ws?userId=${userId}&performanceId=${performanceId}&optionId=${optionId}`;
             const socket = new SockJS(wsUrl);
             stompClient = Stomp.over(socket);
 
