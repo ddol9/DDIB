@@ -10,23 +10,25 @@ import lombok.Getter;
 @AllArgsConstructor
 public class TicketSwapResponse {
 
-    private String status;
+    private static final String MESSAGE_COMPLETED = "교환 완료";
+
+    private String result;
     private LocalDateTime swappedAt;
     private String reason;
     private String message;
 
     public static TicketSwapResponse completed(LocalDateTime swappedAt) {
         return TicketSwapResponse.builder()
-                .status("COMPLETED")
+                .result("COMPLETED")
                 .swappedAt(swappedAt)
                 .reason(null)
-                .message("교환 완료")
+                .message(MESSAGE_COMPLETED)
                 .build();
     }
 
     public static TicketSwapResponse rejected(TicketSwapReason reason) {
         return TicketSwapResponse.builder()
-                .status("REJECTED")
+                .result("REJECTED")
                 .swappedAt(null)
                 .reason(reason.getCode())
                 .message(reason.getMessage())
@@ -35,7 +37,7 @@ public class TicketSwapResponse {
 
     public static TicketSwapResponse rejected(TicketSwapReason reason, String message) {
         return TicketSwapResponse.builder()
-                .status("REJECTED")
+                .result("REJECTED")
                 .swappedAt(null)
                 .reason(reason.getCode())
                 .message(message)
