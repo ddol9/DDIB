@@ -3,10 +3,12 @@ package com.a406.ddib.ticketing.domain.ticket.model.entity;
 import com.a406.ddib.ticketing.global.model.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Enumerated;
 import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
@@ -29,8 +31,9 @@ public class Ticket extends BaseTimeEntity {
     @Column(name = "payment_id", nullable = false)
     private Long paymentId;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private String status;
+    private TicketStatus status;
 
     @Column(name = "price", nullable = false)
     private Integer price;
@@ -48,7 +51,7 @@ public class Ticket extends BaseTimeEntity {
     private String seatType;
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Ticket(Long ownerUserId, Long paymentId, String status, Integer price,
+    private Ticket(Long ownerUserId, Long paymentId, TicketStatus status, Integer price,
                    Long performanceId, Long performanceOptionId, Long seatId, String seatType) {
         this.ownerUserId = ownerUserId;
         this.paymentId = paymentId;
@@ -60,7 +63,7 @@ public class Ticket extends BaseTimeEntity {
         this.seatType = seatType;
     }
 
-    public static Ticket create(Long ownerUserId, Long paymentId, String status, Integer price,
+    public static Ticket create(Long ownerUserId, Long paymentId, TicketStatus status, Integer price,
                                 Long performanceId, Long performanceOptionId, Long seatId, String seatType) {
         return Ticket.builder()
                 .ownerUserId(ownerUserId)
