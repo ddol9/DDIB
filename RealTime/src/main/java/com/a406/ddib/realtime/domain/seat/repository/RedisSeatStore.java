@@ -1,7 +1,6 @@
 package com.a406.ddib.realtime.domain.seat.repository;
 
 import com.a406.ddib.realtime.domain.seat.dto.TokenInfo;
-import com.a406.ddib.realtime.global.config.properties.RealtimeProperties;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
@@ -24,20 +23,18 @@ import java.util.stream.Collectors;
 public class RedisSeatStore implements SeatStore {
 
     private final StringRedisTemplate redisTemplate;
-    private final int lockTtlSeconds;
 
     // Lua Scripts
     private final DefaultRedisScript<Long> lockSeatScript;
     private final DefaultRedisScript<Long> releaseSeatScript;
     private final DefaultRedisScript<Long> deleteTokenScript;
 
-    public RedisSeatStore(StringRedisTemplate redisTemplate, RealtimeProperties realtimeProperties) {
+    public RedisSeatStore(StringRedisTemplate redisTemplate) {
         this.redisTemplate = redisTemplate;
-        this.lockTtlSeconds = realtimeProperties.getSeat().getLockTtlSeconds();
         this.lockSeatScript = createLockSeatScript();
         this.releaseSeatScript = createReleaseSeatScript();
         this.deleteTokenScript = createDeleteTokenScript();
-        log.info("RedisSeatStore initialized with lockTtlSeconds={}", lockTtlSeconds);
+        log.info("RedisSeatStore initialized");
     }
 
     /**
@@ -53,15 +50,14 @@ public class RedisSeatStore implements SeatStore {
             local soldKey = KEYS[3]
             local userId = ARGV[1]
             local seatId = ARGV[2]
-            local ttl = tonumber(ARGV[3])
 
             -- 판매 완료 체크
             if redis.call('SISMEMBER', soldKey, seatId) == 1 then
                 return -1
             end
 
-            -- Lock 시도 (SET NX EX)
-            local success = redis.call('SET', lockKey, userId, 'NX', 'EX', ttl)
+            -- Lock 시도 (SET NX)
+            local success = redis.call('SET', lockKey, userId, 'NX')
             if not success then
                 return 0
             end
@@ -150,11 +146,18 @@ public class RedisSeatStore implements SeatStore {
         return redisScript;
     }
 
-    // ==================== 설정 조회 ====================
+    // ==================== QueueToken TTL 조회 ====================
 
     @Override
-    public int getLockTtlSeconds() {
-        return lockTtlSeconds;
+    public long getQueueTokenTtl(Long userId, Long performanceId, Long optionId) {
+        // userQueueToken 키의 TTL 조회 (메인 토큰보다 60초 더 긺)
+        String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
+        Long ttl = redisTemplate.getExpire(userKey);
+        if (ttl == null || ttl < 0) {
+            return ttl != null ? ttl : -2;
+        }
+        // 버퍼(60초)를 빼서 실제 토큰 만료까지 남은 시간 반환
+        return Math.max(0, ttl - 60);
     }
 
     // ==================== Queue Token Operations ====================
@@ -263,8 +266,7 @@ public class RedisSeatStore implements SeatStore {
                 lockSeatScript,
                 Arrays.asList(lockKey, occupiedKey, soldKey),
                 String.valueOf(userId),
-                String.valueOf(seatId),
-                String.valueOf(lockTtlSeconds)
+                String.valueOf(seatId)
         );
 
         if (result == null) {
@@ -314,13 +316,6 @@ public class RedisSeatStore implements SeatStore {
     public boolean isSeatLocked(Long performanceId, Long optionId, Long seatId) {
         String key = SeatRedisKey.seatLock(performanceId, optionId, seatId);
         return Boolean.TRUE.equals(redisTemplate.hasKey(key));
-    }
-
-    @Override
-    public long getSeatLockTtl(Long performanceId, Long optionId, Long seatId) {
-        String key = SeatRedisKey.seatLock(performanceId, optionId, seatId);
-        Long ttl = redisTemplate.getExpire(key);
-        return ttl != null ? ttl : -1;
     }
 
     // ==================== Occupied Seats Operations ====================

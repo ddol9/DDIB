@@ -13,9 +13,13 @@ import java.util.Set;
  */
 public interface SeatStore {
 
-    // ==================== 설정 조회 ====================
+    // ==================== QueueToken TTL 조회 ====================
 
-    int getLockTtlSeconds();
+    /**
+     * 사용자의 queueToken 남은 TTL 조회 (초 단위)
+     * @return TTL 초, 키가 없으면 -2, 만료가 없으면 -1
+     */
+    long getQueueTokenTtl(Long userId, Long performanceId, Long optionId);
 
     // ==================== Queue Token Operations ====================
 
@@ -46,8 +50,6 @@ public interface SeatStore {
     Optional<Long> getSeatLockHolder(Long performanceId, Long optionId, Long seatId);
 
     boolean isSeatLocked(Long performanceId, Long optionId, Long seatId);
-
-    long getSeatLockTtl(Long performanceId, Long optionId, Long seatId);
 
     // ==================== Occupied Seats Operations ====================
 

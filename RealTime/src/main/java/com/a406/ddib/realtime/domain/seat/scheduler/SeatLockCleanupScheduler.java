@@ -126,7 +126,7 @@ public class SeatLockCleanupScheduler {
                 // 만료 이벤트 브로드캐스트 (분산 환경 지원)
                 String timestamp = TimeUtils.nowIsoString();
                 SeatExpiredMessage message = SeatExpiredMessage.of(
-                        performanceId, optionId, expiredSeats, timestamp);
+                        expiredSeats, timestamp);
                 redisEventPublisher.publishToRoom(
                         SeatBroadcastEvent.EventType.SEAT_EXPIRED,
                         performanceId, optionId, message);
