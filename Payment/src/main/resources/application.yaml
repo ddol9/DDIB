@@ -35,7 +35,6 @@ toss:
   secret-key: ${TOSS_SECRET_KEY}
 
 outbox:
-  enabled: ${OUTBOX_ENABLED:true}
   polling-interval-ms: ${OUTBOX_POLLING_INTERVAL_MS:1000}
   batch-size: ${OUTBOX_BATCH_SIZE:100}
   max-retry-count: ${OUTBOX_MAX_RETRY_COUNT:5}
