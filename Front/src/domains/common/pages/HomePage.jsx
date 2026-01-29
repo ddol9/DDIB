@@ -12,7 +12,7 @@ export function HomePage() {
     const [activeBannerIndex, setActiveBannerIndex] = useState(0);
     const [isRestoring, setIsRestoring] = useState(false);
     const [minCarouselItems, setMinCarouselItems] = useState(6);
-    const [carouselAlign, setCarouselAlign] = useState("center");
+    const [carouselAlign, setCarouselAlign] = useState({ panel: "prev", camera: "center" });
     const flickingRef = useRef(null);
     const nextTimerRef = useRef(null);
     const isRestoringRef = useRef(false);
@@ -46,17 +46,30 @@ export function HomePage() {
         // Calculate alignment to match max-w-[1200px] px-6
         // Use clientWidth to exclude scrollbar width, matching CSS margin: 0 auto behavior
         const viewportWidth = document.body.clientWidth;
-        const containerMaxWidth = 1200;
-        const containerPadding = 24; // px-6
+        // Align the active (wide) card as the second visible item from the viewport's left edge.
+        const shell = document.querySelector('.home-carousel-shell');
+        const inactivePanel = shell?.querySelector('.home-carousel-panel:not(.is-active)');
+        const paddingSource = inactivePanel ?? shell?.querySelector('.home-carousel-panel');
+        const cssPanelWidth = shell
+            ? parseFloat(getComputedStyle(shell).getPropertyValue('--carousel-panel-width'))
+            : Number.NaN;
+        const measuredPanelWidth = inactivePanel?.getBoundingClientRect().width ?? Number.NaN;
+        const panelPadding = paddingSource
+            ? (parseFloat(getComputedStyle(paddingSource).paddingLeft) + parseFloat(getComputedStyle(paddingSource).paddingRight))
+            : 24;
+        const fallbackPanelWidth = Number.isFinite(cssPanelWidth) && cssPanelWidth > 0
+            ? cssPanelWidth + panelPadding
+            : BASE_PANEL_WIDTH;
+        const panelWidth = Number.isFinite(measuredPanelWidth) && measuredPanelWidth > 0
+            ? measuredPanelWidth
+            : fallbackPanelWidth;
 
-        // Calculate the left offset of the content container
-        const containerMargin = Math.max(0, (viewportWidth - containerMaxWidth) / 2);
-        const alignPosition = containerMargin + containerPadding;
+        const alignPosition = panelWidth;
 
-        setCarouselAlign(`${alignPosition}px`);
+        setCarouselAlign({ panel: "prev", camera: alignPosition });
 
         // Update min panels logic
-        const effectiveWidth = BASE_PANEL_WIDTH;
+        const effectiveWidth = panelWidth;
         const needed = Math.ceil((viewportWidth + PANEL_EXPAND) / effectiveWidth) + 3;
         setMinCarouselItems(Math.max(8, needed));
     };
