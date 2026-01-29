@@ -8,11 +8,11 @@ import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
 import com.a406.ddib.payment.domain.payment.event.PaymentInvalidatedReason;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
+import com.a406.ddib.payment.domain.payment.pg.PgConfirmResult;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
+import com.a406.ddib.payment.global.exception.CustomException;
 import java.time.Clock;
 import java.time.Instant;
-
-import com.a406.ddib.payment.global.exception.CustomException;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -60,16 +60,16 @@ public class PaymentConfirmService {
 			throw exception;
 		}
 
-//		PgConfirmResult pgResult = paymentPgClient.confirm(paymentKey, payment.getOrderId(), payment.getAmount());
-//		if (!pgResult.success()) {
-//			payment.markFailed(pgResult.errorMessage(), now);
-//			paymentRepository.save(payment);
-//			paymentEventPublisher.publishPaymentFailed(payment, pgResult.errorMessage());
-//			throw new CustomException(PaymentErrorCode.PG_ERROR);
-//		}
-//
-//		Instant approvedAt = pgResult.approvedAt() != null ? pgResult.approvedAt() : now;
-//		payment.markSuccess(paymentKey, pgResult.method(), approvedAt);
+		PgConfirmResult pgResult = paymentPgClient.confirm(paymentKey, payment.getOrderId(), payment.getAmount());
+		if (!pgResult.success()) {
+			payment.markFailed(pgResult.errorMessage(), now);
+			paymentRepository.save(payment);
+			paymentEventPublisher.publishPaymentFailed(payment, pgResult.errorMessage());
+			throw new CustomException(PaymentErrorCode.PG_ERROR);
+		}
+
+		Instant approvedAt = pgResult.approvedAt() != null ? pgResult.approvedAt() : now;
+		payment.markSuccess(paymentKey, pgResult.method(), approvedAt);
 		Payment saved = paymentRepository.save(payment);
 		paymentEventPublisher.publishPaymentSucceeded(saved);
 		return PaymentConfirmResponse.from(saved, false);
