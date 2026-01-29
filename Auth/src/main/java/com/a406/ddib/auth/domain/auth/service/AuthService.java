@@ -21,8 +21,9 @@ import com.a406.ddib.auth.domain.auth.repository.UserRepository;
 import com.a406.ddib.auth.global.config.properties.JwtProperties;
 import com.a406.ddib.auth.global.enums.JwtTokenType;
 import com.a406.ddib.auth.global.enums.Role;
+import com.a406.ddib.auth.domain.auth.exception.AuthErrorCode;
+import com.a406.ddib.auth.domain.auth.exception.UserErrorCode;
 import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
 import com.a406.ddib.auth.global.jwt.JwtPayload;
 import com.a406.ddib.auth.global.jwt.JwtTokenPair;
 import com.a406.ddib.auth.global.jwt.JwtTokenProvider;
@@ -55,7 +56,7 @@ public class AuthService {
             GoogleProfile profile = googleClient.fetchProfile(code);
             user = getOrCreateUser("google", profile.sub(), profile.name());
         } else {
-            throw new CustomException(ErrorCode.INVALID_PROVIDER);
+            throw new CustomException(AuthErrorCode.INVALID_PROVIDER);
         }
 
         JwtTokenPair tokenPair = jwtTokenProvider.generateTokenPair(user.getUserId(), user.getName(), user.getRole());
@@ -69,12 +70,12 @@ public class AuthService {
         JwtPayload payload = jwtTokenProvider.parseToken(refreshToken);
 
         if (payload.tokenType() != JwtTokenType.REFRESH) {
-            throw new CustomException(ErrorCode.INVALID_TOKEN);
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
         }
 
         String storedRefreshToken = tokenStore.getRefreshToken(payload.userId());
         if (storedRefreshToken == null || !storedRefreshToken.equals(refreshToken)) {
-            throw new CustomException(ErrorCode.REFRESH_TOKEN_NOT_FOUND);
+            throw new CustomException(AuthErrorCode.REFRESH_TOKEN_NOT_FOUND);
         }
 
         UserVO user = getByUserId(payload.userId());
@@ -90,7 +91,7 @@ public class AuthService {
         } else if ("google".equalsIgnoreCase(provider)) {
             return googleClient.getLoginUrl();
         } else {
-            throw new CustomException(ErrorCode.INVALID_PROVIDER);
+            throw new CustomException(AuthErrorCode.INVALID_PROVIDER);
         }
     }
 
@@ -129,6 +130,6 @@ public class AuthService {
     private UserVO getByUserId(Long userId) {
         return userRepository.findById(userId)
                 .map(UserVO::from)
-                .orElseThrow(() -> new CustomException(ErrorCode.USER_NOT_FOUND));
+                .orElseThrow(() -> new CustomException(UserErrorCode.USER_NOT_FOUND));
     }
 }

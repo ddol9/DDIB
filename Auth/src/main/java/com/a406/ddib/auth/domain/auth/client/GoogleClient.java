@@ -16,8 +16,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import com.a406.ddib.auth.domain.auth.client.dto.GoogleProfile;
 import com.a406.ddib.auth.domain.auth.dto.GoogleUserResponse;
 import com.a406.ddib.auth.global.config.properties.GoogleProperties;
+import com.a406.ddib.auth.domain.auth.exception.AuthErrorCode;
 import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
 
 import reactor.core.publisher.Mono;
 
@@ -71,7 +71,7 @@ public class GoogleClient {
                             return response.bodyToMono(String.class)
                                     .flatMap(body -> {
                                         log.error("Google token error - status: {}, body: {}", response.statusCode(), body);
-                                        return Mono.error(new CustomException(ErrorCode.GOOGLE_COMMUNICATION_ERROR));
+                                        return Mono.error(new CustomException(AuthErrorCode.GOOGLE_COMMUNICATION_ERROR));
                                     });
                         }
                         return response.bodyToMono(LoginTokenResponse.class);
@@ -79,7 +79,7 @@ public class GoogleClient {
                     .block();
         } catch (Exception ex) {
             log.error("Failed to exchange Google token", ex);
-            throw new CustomException(ErrorCode.GOOGLE_COMMUNICATION_ERROR);
+            throw new CustomException(AuthErrorCode.GOOGLE_COMMUNICATION_ERROR);
         }
     }
 
@@ -96,7 +96,7 @@ public class GoogleClient {
                             return response.bodyToMono(String.class)
                                     .flatMap(body -> {
                                         log.error("Google profile error - status: {}, body: {}", response.statusCode(), body);
-                                        return Mono.error(new CustomException(ErrorCode.GOOGLE_COMMUNICATION_ERROR));
+                                        return Mono.error(new CustomException(AuthErrorCode.GOOGLE_COMMUNICATION_ERROR));
                                     });
                         }
                         return response.bodyToMono(GoogleUserResponse.class);
@@ -104,7 +104,7 @@ public class GoogleClient {
                     .block();
         } catch (Exception ex) {
             log.error("Failed to fetch Google profile", ex);
-            throw new CustomException(ErrorCode.GOOGLE_COMMUNICATION_ERROR);
+            throw new CustomException(AuthErrorCode.GOOGLE_COMMUNICATION_ERROR);
         }
     }
     public String getLoginUrl() {

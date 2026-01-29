@@ -18,8 +18,8 @@ import org.springframework.web.reactive.function.client.WebClient;
 import com.a406.ddib.auth.domain.auth.client.dto.KakaoProfile;
 import com.a406.ddib.auth.domain.auth.dto.KakaoUserResponse;
 import com.a406.ddib.auth.global.config.properties.KakaoProperties;
+import com.a406.ddib.auth.domain.auth.exception.AuthErrorCode;
 import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
 
 import reactor.core.publisher.Mono;
 
@@ -89,7 +89,7 @@ public class KakaoClient {
                                     .defaultIfEmpty("")
                                     .flatMap(body -> {
                                         log.error("Kakao token error - status: {}, body: {}", status.value(), body);
-                                        return Mono.<LoginTokenResponse>error(new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR));
+                                        return Mono.<LoginTokenResponse>error(new CustomException(AuthErrorCode.KAKAO_COMMUNICATION_ERROR));
                                     });
                         }
                         return response.bodyToMono(LoginTokenResponse.class);
@@ -97,10 +97,10 @@ public class KakaoClient {
                     .block();
         } catch (org.springframework.web.reactive.function.client.WebClientResponseException ex) {
             log.error("Failed to exchange Kakao token - status: {}, body: {}", ex.getStatusCode(), ex.getResponseBodyAsString());
-            throw new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR);
+            throw new CustomException(AuthErrorCode.KAKAO_COMMUNICATION_ERROR);
         } catch (Exception ex) {
             log.error("Failed to exchange Kakao token", ex);
-            throw new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR);
+            throw new CustomException(AuthErrorCode.KAKAO_COMMUNICATION_ERROR);
         }
     }
 
@@ -121,7 +121,7 @@ public class KakaoClient {
                                     .defaultIfEmpty("")
                                     .flatMap(body -> {
                                         log.error("Kakao profile error - status: {}, body: {}", status.value(), body);
-                                        return Mono.<KakaoUserResponse>error(new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR));
+                                        return Mono.<KakaoUserResponse>error(new CustomException(AuthErrorCode.KAKAO_COMMUNICATION_ERROR));
                                     });
                         }
                         return response.bodyToMono(KakaoUserResponse.class);
@@ -129,10 +129,10 @@ public class KakaoClient {
                     .block();
         } catch (org.springframework.web.reactive.function.client.WebClientResponseException ex) {
             log.error("Failed to fetch Kakao profile - status: {}, body: {}", ex.getStatusCode(), ex.getResponseBodyAsString());
-            throw new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR);
+            throw new CustomException(AuthErrorCode.KAKAO_COMMUNICATION_ERROR);
         } catch (Exception ex) {
             log.error("Failed to fetch Kakao profile", ex);
-            throw new CustomException(ErrorCode.KAKAO_COMMUNICATION_ERROR);
+            throw new CustomException(AuthErrorCode.KAKAO_COMMUNICATION_ERROR);
         }
     }
     public String getLoginUrl() {
