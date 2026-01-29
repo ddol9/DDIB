@@ -346,7 +346,7 @@
             updateConnectionStatus('connecting');
             log('info', `Connecting with queueToken: ${queueToken.substring(0, 8)}...`);
 
-            const wsUrl = `http://localhost:8087/ws?performanceId=${performanceId}&optionId=${optionId}&queueToken=${queueToken}`;
+            const wsUrl = `/ws?performanceId=${performanceId}&optionId=${optionId}&queueToken=${queueToken}`;
             const socket = new SockJS(wsUrl);
             stompClient = Stomp.over(socket);
             stompClient.debug = null;
