@@ -110,16 +110,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 return response;
             }
 
-            // 실제 교환 진행
-            Long ownerA = ticketA.getOwnerUserId();
-            Long ownerB = ticketB.getOwnerUserId();
-            Long paymentA = ticketA.getPaymentId();
-            Long paymentB = ticketB.getPaymentId();
-
-            ticketA.updateOwnerUserId(ownerB);
-            ticketB.updateOwnerUserId(ownerA);
-            ticketA.updatePaymentId(paymentB);
-            ticketB.updatePaymentId(paymentA);
+            swapOwnersAndPayments(ticketA, ticketB);
 
             // 성공 응답
             LocalDateTime swappedAt = LocalDateTime.now();
@@ -149,5 +140,18 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 reason != null ? reason.name() : null,
                 swappedAt
         );
+    }
+
+    // 실제 교환 진행 메서드
+    private void swapOwnersAndPayments(Ticket ticketA, Ticket ticketB) {
+        Long ownerA = ticketA.getOwnerUserId();
+        Long ownerB = ticketB.getOwnerUserId();
+        Long paymentA = ticketA.getPaymentId();
+        Long paymentB = ticketB.getPaymentId();
+
+        ticketA.updateOwnerUserId(ownerB);
+        ticketB.updateOwnerUserId(ownerA);
+        ticketA.updatePaymentId(paymentB);
+        ticketB.updatePaymentId(paymentA);
     }
 }
