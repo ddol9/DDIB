@@ -17,7 +17,6 @@ public final class SeatRedisKey {
     private static final String LOCK = "lock";
     private static final String USER = "user";
     private static final String QUEUE_TOKEN = "queueToken";
-    private static final String TOKEN_TO_USER = "tokenToUser";
     private static final String OCCUPIED_SEATS = "occupied:seats";
     private static final String SOLD_SEATS = "sold:seats";
 
@@ -66,10 +65,6 @@ public final class SeatRedisKey {
      */
     public static String userQueueToken(Long userId, Long performanceId, Long optionId) {
         return USER + ":" + userId + ":" + performanceOption(performanceId, optionId) + ":" + QUEUE_TOKEN;
-    }
-
-    public static String tokenToUser(Long performanceId, Long optionId, String tokenId) {
-        return performanceOption(performanceId, optionId) + ":" + TOKEN_TO_USER + ":" + tokenId;
     }
 
     /**
@@ -187,6 +182,61 @@ public final class SeatRedisKey {
             this.performanceId = performanceId;
             this.optionId = optionId;
             this.tokenId = tokenId;
+        }
+    }
+
+    // ==================== User Queue Token Key Parsing ====================
+
+    /**
+     * user:queueToken 키인지 확인
+     * 형식: user:{userId}:performance:{id}:option:{id}:queueToken
+     */
+    public static boolean isUserQueueTokenKey(String key) {
+        return key != null && key.startsWith(USER + ":") && key.endsWith(":" + QUEUE_TOKEN);
+    }
+
+    /**
+     * user:queueToken 키에서 정보 추출
+     * 형식: user:{userId}:performance:{id}:option:{id}:queueToken
+     */
+    public static Optional<ParsedUserQueueTokenKey> parseUserQueueTokenKey(String key) {
+        if (key == null) {
+            return Optional.empty();
+        }
+
+        String[] parts = key.split(":");
+        // user:123:performance:1:option:2:queueToken = 7 parts
+        if (parts.length != 7) {
+            return Optional.empty();
+        }
+
+        if (!USER.equals(parts[0]) || !PERFORMANCE.equals(parts[2]) || !OPTION.equals(parts[4]) || !QUEUE_TOKEN.equals(parts[6])) {
+            return Optional.empty();
+        }
+
+        try {
+            Long userId = Long.parseLong(parts[1]);
+            Long performanceId = Long.parseLong(parts[3]);
+            Long optionId = Long.parseLong(parts[5]);
+            return Optional.of(new ParsedUserQueueTokenKey(userId, performanceId, optionId));
+        } catch (NumberFormatException e) {
+            return Optional.empty();
+        }
+    }
+
+    /**
+     * 파싱된 user:queueToken 키 정보
+     */
+    @Getter
+    public static class ParsedUserQueueTokenKey {
+        private final Long userId;
+        private final Long performanceId;
+        private final Long optionId;
+
+        public ParsedUserQueueTokenKey(Long userId, Long performanceId, Long optionId) {
+            this.userId = userId;
+            this.performanceId = performanceId;
+            this.optionId = optionId;
         }
     }
 

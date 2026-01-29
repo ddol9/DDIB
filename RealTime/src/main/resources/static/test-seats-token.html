@@ -1,0 +1,529 @@
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>WebSocket Seat Test (with QueueToken)</title>
+    <script src="https://cdn.jsdelivr.net/npm/sockjs-client@1/dist/sockjs.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/stompjs@2.3.3/lib/stomp.min.js"></script>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+        }
+        .container { max-width: 1200px; margin: 0 auto; }
+        h1 { margin-bottom: 20px; color: #333; }
+
+        .main-grid { display: grid; grid-template-columns: 1fr 400px; gap: 20px; }
+
+        .card {
+            background: white;
+            border-radius: 12px;
+            padding: 24px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+        }
+
+        .stage {
+            background: linear-gradient(to right, #6366f1, #9BB9FF);
+            color: white;
+            text-align: center;
+            padding: 16px;
+            border-radius: 12px;
+            font-weight: bold;
+            font-size: 18px;
+            margin-bottom: 20px;
+        }
+
+        .legend {
+            display: flex;
+            gap: 16px;
+            justify-content: center;
+            margin-bottom: 24px;
+            flex-wrap: wrap;
+        }
+        .legend-item { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+        .legend-box {
+            width: 24px; height: 24px;
+            border-radius: 4px;
+            border: 1px solid #ddd;
+        }
+        .legend-box.vip { background: #fee2e2; border-color: #fca5a5; }
+        .legend-box.r { background: #dbeafe; border-color: #93c5fd; }
+        .legend-box.s { background: #dcfce7; border-color: #86efac; }
+        .legend-box.selected { background: #6366f1; border-color: #6366f1; }
+        .legend-box.unavailable { background: #9ca3af; border-color: #6b7280; }
+
+        .zone { margin-bottom: 24px; padding-top: 16px; border-top: 1px solid #e5e7eb; }
+        .zone:first-of-type { border-top: none; padding-top: 0; }
+        .zone-title { text-align: center; font-size: 14px; color: #6b7280; margin-bottom: 12px; }
+        .row { display: flex; gap: 4px; justify-content: center; align-items: center; margin-bottom: 4px; }
+        .row-label { width: 24px; font-size: 12px; color: #9ca3af; }
+
+        .seat {
+            width: 32px; height: 32px;
+            border: none; border-radius: 4px;
+            font-size: 11px; cursor: pointer;
+            transition: all 0.2s;
+        }
+        .seat:disabled { cursor: not-allowed; }
+        .seat.vip { background: #fee2e2; color: #b91c1c; }
+        .seat.vip:hover:not(:disabled):not(.selected):not(.locked) { background: #fecaca; }
+        .seat.r { background: #dbeafe; color: #1d4ed8; }
+        .seat.r:hover:not(:disabled):not(.selected):not(.locked) { background: #bfdbfe; }
+        .seat.s { background: #dcfce7; color: #15803d; }
+        .seat.s:hover:not(:disabled):not(.selected):not(.locked) { background: #bbf7d0; }
+        .seat.selected { background: #6366f1 !important; color: white !important; }
+        .seat.unavailable { background: #9ca3af !important; color: #f3f4f6 !important; }
+
+        .panel-title { font-weight: bold; font-size: 18px; margin-bottom: 16px; }
+
+        .status-section { margin-bottom: 20px; }
+        .status { padding: 12px; border-radius: 8px; margin-bottom: 12px; }
+        .status.connected { background: #dcfce7; color: #15803d; }
+        .status.disconnected { background: #fee2e2; color: #b91c1c; }
+        .status.connecting { background: #fef3c7; color: #b45309; }
+
+        .form-group { margin-bottom: 12px; }
+        .form-group label { display: block; font-size: 14px; color: #6b7280; margin-bottom: 4px; }
+        .form-group input {
+            width: 100%;
+            padding: 8px 12px;
+            border: 1px solid #d1d5db;
+            border-radius: 6px;
+            font-size: 14px;
+        }
+        .form-group input.token-input {
+            font-family: monospace;
+            font-size: 12px;
+        }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 14px;
+            font-weight: 500;
+            cursor: pointer;
+            margin-bottom: 8px;
+        }
+        .btn-primary { background: #6366f1; color: white; }
+        .btn-primary:hover { background: #4f46e5; }
+        .btn-primary:disabled { background: #9ca3af; cursor: not-allowed; }
+        .btn-secondary { background: #e5e7eb; color: #374151; }
+        .btn-secondary:hover { background: #d1d5db; }
+
+        .info-box {
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 13px;
+            color: #0369a1;
+        }
+
+        .token-info {
+            background: #fefce8;
+            border: 1px solid #fde047;
+            border-radius: 8px;
+            padding: 12px;
+            margin-bottom: 16px;
+            font-size: 12px;
+        }
+        .token-info-title { font-weight: bold; margin-bottom: 8px; color: #854d0e; }
+        .token-info-item { margin-bottom: 4px; color: #713f12; }
+
+        .log-section { margin-top: 20px; }
+        .log {
+            height: 200px;
+            overflow-y: auto;
+            background: #1f2937;
+            color: #10b981;
+            padding: 12px;
+            border-radius: 8px;
+            font-family: monospace;
+            font-size: 12px;
+        }
+        .log-entry { margin-bottom: 4px; }
+        .log-entry.error { color: #ef4444; }
+        .log-entry.info { color: #60a5fa; }
+        .log-entry.success { color: #10b981; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>WebSocket Seat Test (with QueueToken)</h1>
+
+        <div class="main-grid">
+            <div class="card">
+                <div class="stage">STAGE</div>
+                <div class="legend">
+                    <div class="legend-item"><div class="legend-box vip"></div><span>VIP</span></div>
+                    <div class="legend-item"><div class="legend-box r"></div><span>R</span></div>
+                    <div class="legend-item"><div class="legend-box s"></div><span>S</span></div>
+                    <div class="legend-item"><div class="legend-box selected"></div><span>My Selection</span></div>
+                    <div class="legend-item"><div class="legend-box unavailable"></div><span>Unavailable</span></div>
+                </div>
+                <div id="seat-map"></div>
+            </div>
+
+            <div class="card">
+                <div class="status-section">
+                    <div class="panel-title">Connection (QueueToken)</div>
+                    <div id="connection-status" class="status disconnected">Disconnected</div>
+
+                    <div class="info-box">
+                        queueToken으로 연결합니다. 대기열 서버에서 발급받은 토큰을 입력하세요.
+                    </div>
+
+                    <div class="form-group">
+                        <label>Performance ID</label>
+                        <input type="number" id="performanceId" value="1" />
+                    </div>
+                    <div class="form-group">
+                        <label>Option ID (회차)</label>
+                        <input type="number" id="optionId" value="1" />
+                    </div>
+                    <div class="form-group">
+                        <label>Queue Token (UUID)</label>
+                        <input type="text" id="queueToken" class="token-input" placeholder="e.g. 550e8400-e29b-41d4-a716-446655440000" />
+                    </div>
+
+                    <button id="connectBtn" class="btn btn-primary" onclick="connect()">Connect with Token</button>
+                    <button id="disconnectBtn" class="btn btn-secondary" onclick="disconnect()" disabled>Disconnect</button>
+
+                    <div id="token-info" class="token-info" style="display: none;">
+                        <div class="token-info-title">Token Info</div>
+                        <div class="token-info-item" id="info-userId">User ID: -</div>
+                        <div class="token-info-item" id="info-expiresAt">Expires: -</div>
+                        <div class="token-info-item" id="info-mySeats">My Seats: -</div>
+                    </div>
+                </div>
+
+                <div class="log-section">
+                    <div class="panel-title">Event Log</div>
+                    <div id="log" class="log"></div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const SEAT_TYPES = [
+            { seatType: 'VIP', rows: ['A', 'B'], seatsPerRow: 10, price: 150000 },
+            { seatType: 'R', rows: ['C', 'D', 'E'], seatsPerRow: 12, price: 120000 },
+            { seatType: 'S', rows: ['F', 'G', 'H'], seatsPerRow: 14, price: 90000 },
+        ];
+
+        let stompClient = null;
+        let connected = false;
+        let seats = [];
+        let myLockedSeats = new Set();
+        let othersLockedSeats = new Set();
+        let soldSeats = new Set();
+        let currentUserId = null;
+
+        function generateSeats() {
+            let seatId = 1;
+            seats = [];
+            SEAT_TYPES.forEach(({ seatType, rows, seatsPerRow, price }) => {
+                rows.forEach(row => {
+                    for (let num = 1; num <= seatsPerRow; num++) {
+                        seats.push({
+                            seatId: seatId++,
+                            seatLabel: `${row}-${num}`,
+                            row, number: num,
+                            seatType, price
+                        });
+                    }
+                });
+            });
+            log('info', `Generated ${seats.length} seats`);
+        }
+
+        function renderSeatMap() {
+            const container = document.getElementById('seat-map');
+            container.innerHTML = '';
+            SEAT_TYPES.forEach(({ seatType, rows }) => {
+                const zoneDiv = document.createElement('div');
+                zoneDiv.className = 'zone';
+                const title = document.createElement('p');
+                title.className = 'zone-title';
+                title.textContent = `${seatType} Zone`;
+                zoneDiv.appendChild(title);
+
+                rows.forEach(row => {
+                    const rowDiv = document.createElement('div');
+                    rowDiv.className = 'row';
+                    const label = document.createElement('span');
+                    label.className = 'row-label';
+                    label.textContent = row;
+                    rowDiv.appendChild(label);
+
+                    const rowSeats = seats.filter(s => s.seatType === seatType && s.row === row);
+                    rowSeats.forEach(seat => {
+                        const btn = document.createElement('button');
+                        btn.className = `seat ${seatType.toLowerCase()}`;
+                        btn.textContent = seat.number;
+                        btn.dataset.seatId = seat.seatId;
+                        btn.title = `${seat.seatLabel} (seatId: ${seat.seatId})`;
+                        btn.onclick = () => handleSeatClick(seat);
+                        rowDiv.appendChild(btn);
+                    });
+                    zoneDiv.appendChild(rowDiv);
+                });
+                container.appendChild(zoneDiv);
+            });
+            updateSeatDisplay();
+        }
+
+        function updateSeatDisplay() {
+            seats.forEach(seat => {
+                const btn = document.querySelector(`button[data-seat-id="${seat.seatId}"]`);
+                if (!btn) return;
+                btn.className = `seat ${seat.seatType.toLowerCase()}`;
+                btn.disabled = false;
+
+                if (soldSeats.has(seat.seatId) || othersLockedSeats.has(seat.seatId)) {
+                    btn.classList.add('unavailable');
+                    btn.disabled = true;
+                } else if (myLockedSeats.has(seat.seatId)) {
+                    btn.classList.add('selected');
+                }
+            });
+        }
+
+        function handleSeatClick(seat) {
+            if (!connected) {
+                log('error', 'Not connected. Please connect first.');
+                return;
+            }
+            if (soldSeats.has(seat.seatId) || othersLockedSeats.has(seat.seatId)) {
+                log('info', `Seat ${seat.seatLabel} is unavailable`);
+                return;
+            }
+
+            const performanceId = document.getElementById('performanceId').value;
+            const optionId = document.getElementById('optionId').value;
+
+            if (myLockedSeats.has(seat.seatId)) {
+                stompClient.send('/app/seats/release', {}, JSON.stringify({
+                    performanceId: parseInt(performanceId),
+                    optionId: parseInt(optionId),
+                    seatIds: [seat.seatId]
+                }));
+                log('info', `Releasing seat: ${seat.seatLabel}`);
+            } else {
+                if (myLockedSeats.size >= 4) {
+                    log('error', 'Maximum 4 seats can be locked');
+                    return;
+                }
+                stompClient.send('/app/seats/lock', {}, JSON.stringify({
+                    performanceId: parseInt(performanceId),
+                    optionId: parseInt(optionId),
+                    seatIds: [seat.seatId]
+                }));
+                log('info', `Locking seat: ${seat.seatLabel}`);
+            }
+        }
+
+        function connect() {
+            const performanceId = document.getElementById('performanceId').value;
+            const optionId = document.getElementById('optionId').value;
+            const queueToken = document.getElementById('queueToken').value.trim();
+
+            if (!performanceId || !optionId) {
+                log('error', 'Please fill performanceId and optionId');
+                return;
+            }
+            if (!queueToken) {
+                log('error', 'Please enter queueToken');
+                return;
+            }
+
+            updateConnectionStatus('connecting');
+            log('info', `Connecting with queueToken: ${queueToken.substring(0, 8)}...`);
+
+            const wsUrl = `http://localhost:8087/ws?performanceId=${performanceId}&optionId=${optionId}&queueToken=${queueToken}`;
+            const socket = new SockJS(wsUrl);
+            stompClient = Stomp.over(socket);
+            stompClient.debug = null;
+
+            stompClient.connect({},
+                function(frame) {
+                    connected = true;
+                    updateConnectionStatus('connected');
+                    log('success', 'Connected with queueToken!');
+                    document.getElementById('token-info').style.display = 'block';
+
+                    const topic = `/topic/seats/${performanceId}/${optionId}`;
+                    stompClient.subscribe(topic, function(message) {
+                        handleMessage(JSON.parse(message.body));
+                    });
+                    log('info', `Subscribed to ${topic}`);
+
+                    stompClient.subscribe('/user/queue/seats', function(message) {
+                        handleMessage(JSON.parse(message.body));
+                    });
+
+                    setTimeout(() => {
+                        stompClient.send('/app/seats/init', {}, '{}');
+                        log('info', 'Requested initial state');
+                    }, 100);
+
+                    document.getElementById('connectBtn').disabled = true;
+                    document.getElementById('disconnectBtn').disabled = false;
+                },
+                function(error) {
+                    connected = false;
+                    updateConnectionStatus('disconnected');
+                    log('error', 'Connection failed: ' + error);
+                    log('error', 'Check if queueToken is valid and not expired');
+                }
+            );
+        }
+
+        function disconnect() {
+            if (stompClient) stompClient.disconnect();
+            connected = false;
+            myLockedSeats.clear();
+            othersLockedSeats.clear();
+            soldSeats.clear();
+            currentUserId = null;
+
+            updateConnectionStatus('disconnected');
+            updateSeatDisplay();
+            document.getElementById('token-info').style.display = 'none';
+            log('info', 'Disconnected');
+
+            document.getElementById('connectBtn').disabled = false;
+            document.getElementById('disconnectBtn').disabled = true;
+        }
+
+        function updateConnectionStatus(status) {
+            const el = document.getElementById('connection-status');
+            el.className = `status ${status}`;
+            const labels = { 'connected': 'Connected', 'disconnected': 'Disconnected', 'connecting': 'Connecting...' };
+            el.textContent = labels[status] || status;
+        }
+
+        function handleMessage(message) {
+            log('success', `Received: ${message.type}`);
+            console.log('Message:', message);
+
+            switch (message.type) {
+                case 'INITIAL_STATE':
+                    myLockedSeats.clear();
+                    othersLockedSeats.clear();
+                    soldSeats.clear();
+
+                    if (message.myLockedSeats) {
+                        message.myLockedSeats.forEach(id => myLockedSeats.add(id));
+                    }
+                    if (message.occupiedSeats) {
+                        message.occupiedSeats.forEach(id => {
+                            if (!myLockedSeats.has(id)) othersLockedSeats.add(id);
+                        });
+                    }
+                    if (message.soldSeats) {
+                        message.soldSeats.forEach(id => soldSeats.add(id));
+                    }
+
+                    // Update token info
+                    document.getElementById('info-mySeats').textContent =
+                        `My Seats: ${myLockedSeats.size > 0 ? [...myLockedSeats].join(', ') : 'None'}`;
+                    if (message.expiresAt) {
+                        const expiresAt = new Date(message.expiresAt * 1000).toLocaleTimeString();
+                        document.getElementById('info-expiresAt').textContent = `Expires: ${expiresAt}`;
+                    }
+
+                    log('info', `Initial: ${myLockedSeats.size} mine, ${othersLockedSeats.size} others, ${soldSeats.size} sold`);
+                    break;
+
+                case 'SEAT_LOCKED':
+                    if (message.seatIds) {
+                        message.seatIds.forEach(id => {
+                            if (!myLockedSeats.has(id)) othersLockedSeats.add(id);
+                        });
+                    }
+                    log('info', `Seats locked: [${message.seatIds?.join(', ')}]`);
+                    break;
+
+                case 'LOCK_SUCCESS':
+                    if (message.seatIds) {
+                        message.seatIds.forEach(id => {
+                            myLockedSeats.add(id);
+                            othersLockedSeats.delete(id);
+                        });
+                    }
+                    document.getElementById('info-mySeats').textContent =
+                        `My Seats: ${[...myLockedSeats].join(', ')}`;
+                    if (message.expiresAt) {
+                        const expiresAt = new Date(message.expiresAt * 1000).toLocaleTimeString();
+                        document.getElementById('info-expiresAt').textContent = `Expires: ${expiresAt}`;
+                    }
+                    log('success', `Lock SUCCESS! seatIds=[${message.seatIds?.join(', ')}]`);
+                    break;
+
+                case 'LOCK_FAILED':
+                    log('error', `Lock FAILED: ${message.reason}`);
+                    break;
+
+                case 'SEAT_RELEASED':
+                    if (message.seatIds) {
+                        message.seatIds.forEach(id => {
+                            othersLockedSeats.delete(id);
+                            myLockedSeats.delete(id);
+                        });
+                    }
+                    document.getElementById('info-mySeats').textContent =
+                        `My Seats: ${myLockedSeats.size > 0 ? [...myLockedSeats].join(', ') : 'None'}`;
+                    log('info', `Seats released: [${message.seatIds?.join(', ')}]`);
+                    break;
+
+                case 'SEAT_EXPIRED':
+                    if (message.seatIds) {
+                        message.seatIds.forEach(id => {
+                            othersLockedSeats.delete(id);
+                            myLockedSeats.delete(id);
+                        });
+                    }
+                    log('info', `Seats EXPIRED: [${message.seatIds?.join(', ')}]`);
+                    break;
+
+                case 'SEAT_SOLD':
+                    if (message.seatIds) {
+                        message.seatIds.forEach(id => {
+                            soldSeats.add(id);
+                            othersLockedSeats.delete(id);
+                            myLockedSeats.delete(id);
+                        });
+                    }
+                    log('success', `Seats SOLD: [${message.seatIds?.join(', ')}]`);
+                    break;
+
+                case 'TOKEN_EXPIRED':
+                    log('error', 'TOKEN EXPIRED! Redirecting to queue...');
+                    alert('대기열 토큰이 만료되었습니다. 대기열로 이동합니다.');
+                    disconnect();
+                    break;
+            }
+            updateSeatDisplay();
+        }
+
+        function log(type, message) {
+            const logEl = document.getElementById('log');
+            const entry = document.createElement('div');
+            entry.className = `log-entry ${type}`;
+            entry.textContent = `[${new Date().toLocaleTimeString()}] ${message}`;
+            logEl.appendChild(entry);
+            logEl.scrollTop = logEl.scrollHeight;
+        }
+
+        generateSeats();
+        renderSeatMap();
+    </script>
+</body>
+</html>
