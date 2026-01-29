@@ -53,7 +53,7 @@ spring:
             - id: realtime
               uri: ${REALTIME_ROUTE_URL:http://localhost:8087}
               predicates:
-                - Path=/api/realtime/**
+                - Path=/api/realtime/**, /app/**, /ws/**, /test-seats.html, /test-seats-dev.html
               filters:
                 - StripPrefix=0
 
