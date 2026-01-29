@@ -21,23 +21,20 @@ public interface SeatStore {
      */
     long getQueueTokenTtl(Long userId, Long performanceId, Long optionId);
 
-    // ==================== Queue Token Operations ====================
-
-    void saveToken(Long performanceId, Long optionId, String tokenId, Long userId, int ttlSeconds);
-
-    Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId);
-
-    void deleteToken(Long performanceId, Long optionId, String tokenId);
-
-    Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId);
-
-    Optional<Long> findUserIdByToken(Long performanceId, Long optionId, String tokenId);
+    // ==================== Queue Token Operations (대기열 서버에서 저장, RealTime은 조회만) ====================
 
     /**
-     * 토큰 만료 후 역인덱스 키 정리 (tokenToUser, userQueueToken)
-     * 메인 토큰이 이미 만료된 후 호출
+     * 토큰 조회 (대기열 서버가 저장한 JSON 형식 파싱)
+     * 키: performance:{id}:option:{id}:queueToken:{tokenId}
+     * 값: {"userId":1,"createdAt":...}
      */
-    void deleteTokenMappings(Long performanceId, Long optionId, String tokenId, Long userId);
+    Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId);
+
+    /**
+     * 유저의 토큰ID 조회
+     * 키: user:{userId}:performance:{id}:option:{id}:queueToken
+     */
+    Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId);
 
     // ==================== Seat Lock Operations ====================
 

@@ -39,32 +39,27 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
     public void onMessage(Message message, byte[] pattern) {
         String expiredKey = message.toString();
 
-        if (SeatRedisKey.isQueueTokenKey(expiredKey)) {
-            handleQueueTokenExpired(expiredKey);
+        // user:{userId}:performance:{id}:option:{id}:queueToken 만료 감지
+        if (SeatRedisKey.isUserQueueTokenKey(expiredKey)) {
+            handleUserQueueTokenExpired(expiredKey);
         }
     }
 
     /**
-     * queueToken 만료 처리 - 모든 좌석 강제 해제 + TOKEN_EXPIRED 메시지 전송
+     * user:queueToken 만료 처리 - 모든 좌석 강제 해제 + TOKEN_EXPIRED 메시지 전송
+     * 키 형식: user:{userId}:performance:{id}:option:{id}:queueToken
      */
-    private void handleQueueTokenExpired(String expiredKey) {
-        SeatRedisKey.ParsedQueueTokenKey parsed = SeatRedisKey.parseQueueTokenKey(expiredKey)
+    private void handleUserQueueTokenExpired(String expiredKey) {
+        SeatRedisKey.ParsedUserQueueTokenKey parsed = SeatRedisKey.parseUserQueueTokenKey(expiredKey)
                 .orElse(null);
 
         if (parsed == null) {
             return;
         }
 
+        Long userId = parsed.getUserId();
         Long performanceId = parsed.getPerformanceId();
         Long optionId = parsed.getOptionId();
-        String tokenId = parsed.getTokenId();
-
-        // tokenToUser 매핑에서 userId 조회 (TTL +120s 버퍼)
-        Long userId = seatStore.findUserIdByToken(performanceId, optionId, tokenId).orElse(null);
-        if (userId == null) {
-            log.warn("QueueToken expired but userId not found: token={}", tokenId);
-            return;
-        }
 
         // 해당 유저의 모든 좌석 강제 해제
         Set<Long> releasedSeats = seatStore.forceReleaseAllSeatsForUser(userId, performanceId, optionId);
@@ -83,10 +78,7 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
         TokenExpiredMessage tokenExpiredMessage = TokenExpiredMessage.of(performanceId, optionId, timestamp);
         broadcastService.sendToUser(userId, tokenExpiredMessage);
 
-        log.info("QueueToken expired: userId={}, performanceId={}, optionId={}, releasedSeats={}",
+        log.info("UserQueueToken expired: userId={}, performanceId={}, optionId={}, releasedSeats={}",
                 userId, performanceId, optionId, releasedSeats);
-
-        // 역인덱스 키 정리
-        seatStore.deleteTokenMappings(performanceId, optionId, tokenId, userId);
     }
 }

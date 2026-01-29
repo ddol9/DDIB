@@ -33,9 +33,12 @@ public class TokenValidationService {
         return seatStore.findToken(performanceId, optionId, tokenId);
     }
 
+    /**
+     * 토큰 무효화 (대기열 서버가 관리하므로 RealTime에서는 로그만 남김)
+     * 실제 토큰 삭제는 대기열 서버에서 처리해야 함
+     */
     public void invalidateToken(Long performanceId, Long optionId, String tokenId) {
-        seatStore.deleteToken(performanceId, optionId, tokenId);
-        log.info("Token invalidated: performanceId={}, optionId={}, tokenId={}",
+        log.info("Token invalidate requested (managed by queue server): performanceId={}, optionId={}, tokenId={}",
                  performanceId, optionId, tokenId);
     }
 }
