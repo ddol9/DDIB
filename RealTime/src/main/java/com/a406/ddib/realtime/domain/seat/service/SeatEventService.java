@@ -41,8 +41,6 @@ public class SeatEventService {
             broadcastService.sendToUser(userId, successResponse);
 
             SeatLockedMessage broadcastMessage = SeatLockedMessage.of(
-                    result.getPerformanceId(),
-                    result.getOptionId(),
                     result.getLockedSeats(),
                     timestamp
             );
@@ -75,8 +73,6 @@ public class SeatEventService {
         if (result.hasReleasedSeats()) {
             String timestamp = TimeUtils.nowIsoString();
             SeatReleasedMessage message = SeatReleasedMessage.of(
-                    result.getPerformanceId(),
-                    result.getOptionId(),
                     result.getReleasedSeats(),
                     timestamp
             );

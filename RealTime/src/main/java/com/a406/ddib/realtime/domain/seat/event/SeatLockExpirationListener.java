@@ -39,57 +39,9 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
     public void onMessage(Message message, byte[] pattern) {
         String expiredKey = message.toString();
 
-        if (SeatRedisKey.isSeatLockKey(expiredKey)) {
-            handleSeatLockExpired(expiredKey);
-            return;
-        }
-
         if (SeatRedisKey.isQueueTokenKey(expiredKey)) {
             handleQueueTokenExpired(expiredKey);
         }
-    }
-
-    /**
-     * 좌석 Lock 만료 처리
-     */
-    private void handleSeatLockExpired(String expiredKey) {
-        SeatRedisKey.ParsedSeatLockKey parsed = SeatRedisKey.parseSeatLockKey(expiredKey)
-                .orElse(null);
-
-        if (parsed == null) {
-            return;
-        }
-
-        Long performanceId = parsed.getPerformanceId();
-        Long optionId = parsed.getOptionId();
-        Long seatId = parsed.getSeatId();
-
-        // 재락 여부 확인 (경쟁 조건 방지)
-        if (seatStore.isSeatLocked(performanceId, optionId, seatId)) {
-            log.debug("다른 사용자에 의해 재락됨 - 처리 생략: seatId={}", seatId);
-            return;
-        }
-
-        if (!seatStore.isOccupied(performanceId, optionId, seatId)) {
-            return;
-        }
-
-        if (seatStore.isSold(performanceId, optionId, seatId)) {
-            return;
-        }
-
-        seatStore.removeOccupiedSeat(performanceId, optionId, seatId);
-
-        String timestamp = TimeUtils.nowIsoString();
-        SeatExpiredMessage messageBody = SeatExpiredMessage.of(
-                performanceId, optionId, List.of(seatId), timestamp);
-
-        redisEventPublisher.publishToRoom(
-                SeatBroadcastEvent.EventType.SEAT_EXPIRED,
-                performanceId, optionId, messageBody);
-
-        log.info("Seat lock expired: performanceId={}, optionId={}, seatId={}",
-                performanceId, optionId, seatId);
     }
 
     /**
@@ -120,7 +72,7 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
 
         if (!releasedSeats.isEmpty()) {
             SeatExpiredMessage seatExpiredMessage = SeatExpiredMessage.of(
-                    performanceId, optionId, new ArrayList<>(releasedSeats), timestamp);
+                    new ArrayList<>(releasedSeats), timestamp);
 
             redisEventPublisher.publishToRoom(
                     SeatBroadcastEvent.EventType.SEAT_EXPIRED,

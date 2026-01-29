@@ -42,8 +42,8 @@ public class SeatLockService {
             }
         }
 
-        // Redis의 실제 TTL 기반으로 expiresAt 계산 (첫 번째 lock된 좌석 기준)
-        long expiresAt = calculateExpiresAt(performanceId, optionId, lockedSeats);
+        // queueToken TTL 기반으로 expiresAt 계산
+        long expiresAt = calculateExpiresAt(userId, performanceId, optionId);
 
         return SeatLockResult.builder()
                 .performanceId(performanceId)
@@ -55,20 +55,17 @@ public class SeatLockService {
     }
 
     /**
-     * Redis의 실제 TTL을 조회하여 expiresAt 계산
-     * - lock된 좌석이 있으면 첫 번째 좌석의 TTL 사용
-     * - 없으면 설정값 기반으로 fallback
+     * queueToken TTL 기반으로 expiresAt 계산
      */
-    private long calculateExpiresAt(Long performanceId, Long optionId, List<Long> lockedSeats) {
-        if (!lockedSeats.isEmpty()) {
-            // 첫 번째 lock된 좌석의 실제 TTL 조회
-            long ttl = seatStore.getSeatLockTtl(performanceId, optionId, lockedSeats.get(0));
-            if (ttl > 0) {
-                return TimeUtils.nowEpochSeconds() + ttl;
-            }
+    private long calculateExpiresAt(Long userId, Long performanceId, Long optionId) {
+        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
+        if (ttl > 0) {
+            return TimeUtils.nowEpochSeconds() + ttl;
         }
-        // fallback: 설정값 기반 계산
-        return TimeUtils.calculateExpiryTime(seatStore.getLockTtlSeconds());
+        // 토큰이 없거나 만료된 경우 (이론적으로 발생하지 않아야 함)
+        log.warn("QueueToken not found for expiresAt calculation: userId={}, performanceId={}, optionId={}",
+                userId, performanceId, optionId);
+        return TimeUtils.nowEpochSeconds();
     }
 
     public SeatReleaseResult releaseSeats(Long userId, Long performanceId, Long optionId, List<Long> seatIds) {
@@ -140,10 +137,9 @@ public class SeatLockService {
         Set<Long> myLockedSeats = seatStore.getMyLockedSeats(userId, performanceId, optionId);
         Long expiresAt = null;
 
-        // 첫 번째 좌석의 TTL로 만료 시간 계산
+        // queueToken TTL로 만료 시간 계산
         if (!myLockedSeats.isEmpty()) {
-            Long firstSeat = myLockedSeats.iterator().next();
-            long ttl = seatStore.getSeatLockTtl(performanceId, optionId, firstSeat);
+            long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
             if (ttl > 0) {
                 expiresAt = TimeUtils.nowEpochSeconds() + ttl;
             }

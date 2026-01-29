@@ -10,12 +10,4 @@ import org.springframework.stereotype.Component;
 @Component
 @ConfigurationProperties(prefix = "realtime")
 public class RealtimeProperties {
-
-    private Seat seat = new Seat();
-
-    @Getter
-    @Setter
-    public static class Seat {
-        private int lockTtlSeconds = 300;
-    }
 }
