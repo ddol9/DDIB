@@ -1,5 +1,5 @@
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
-  || (import.meta.env.DEV ? '/api' : 'http://localhost:8081/api');
+  || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
 
 export const buildApiUrl = (path) => `${API_BASE_URL}${path}`;
 

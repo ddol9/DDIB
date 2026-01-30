@@ -329,6 +329,10 @@
             }
         }
 
+        function roomTopic(performanceId, optionId) {
+            return `/topic/seats.${performanceId}.${optionId}`;
+        }
+
         function connect() {
             const performanceId = document.getElementById('performanceId').value;
             const optionId = document.getElementById('optionId').value;
@@ -358,7 +362,7 @@
                     log('success', 'Connected with queueToken!');
                     document.getElementById('token-info').style.display = 'block';
 
-                    const topic = `/topic/seats/${performanceId}/${optionId}`;
+                    const topic = roomTopic(performanceId, optionId);
                     stompClient.subscribe(topic, function(message) {
                         handleMessage(JSON.parse(message.body));
                     });

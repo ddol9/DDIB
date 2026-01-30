@@ -6,145 +6,74 @@ import { Card } from '@/shared/ui/Card';
 import { Users, Clock, AlertCircle, TrendingDown } from 'lucide-react';
 import { registerQueue, connectQueueStatusSSE } from '../api/queue.api';
 
+
 export function QueueWaitingPage() {
   const navigate = useNavigate();
   const { id } = useParams();
   const location = useLocation();
-  const ticket = location.state || {};
-  const optionIdFromQuery = new URLSearchParams(location.search).get('optionId');
-  const rawPerformanceId = id || ticket.performanceId || ticket.id;
-  const rawOptionId = ticket.optionId || optionIdFromQuery;
-  const performanceId = rawPerformanceId ? Number(rawPerformanceId) : null;
-  const optionId = rawOptionId ? Number(rawOptionId) : null;
-  const [queueNumber, setQueueNumber] = useState(null);
-  const [estimatedWait, setEstimatedWait] = useState(null);
-  const [totalWaiting, setTotalWaiting] = useState(null);
-  const [initialRank, setInitialRank] = useState(null);
-  const [status, setStatus] = useState('CONNECTING');
-  const [errorMessage, setErrorMessage] = useState('');
-  const [queueToken, setQueueToken] = useState(null);
+  const ticket = location.state;
+  const optionId = ticket.optionId;
+  const [queueNumber, setQueueNumber] = useState(0);
+  const [estimatedWait, setEstimatedWait] = useState(0); // seconds
+  const [totalWaiting, setTotalWaiting] = useState(0);
 
   useEffect(() => {
-    setErrorMessage('');
-    setStatus('CONNECTING');
-
-    if (!performanceId || !optionId) {
-      setStatus('ERROR');
-      setErrorMessage('회차 정보를 확인할 수 없습니다. 날짜/회차를 선택하고 다시 시도해주세요.');
-      return;
-    }
-
-    let stream = null;
-    let cancelled = false;
-
-    const handleQueueEvent = ({ event, data }) => {
-      if (event && event !== 'queue-status' && event !== 'message') {
-        return;
-      }
-      let payload = null;
-      try {
-        payload = JSON.parse(data);
-      } catch {
-        return;
-      }
-
-      const nextStatus = payload?.status || 'WAITING';
-      setStatus(nextStatus);
-
-      if (nextStatus === 'REJECT' || payload?.rank === -1) {
-        setErrorMessage('대기열 진입에 실패했습니다.');
-        return;
-      }
-
-      if (nextStatus === 'ISSUED' || payload?.queueToken) {
-        setQueueToken(payload?.queueToken);
-        return;
-      }
-
-      const rankValue = Number(payload?.rank);
-      if (Number.isFinite(rankValue) && rankValue >= 0) {
-        setQueueNumber(rankValue);
-        setEstimatedWait(Math.max(0, rankValue * 3));
-        setInitialRank((prev) => (prev === null ? rankValue : prev));
-        setTotalWaiting((prev) => (prev === null ? rankValue : prev));
-      }
-    };
-
-    const handleQueueError = () => {
-      setStatus('ERROR');
-      setErrorMessage('실시간 대기열 연결에 실패했습니다.');
-      if (stream) {
-        stream.close();
-      }
-    };
+    // Real API integration
+    let abortController = null;
 
     const startQueue = async () => {
       try {
-        const registered = await registerQueue({ performanceId, optionId });
-        if (!registered) {
-          throw new Error('Queue registration failed');
-        }
-        if (cancelled) {
-          return;
-        }
-        stream = connectQueueStatusSSE({
-          performanceId,
+        // 1. Register Queue
+        await registerQueue({ performanceId: id, optionId });
+
+        // 2. Connect SSE
+        abortController = connectQueueStatusSSE({
+          performanceId: id,
           optionId,
-          onEvent: handleQueueEvent,
-          onError: handleQueueError,
+          onMessage: (data) => {
+            console.log("발급된 Queue Token : " + JSON.stringify(data));
+
+            if (data.status === 'WAITING') {
+              setQueueNumber(data.rank);
+              // Simple estimation: assume 10 seconds per person (can be adjusted)
+              setEstimatedWait(data.rank * 10);
+              setTotalWaiting(prev => Math.max(prev, data.rank)); // just an approximation or omit
+            } else if (data.status === 'ISSUED') {
+              // Token is already saved in API layer, just navigate
+              setTimeout(() => {
+                navigate(paths.performanceSeats(id), { state: { ...ticket, queueToken: data.queueToken } });
+              }, 500);
+            } else if (data.status === 'REJECT') {
+              alert('대기열 진입이 거절되었습니다.');
+              navigate(paths.performanceDetail(id));
+            }
+          },
+          onError: (err) => {
+            console.error('SSE Error:', err);
+            // Optionally handle reconnection or error display
+          }
         });
-      } catch {
-        setStatus('ERROR');
-        setErrorMessage('대기열 등록에 실패했습니다.');
+      } catch (error) {
+        console.error('Failed to register queue:', error);
+        alert('대기열 등록에 실패했습니다.');
+        navigate(paths.performanceDetail(id));
       }
     };
 
     startQueue();
 
     return () => {
-      cancelled = true;
-      if (stream) {
-        stream.close();
-      }
+      if (abortController) abortController.abort();
     };
-  }, [performanceId, optionId]);
-
-  // ISSUED 상태가 되면 좌석 선택 페이지로 이동
-  useEffect(() => {
-    if (status === 'ISSUED' && queueToken) {
-      const nextState = {
-        ...ticket,
-        performanceId,
-        optionId,
-        queueToken,
-      };
-      navigate(paths.performanceSeats(performanceId), { state: nextState, replace: true });
-    }
-  }, [status, queueToken, navigate, ticket, performanceId, optionId]);
+  }, [navigate, id, optionId, ticket]);
 
   const formatTime = (seconds) => {
-    if (seconds === null || seconds === undefined || Number.isNaN(seconds)) {
-      return '-';
-    }
     const minutes = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${minutes}분 ${secs}초`;
   };
 
-  const safeQueueNumber = typeof queueNumber === 'number' ? queueNumber : 0;
-  const safeInitialRank = typeof initialRank === 'number' ? initialRank : 0;
-  const progress = safeInitialRank > 0
-    ? Math.max(0, 100 - (safeQueueNumber / safeInitialRank) * 100)
-    : 0;
-  const queueDisplay = typeof queueNumber === 'number' ? queueNumber.toLocaleString() : '-';
-  const totalDisplay = typeof totalWaiting === 'number' ? totalWaiting.toLocaleString() : '-';
-  const progressDisplay = Math.round(progress);
-  const liveIndicatorText = errorMessage
-    ? errorMessage
-    : status === 'CONNECTING'
-      ? '대기열 연결 중'
-      : '실시간으로 업데이트 중';
-  const liveIndicatorColor = errorMessage ? 'bg-red-500' : 'bg-green-500';
+  const progress = Math.max(0, 100 - (queueNumber / 287) * 100);
 
   return (
     <Layout currentPage="performances">
@@ -162,9 +91,9 @@ export function QueueWaitingPage() {
             <div>
               <p className="text-lg text-muted-foreground mb-2">나의 대기 번호</p>
               <div className="text-7xl font-bold bg-gradient-to-r from-primary to-[#9BB9FF] bg-clip-text text-transparent mb-2">
-                {queueDisplay}번
+                {queueNumber.toLocaleString()}번
               </div>
-              <p className="text-sm text-muted-foreground">현재 대기 번호 중 {totalDisplay}번째</p>
+              <p className="text-sm text-muted-foreground">현재 대기 번호 중 287번째</p>
             </div>
 
             {/* Progress Bar */}
@@ -177,7 +106,7 @@ export function QueueWaitingPage() {
               </div>
               <div className="flex justify-between mt-2 text-sm text-muted-foreground">
                 <span>진행률</span>
-                <span>{progressDisplay}%</span>
+                <span>{Math.round(progress)}%</span>
               </div>
             </div>
 
@@ -196,15 +125,15 @@ export function QueueWaitingPage() {
                   <Users className="w-5 h-5 text-primary" />
                   <span className="text-sm font-medium">대기 중인 인원</span>
                 </div>
-                <p className="text-2xl font-bold">{totalDisplay}명</p>
+                <p className="text-2xl font-bold">{totalWaiting.toLocaleString()}명</p>
               </div>
             </div>
 
             {/* Live indicator */}
             <div className="flex items-center justify-center gap-2 text-sm text-muted-foreground">
               <div className="flex items-center gap-2">
-                <div className={`w-2 h-2 ${liveIndicatorColor} rounded-full animate-pulse`} />
-                <span>{liveIndicatorText}</span>
+                <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
+                <span>실시간으로 업데이트 중</span>
               </div>
             </div>
           </div>

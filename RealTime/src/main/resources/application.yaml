@@ -2,6 +2,8 @@ server:
   port: ${REALTIME_SERVER_PORT:8087}
 
 spring:
+  profiles:
+    active: ${SPRING_PROFILES_ACTIVE:local}
   application:
     name: realtime
   data:
@@ -11,6 +13,21 @@ spring:
       # notify-keyspace-events는 RedisConfig에서 자동 설정됨 (Ex)
       # - E: Keyevent events (expired, del, etc)
       # - x: Expired events
+
+realtime:
+  broker:
+    # SIMPLE | RELAY (외부 브로커 사용 시 RELAY)
+    mode: ${REALTIME_BROKER_MODE:SIMPLE}
+    relay:
+      host: ${REALTIME_BROKER_HOST:localhost}
+      port: ${REALTIME_BROKER_PORT:61613}
+      virtual-host: ${REALTIME_BROKER_VHOST:/}
+      system-login: ${REALTIME_BROKER_SYSTEM_LOGIN:guest}
+      system-passcode: ${REALTIME_BROKER_SYSTEM_PASSCODE:guest}
+      client-login: ${REALTIME_BROKER_CLIENT_LOGIN:guest}
+      client-passcode: ${REALTIME_BROKER_CLIENT_PASSCODE:guest}
+      system-heartbeat-send-interval: ${REALTIME_BROKER_SYS_HEARTBEAT_SEND:10000}
+      system-heartbeat-receive-interval: ${REALTIME_BROKER_SYS_HEARTBEAT_RECV:10000}
 springdoc:
   api-docs:
     path: /api/realtime/v3/api-docs

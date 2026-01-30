@@ -38,6 +38,38 @@ spec:
                   key: REALTIME_REDIS_HOST
             - name: REALTIME_REDIS_PORT
               value: "6379"
+            - name: REALTIME_BROKER_MODE
+              valueFrom:
+              value: "RELEAY"
+            - name: REALTIME_BROKER_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_HOST
+            - name: REALTIME_BROKER_PORT
+              value: "61613"
+            - name: REALTIME_BROKER_VHOST
+              value: "/"
+            - name: REALTIME_BROKER_SYSTEM_LOGIN
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_SYSTEM_LOGIN
+            - name: REALTIME_BROKER_SYSTEM_PASSCODE
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_SYSTEM_PASSCODE
+            - name: REALTIME_BROKER_CLIENT_LOGIN
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_CLIENT_LOGIN
+            - name: REALTIME_BROKER_CLIENT_PASSCODE
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_CLIENT_PASSCODE
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

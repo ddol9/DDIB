@@ -1,142 +1,117 @@
-import { buildApiUrl } from '@/shared/api/httpClient';
-import { getAccessToken, getUserId } from '@/shared/storage/authStorage';
+import { httpClient, buildApiUrl } from '@/shared/api/httpClient';
+import { getAccessToken } from '@/shared/storage/authStorage';
+import { setStorageItem, removeStorageItem } from '@/shared/storage/localStorage'; // Import storage helpers
 
-const buildQueueHeaders = () => {
-  const headers = {};
-  const userId = getUserId();
-  if (userId) {
-    headers['X-User-Id'] = userId;
-  }
-  const accessToken = getAccessToken();
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-  return headers;
-};
+const QUEUE_TOKEN_KEY = 'queue_token';
+const QUEUE_TOKEN_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 
-// POST /api/queue/in
-export const registerQueue = async ({ performanceId, optionId }) => {
-  const response = await fetch(buildApiUrl('/queue/in'), {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json',
-      ...buildQueueHeaders(),
-    },
-    body: JSON.stringify({ performanceId, optionId }),
-    credentials: 'include',
-  });
-
-  if (!response.ok) {
-    throw new Error(`Queue registration failed (${response.status})`);
-  }
-
-  return response.json();
+// POST /queue/in
+export const registerQueue = async ({ performanceId = 1, optionId = 1 }) => {
+  const token = getAccessToken();
+  return httpClient.postJson(
+    '/queue/in',
+    { performanceId, optionId },
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
+      },
+    }
+  );
 };
 
 /**
- * SSE connection (text/event-stream)
- * GET /api/queue/status?performanceId=...&optionId=...
- * @returns {{ close: () => void }}
+ * SSE 연결 (fetch + ReadableStream implemented to support Authorization header)
+ * GET /queue/status?performanceId=...&optionId=... (Assumed GET for SSE)
+ * 
+ * @param {Object} params
+ * @param {number} params.performanceId
+ * @param {number} params.optionId
+ * @param {Function} params.onMessage - Callback for valid messages
+ * @param {Function} params.onError - Callback for errors
+ * @returns {AbortController} - Controller to abort the connection
  */
-export const connectQueueStatusSSE = ({ performanceId, optionId, onEvent, onError }) => {
-  const url = buildApiUrl(
-    `/queue/status?performanceId=${encodeURIComponent(
-      performanceId
-    )}&optionId=${encodeURIComponent(optionId)}`
-  );
+export const connectQueueStatusSSE = ({ performanceId = 1, optionId = 1, onMessage, onError }) => {
+  const token = getAccessToken();
   const controller = new AbortController();
-  const headers = {
-    Accept: 'text/event-stream',
-    ...buildQueueHeaders(),
-  };
-
-  const dispatchEvent = (rawEvent) => {
-    if (!rawEvent.trim() || !onEvent) {
-      return;
-    }
-    const lines = rawEvent.split('\n');
-    let eventName = 'message';
-    let data = '';
-    for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        const chunk = line.slice(5);
-        data += data ? `\n${chunk.trimStart()}` : chunk.trimStart();
-      }
-    }
-    // SSE 형식이 아닌 순수 JSON 응답도 처리
-    if (!data) {
-      try {
-        JSON.parse(rawEvent);
-        data = rawEvent;
-      } catch {
-        // JSON이 아니면 무시
-      }
-    }
-    if (data) {
-      onEvent({ event: eventName, data });
-    }
-  };
-
-  const streamSse = async (reader) => {
-    const decoder = new TextDecoder();
-    let buffer = '';
-    try {
-      while (true) {
-        const { value, done } = await reader.read();
-        if (done) {
-          break;
-        }
-        buffer += decoder.decode(value, { stream: true });
-        buffer = buffer.replace(/\r\n/g, '\n');
-        let separatorIndex = buffer.indexOf('\n\n');
-        while (separatorIndex !== -1) {
-          const rawEvent = buffer.slice(0, separatorIndex);
-          buffer = buffer.slice(separatorIndex + 2);
-          dispatchEvent(rawEvent);
-          separatorIndex = buffer.indexOf('\n\n');
-        }
-      }
-      if (buffer.trim()) {
-        dispatchEvent(buffer);
-      }
-    } catch (error) {
-      if (!controller.signal.aborted && onError) {
-        onError(error);
-      }
-    }
-  };
+  const url = buildApiUrl(`/queue/status?performanceId=${performanceId}&optionId=${optionId}`);
 
   fetch(url, {
-    headers,
-    credentials: 'include',
+    method: 'GET',
+    headers: {
+      'Authorization': `Bearer ${token}`,
+      'Accept': 'text/event-stream',
+      'Cache-Control': 'no-cache',
+    },
     signal: controller.signal,
   })
-    .then((response) => {
+    .then(async (response) => {
       if (!response.ok) {
-        throw new Error(`SSE connection failed (${response.status})`);
+        throw new Error(`SSE connection failed with status: ${response.status}`);
       }
-      const contentType = response.headers.get('content-type') || '';
-      if (contentType.includes('application/json')) {
-        return response.text().then((text) => {
-          if (text && onEvent) {
-            onEvent({ event: 'message', data: text });
+
+      const reader = response.body.getReader();
+      const decoder = new TextDecoder();
+      let buffer = '';
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+
+          const chunk = decoder.decode(value, { stream: true });
+          buffer += chunk;
+          const lines = buffer.split('\n');
+          buffer = lines.pop(); // Keep partial line in buffer
+
+          for (const line of lines) {
+            if (line.trim() === '') continue;
+
+            // SSE format: "data: { ... }"
+            if (line.startsWith('data:')) {
+              try {
+                const jsonStr = line.slice(5).trim(); // remove "data:"
+                if (!jsonStr) continue;
+
+                const data = JSON.parse(jsonStr);
+
+                // Handle Queue Token logic
+                if (data.status === 'ISSUED' && data.queueToken) {
+                  setStorageItem(QUEUE_TOKEN_KEY, data.queueToken);
+                  // Set expiration
+                  setTimeout(() => {
+                    removeStorageItem(QUEUE_TOKEN_KEY);
+                  }, QUEUE_TOKEN_EXPIRY_MS);
+                }
+
+                if (onMessage) onMessage(data);
+
+                // Close connection if needed (ISSUED or REJECT)
+                if (data.status === 'REJECT') {
+                  controller.abort();
+                }
+                // Optionally close on ISSUED too if logic dictates (User said "Connection closed" for REJECT, implied for ISSUED usually)
+                if (data.status === 'ISSUED') {
+                  controller.abort();
+                }
+
+              } catch (e) {
+                console.error('Failed to parse SSE JSON:', e);
+              }
+            }
           }
-        });
+        }
+      } catch (err) {
+        if (err.name !== 'AbortError' && onError) {
+          onError(err);
+        }
       }
-      if (!response.body) {
-        throw new Error('SSE stream is not available');
-      }
-      return streamSse(response.body.getReader());
     })
-    .catch((error) => {
-      if (!controller.signal.aborted && onError) {
-        onError(error);
+    .catch((err) => {
+      if (err.name !== 'AbortError' && onError) {
+        onError(err);
       }
     });
 
-  return {
-    close: () => controller.abort(),
-  };
+  return controller;
 };

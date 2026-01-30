@@ -36,7 +36,7 @@ export const createSeatWebSocket = ({
   stompClient.onConnect = () => {
     // Subscribe to room broadcasts (other users' actions)
     roomSubscription = stompClient.subscribe(
-      `/topic/seats/${performanceId}/${optionId}`,
+      `/topic/seats.${performanceId}.${optionId}`,
       (message) => {
         try {
           const data = JSON.parse(message.body);
