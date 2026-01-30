@@ -194,6 +194,21 @@ public class Payment extends BaseTimeEntity {
 		this.status = PaymentStatus.CANCELED;
 	}
 
+	public void swapSeatId(String removeSeatId, String addSeatId) {
+		if (removeSeatId == null || addSeatId == null) {
+			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
+		}
+		List<String> updated = new ArrayList<>(this.seatIds);
+		boolean removed = updated.remove(removeSeatId);
+		if (!removed) {
+			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
+		}
+		if (!updated.contains(addSeatId)) {
+			updated.add(addSeatId);
+		}
+		this.seatIds = updated;
+	}
+
 	@Override
 	public boolean equals(Object o) {
 		if (this == o) {
