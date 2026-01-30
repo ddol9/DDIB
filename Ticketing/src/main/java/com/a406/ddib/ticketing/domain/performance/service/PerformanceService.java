@@ -13,18 +13,21 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.a406.ddib.ticketing.domain.performance.exception.PerformanceErrorCode;
+import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceOptionResponse;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceRequest;
 import com.a406.ddib.ticketing.domain.performance.model.dto.PerformanceResponse;
 
 import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
-import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
+import com.a406.ddib.ticketing.domain.performance.model.entity.PerformanceOption;
+import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatTypeInfo;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatInfo;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
-import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
+import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceOptionRepository;
+import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
 import com.a406.ddib.ticketing.global.exception.CustomException;
@@ -40,6 +43,7 @@ import lombok.RequiredArgsConstructor;
 public class PerformanceService {
 
     private final PerformanceRepository performanceRepository;
+    private final PerformanceOptionRepository performanceOptionRepository;
     private final VenueRepository venueRepository;
     private final SeatRepository seatRepository;
     private final SeatTypePriceRepository seatTypePriceRepository;
@@ -74,7 +78,14 @@ public class PerformanceService {
         Performance performance = performanceRepository.findById(performanceId)
                 .orElseThrow(() -> new CustomException(PerformanceErrorCode.PERFORMANCE_NOT_FOUND));
 
-        return PerformanceResponse.from(performance);
+        List<PerformanceOption> options = performanceOptionRepository
+                .findAllByPerformanceIdOrderByStartAtAsc(performanceId);
+
+        List<PerformanceOptionResponse> optionResponses = options.stream()
+                .map(PerformanceOptionResponse::from)
+                .toList();
+
+        return PerformanceResponse.from(performance, optionResponses);
     }
 
     public List<PerformanceResponse> getAllPerformances(com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory category, com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceStatus status) {

@@ -15,10 +15,13 @@ export default defineConfig({
   },
   server: {
     proxy: {
-      '/api': {
-        target: 'http://localhost:8081',
-        changeOrigin: true,
-      },
+      '/api/auth': {target: 'http://localhost:8081',changeOrigin: true},
+      '/api/ticketing': {target: 'http://localhost:8082',changeOrigin: true},
+      '/api/swap': {target: 'http://localhost:8083',changeOrigin: true},
+      '/api/payment': {target: 'http://localhost:8084',changeOrigin: true},
+      '/api/queue': {target: 'http://localhost:8084',changeOrigin: true},
+      '/api/realTime': {target: 'http://localhost:8084',changeOrigin: true},
+      '/api/reservation': {target: 'http://localhost:8084',changeOrigin: true},
     },
   },
 })
