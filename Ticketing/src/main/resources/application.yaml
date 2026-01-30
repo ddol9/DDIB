@@ -27,7 +27,8 @@ spring:
     bootstrap-servers: ${TICKETING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
       key-serializer: org.apache.kafka.common.serialization.StringSerializer
-      value-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      auto-offset-reset: ${TICKETING_KAFKA_AUTO_OFFSET_RESET:earliest}
     consumer:
       group-id: ticketing-group
       key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
@@ -48,13 +49,6 @@ outbox:
   cleanup-cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * ?}
   claim-expiry-minutes: ${OUTBOX_CLAIM_EXPIRY_MINUTES:5}
   retention-hours: ${OUTBOX_RETENTION_HOURS:24}
-
-  kafka:
-    bootstrap-servers: ${TICKETING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
-    consumer:
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      auto-offset-reset: ${TICKETING_KAFKA_AUTO_OFFSET_RESET:earliest}
 
 server:
   port: ${TICKETING_SERVER_PORT:8082}
