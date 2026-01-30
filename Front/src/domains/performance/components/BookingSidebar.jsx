@@ -37,16 +37,17 @@ const css = `
   }
 `;
 
-export function BookingSidebar({ onBooking, ticketStatus }) {
+export function BookingSidebar({ onBooking, ticketStatus, options = [] }) {
     const [selectedDate, setSelectedDate] = useState();
     const [selectedTime, setSelectedTime] = useState(null);
+    const [selectedOptionId, setSelectedOptionId] = useState(null);
     const [countdown, setCountdown] = useState(null);
     const [isCountdownComplete, setIsCountdownComplete] = useState(false);
 
     // 시간 선택 후 예약 만료 카운트다운 시작
     useEffect(() => {
         if (selectedDate && selectedTime && countdown === null) {
-            setCountdown(7);
+            setCountdown(1);
             setIsCountdownComplete(false);
         }
     }, [selectedDate, selectedTime]);
@@ -71,19 +72,54 @@ export function BookingSidebar({ onBooking, ticketStatus }) {
         return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     };
 
-    // Mock sessions based on date
-    const sessions = selectedDate ? [
-        { id: '1', time: '14:00', seats: 150 },
-        { id: '2', time: '19:00', seats: 200 },
-    ] : [];
+    const selectedDateKey = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
+    const normalizedOptions = Array.isArray(options) ? options : [];
+    const hasOptions = normalizedOptions.length > 0;
+
+    const optionSessions = selectedDateKey
+        ? normalizedOptions
+            .map((option) => {
+                const dateValue = option?.startDate;
+                const dateKey = dateValue instanceof Date
+                    ? format(dateValue, 'yyyy-MM-dd')
+                    : typeof dateValue === 'string'
+                        ? dateValue.slice(0, 10)
+                        : null;
+                const timeValue = option?.startTime;
+                const timeLabel = typeof timeValue === 'string'
+                    ? timeValue.slice(0, 5)
+                    : timeValue instanceof Date
+                        ? format(timeValue, 'HH:mm')
+                        : null;
+
+                return {
+                    id: option?.performanceOptionId ?? option?.optionId ?? option?.id ?? null,
+                    dateKey,
+                    time: timeLabel,
+                    status: option?.status,
+                };
+            })
+            .filter((session) => session.id && session.dateKey === selectedDateKey && session.time)
+        : [];
+
+    const fallbackSessions = selectedDate
+        ? [
+            { id: '1', time: '14:00', seats: 150 },
+            { id: '2', time: '19:00', seats: 200 },
+        ]
+        : [];
+
+    const sessions = selectedDate
+        ? (hasOptions ? optionSessions : fallbackSessions)
+        : [];
 
     const handleBooking = () => {
-        if (selectedDate && selectedTime) {
-            onBooking(selectedDate, selectedTime);
+        if (selectedDate && selectedTime && selectedOptionId) {
+            onBooking({ selectedDate, selectedTime, optionId: selectedOptionId });
         }
     };
 
-    const isBookingDisabled = !selectedDate || !selectedTime || ticketStatus !== '예매 가능';
+    const isBookingDisabled = !selectedDate || !selectedTime || !selectedOptionId || ticketStatus !== '예매 가능';
 
     return (
         <div className="flex flex-col gap-2 max-h-[90vh]">
@@ -101,6 +137,7 @@ export function BookingSidebar({ onBooking, ticketStatus }) {
                         onSelect={(date) => {
                             setSelectedDate(date);
                             setSelectedTime(null);
+                            setSelectedOptionId(null);
                             setCountdown(null);
                             setIsCountdownComplete(false);
                         }}
@@ -125,6 +162,10 @@ export function BookingSidebar({ onBooking, ticketStatus }) {
                         <div className="text-center py-4 text-muted-foreground text-xs">
                             예매 날짜를 먼저 선택해주세요.
                         </div>
+                    ) : sessions.length === 0 ? (
+                        <div className="text-center py-4 text-muted-foreground text-xs">
+                            선택한 날짜에 가능한 회차가 없습니다.
+                        </div>
                     ) : (
                         <div className="space-y-1.5">
                             {sessions.map((session) => (
@@ -133,6 +174,7 @@ export function BookingSidebar({ onBooking, ticketStatus }) {
                                     onClick={() => {
                                         if (selectedTime === session.time) return;
                                         setSelectedTime(session.time);
+                                        setSelectedOptionId(session.id);
                                         setCountdown(null);
                                         setIsCountdownComplete(false);
                                     }}
@@ -143,7 +185,9 @@ export function BookingSidebar({ onBooking, ticketStatus }) {
                                 >
                                     <div className="flex items-center justify-between">
                                         <span className="font-medium text-sm">{session.time}</span>
-                                        <span className="text-xs text-muted-foreground">잔여석 {session.seats}석</span>
+                                        {session.seats !== undefined && session.seats !== null && (
+                                            <span className="text-xs text-muted-foreground">잔여석 {session.seats}석</span>
+                                        )}
                                     </div>
                                 </button>
                             ))}
