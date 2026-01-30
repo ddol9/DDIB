@@ -388,6 +388,10 @@
             }
         }
 
+        function roomTopic(performanceId, optionId) {
+            return `/topic/seats.${performanceId}.${optionId}`;
+        }
+
         // WebSocket Connection
         function connect() {
             const userId = document.getElementById('userId').value;
@@ -427,7 +431,7 @@
                     log('success', 'Connected to WebSocket');
 
                     // Subscribe to room topic (broadcast messages)
-                    const topic = `/topic/seats/${performanceId}/${optionId}`;
+                    const topic = roomTopic(performanceId, optionId);
                     stompClient.subscribe(topic, function(message) {
                         handleMessage(JSON.parse(message.body));
                     });
