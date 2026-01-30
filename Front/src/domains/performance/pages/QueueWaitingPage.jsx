@@ -22,6 +22,7 @@ export function QueueWaitingPage() {
   const [initialRank, setInitialRank] = useState(null);
   const [status, setStatus] = useState('CONNECTING');
   const [errorMessage, setErrorMessage] = useState('');
+  const [queueToken, setQueueToken] = useState(null);
 
   useEffect(() => {
     setErrorMessage('');
@@ -56,13 +57,7 @@ export function QueueWaitingPage() {
       }
 
       if (nextStatus === 'ISSUED' || payload?.queueToken) {
-        const nextState = {
-          ...ticket,
-          performanceId,
-          optionId,
-          queueToken: payload?.queueToken,
-        };
-        navigate(paths.performanceSeats(performanceId), { state: nextState });
+        setQueueToken(payload?.queueToken);
         return;
       }
 
@@ -112,7 +107,20 @@ export function QueueWaitingPage() {
         stream.close();
       }
     };
-  }, [performanceId, optionId, navigate]);
+  }, [performanceId, optionId]);
+
+  // ISSUED 상태가 되면 좌석 선택 페이지로 이동
+  useEffect(() => {
+    if (status === 'ISSUED' && queueToken) {
+      const nextState = {
+        ...ticket,
+        performanceId,
+        optionId,
+        queueToken,
+      };
+      navigate(paths.performanceSeats(performanceId), { state: nextState, replace: true });
+    }
+  }, [status, queueToken, navigate, ticket, performanceId, optionId]);
 
   const formatTime = (seconds) => {
     if (seconds === null || seconds === undefined || Number.isNaN(seconds)) {

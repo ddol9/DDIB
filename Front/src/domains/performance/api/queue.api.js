@@ -65,6 +65,15 @@ export const connectQueueStatusSSE = ({ performanceId, optionId, onEvent, onErro
         data += data ? `\n${chunk.trimStart()}` : chunk.trimStart();
       }
     }
+    // SSE 형식이 아닌 순수 JSON 응답도 처리
+    if (!data) {
+      try {
+        JSON.parse(rawEvent);
+        data = rawEvent;
+      } catch {
+        // JSON이 아니면 무시
+      }
+    }
     if (data) {
       onEvent({ event: eventName, data });
     }

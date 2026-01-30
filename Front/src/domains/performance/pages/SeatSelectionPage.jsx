@@ -1,56 +1,149 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
-import { Clock, X, ChevronRight } from 'lucide-react';
+import { Clock, X, ChevronRight, Loader2 } from 'lucide-react';
+import { getSeats } from '../api/performance.api';
+import { createSeatWebSocket } from '../api/seats.api';
 
 export function SeatSelectionPage() {
   const navigate = useNavigate();
-
   const location = useLocation();
-  const ticket = location.state;
+  const ticket = location.state || {};
+  const { performanceId, optionId, queueToken } = ticket;
+
+  const [seats, setSeats] = useState([]);
+  const [seatConfig, setSeatConfig] = useState([]);
   const [selectedSeats, setSelectedSeats] = useState([]);
-  const [timeLeft, setTimeLeft] = useState(300); // 5 minutes
+  const [occupiedSeats, setOccupiedSeats] = useState(new Set());
+  const [soldSeats, setSoldSeats] = useState(new Set());
+  const [myLockedSeats, setMyLockedSeats] = useState(new Set());
+  const [timeLeft, setTimeLeft] = useState(300);
+  const [expiresAt, setExpiresAt] = useState(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isConnected, setIsConnected] = useState(false);
+  const [error, setError] = useState(null);
 
-  // Generate mock seats
-  const generateSeats = () => {
-    const seats = [];
-    const zones = [
-      { zone: 'VIP', rows: ['A', 'B'], seatsPerRow: 10, price: 150000 },
-      { zone: 'R', rows: ['C', 'D', 'E'], seatsPerRow: 12, price: 120000 },
-      { zone: 'S', rows: ['F', 'G', 'H'], seatsPerRow: 14, price: 90000 },
-    ];
+  const wsRef = useRef(null);
 
-    zones.forEach(({ zone, rows, seatsPerRow, price }) => {
-      rows.forEach((row) => {
-        for (let num = 1; num <= seatsPerRow; num++) {
-          // Randomly mark some seats as taken
-          const isTaken = Math.random() > 0.7;
-          seats.push({
-            id: `${zone}-${row}-${num}`,
-            row,
-            number: num,
-            zone,
-            price,
-            status: isTaken ? 'taken' : 'available',
-          });
+  // Fetch seat configuration from Ticketing API
+  useEffect(() => {
+    if (!performanceId || !optionId) {
+      setError('공연 정보가 없습니다.');
+      setIsLoading(false);
+      return;
+    }
+
+    const fetchSeats = async () => {
+      try {
+        const data = await getSeats(performanceId, optionId);
+        setSeatConfig(data.seatConfiguration || []);
+        setSeats(data.seats || []);
+        setIsLoading(false);
+      } catch (err) {
+        setError('좌석 정보를 불러오는데 실패했습니다.');
+        setIsLoading(false);
+      }
+    };
+
+    fetchSeats();
+  }, [performanceId, optionId]);
+
+  // WebSocket connection
+  useEffect(() => {
+    if (!performanceId || !optionId || !queueToken) {
+      return;
+    }
+
+    wsRef.current = createSeatWebSocket({
+      performanceId,
+      optionId,
+      queueToken,
+      onConnect: () => {
+        setIsConnected(true);
+        setError(null);
+      },
+      onDisconnect: () => {
+        setIsConnected(false);
+      },
+      onError: () => {
+        // cleanup 중 에러는 무시 (StrictMode 대응)
+      },
+      onInitialState: ({ occupiedSeats: occupied, soldSeats: sold, myLockedSeats: myLocked, expiresAt: expires }) => {
+        console.log('[Seats] Initial state - occupied:', occupied, 'sold:', sold, 'myLocked:', myLocked);
+        setOccupiedSeats(new Set(occupied || []));
+        setSoldSeats(new Set(sold || []));
+        setMyLockedSeats(new Set(myLocked || []));
+
+        if (expires) {
+          setExpiresAt(expires);
+          const now = Math.floor(Date.now() / 1000);
+          setTimeLeft(Math.max(0, expires - now));
         }
-      });
+      },
+      onSeatLocked: (seatIds) => {
+        setOccupiedSeats((prev) => {
+          const next = new Set(prev);
+          seatIds.forEach((id) => next.add(id));
+          return next;
+        });
+      },
+      onSeatReleased: (seatIds) => {
+        setOccupiedSeats((prev) => {
+          const next = new Set(prev);
+          seatIds.forEach((id) => next.delete(id));
+          return next;
+        });
+      },
+      onSeatExpired: (seatIds) => {
+        // 만료된 좌석 선점 해제
+        setOccupiedSeats((prev) => {
+          const next = new Set(prev);
+          seatIds.forEach((id) => next.delete(id));
+          return next;
+        });
+        setMyLockedSeats((prev) => {
+          const next = new Set(prev);
+          seatIds.forEach((id) => next.delete(id));
+          return next;
+        });
+        // 선택 목록에서도 제거
+        setSelectedSeats((prev) => prev.filter((s) => !seatIds.includes(s.id)));
+      },
+      onLockSuccess: ({ seatIds, expiresAt: expires }) => {
+        setMyLockedSeats((prev) => {
+          const next = new Set(prev);
+          seatIds.forEach((id) => next.add(id));
+          return next;
+        });
+        if (expires) {
+          setExpiresAt(expires);
+        }
+      },
+      onLockFailed: ({ failedSeatIds, reason }) => {
+        alert(reason || '좌석 선택에 실패했습니다.');
+        // Remove failed seats from selection
+        setSelectedSeats((prev) => prev.filter((s) => !failedSeatIds.includes(s.id)));
+      },
     });
 
-    return seats;
-  };
+    return () => {
+      if (wsRef.current) {
+        wsRef.current.disconnect();
+      }
+    };
+  }, [performanceId, optionId, queueToken, seats]);
 
-  const [seats] = useState(generateSeats());
-
+  // Timer countdown
   useEffect(() => {
     const timer = setInterval(() => {
       setTimeLeft((prev) => {
         if (prev <= 1) {
           alert('선택 시간이 만료되었습니다. 다시 예매를 진행해주세요.');
-          navigate(paths.performances);
+          // 공연 상세 페이지로 이동
+          navigate(paths.performanceDetail(performanceId));
           return 0;
         }
         return prev - 1;
@@ -58,7 +151,7 @@ export function SeatSelectionPage() {
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [navigate]);
+  }, [navigate, performanceId]);
 
   const formatTime = (seconds) => {
     const minutes = Math.floor(seconds / 60);
@@ -66,45 +159,186 @@ export function SeatSelectionPage() {
     return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  const handleSeatClick = (seat) => {
-    if (seat.status === 'taken') return;
+  // Get seat info with status
+  const getSeatWithStatus = useCallback((seatId) => {
+    const seat = seats.find((s) => s.id === seatId);
+    if (!seat) return null;
 
-    const isSelected = selectedSeats.some((s) => s.id === seat.id);
+    // label이 바로 row (예: "A"), number가 좌석 번호 (예: 1)
+    const row = seat.label;
+    const number = seat.number;
+    const seatLabel = `${row}${number}`; // "A1" 형식으로 표시용
+
+    // Find zone from seatConfig (매핑 적용)
+    const zoneMap = { 'VVIP': 'VIP', 'VIP': 'R', 'R': 'S' };
+    let zone = '';
+    let price = 0;
+    for (const config of seatConfig) {
+      if (config.rows.includes(row)) {
+        zone = zoneMap[config.seatType] || config.seatType;
+        price = config.price;
+        break;
+      }
+    }
+
+    let status = 'available';
+    if (soldSeats.has(seatId)) {
+      status = 'sold';
+    } else if (myLockedSeats.has(seatId)) {
+      status = 'mine';
+    } else if (occupiedSeats.has(seatId)) {
+      status = 'occupied';
+    }
+
+    return {
+      ...seat,
+      row,
+      number,
+      seatLabel,
+      zone,
+      price,
+      status,
+    };
+  }, [seats, seatConfig, soldSeats, myLockedSeats, occupiedSeats]);
+
+  // myLockedSeats가 있으면 selectedSeats 복원 (seats 로드 후)
+  useEffect(() => {
+    if (seats.length > 0 && myLockedSeats.size > 0 && selectedSeats.length === 0) {
+      const restored = [...myLockedSeats]
+        .map((seatId) => getSeatWithStatus(seatId))
+        .filter((s) => s !== null);
+      if (restored.length > 0) {
+        setSelectedSeats(restored);
+      }
+    }
+  }, [seats, myLockedSeats, getSeatWithStatus, selectedSeats.length]);
+
+  const handleSeatClick = (seatId) => {
+    const seat = getSeatWithStatus(seatId);
+    if (!seat) return;
+
+    console.log('[Seats] Click seat:', seatId, 'status:', seat.status, 'occupiedSeats:', [...occupiedSeats]);
+
+    // Cannot select sold or occupied seats
+    if (seat.status === 'sold' || seat.status === 'occupied') {
+      console.log('[Seats] Seat is unavailable, ignoring click');
+      return;
+    }
+
+    const isSelected = selectedSeats.some((s) => s.id === seatId);
 
     if (isSelected) {
-      setSelectedSeats(selectedSeats.filter((s) => s.id !== seat.id));
+      // Release seat
+      setSelectedSeats(selectedSeats.filter((s) => s.id !== seatId));
+      if (wsRef.current && myLockedSeats.has(seatId)) {
+        wsRef.current.releaseSeats([seatId]);
+        setMyLockedSeats((prev) => {
+          const next = new Set(prev);
+          next.delete(seatId);
+          return next;
+        });
+      }
     } else {
+      // Lock seat
       if (selectedSeats.length >= 4) {
         alert('좌석은 최대 4매까지 선택할 수 있습니다.');
         return;
       }
       setSelectedSeats([...selectedSeats, seat]);
+      if (wsRef.current) {
+        wsRef.current.lockSeats([seatId]);
+      }
     }
   };
 
-  const getSeatsByZone = (zone) => {
-    return seats.filter((s) => s.zone === zone);
+  const getSeatsByZone = (mappedZone) => {
+    // 매핑된 zone에 해당하는 좌석들 찾기
+    return seats
+      .map((s) => getSeatWithStatus(s.id))
+      .filter((s) => s && s.zone === mappedZone);
   };
 
-  const totalPrice = selectedSeats.reduce((sum, seat) => sum + seat.price, 0);
+  // 백엔드 데이터를 VIP → R → S로 재매핑
+  // VVIP → VIP, VIP → R, R → S
+  const zoneMapping = { 'VVIP': 'VIP', 'VIP': 'R', 'R': 'S' };
+  const mappedSeatConfig = seatConfig.map((config) => ({
+    ...config,
+    seatType: zoneMapping[config.seatType] || config.seatType,
+  }));
+
+  // 좌석 구역 순서 정렬 (VIP → R → S)
+  const zoneOrder = ['VIP', 'R', 'S'];
+  const sortedSeatConfig = [...mappedSeatConfig].sort((a, b) => {
+    const aIndex = zoneOrder.indexOf(a.seatType);
+    const bIndex = zoneOrder.indexOf(b.seatType);
+    return (aIndex === -1 ? 999 : aIndex) - (bIndex === -1 ? 999 : bIndex);
+  });
+
+  const totalPrice = selectedSeats.reduce((sum, seat) => sum + (seat.price || 0), 0);
 
   const handleProceedToPayment = () => {
     if (selectedSeats.length === 0) {
       alert('좌석을 선택해주세요.');
       return;
     }
-    navigate(paths.payment, { state: { ...ticket, selectedSeats, totalPrice } });
+    navigate(paths.payment, {
+      state: {
+        ...ticket,
+        selectedSeats,
+        totalPrice,
+      },
+    });
   };
 
   const getSeatColor = (seat) => {
-    const isSelected = selectedSeats.some((s) => s.id === seat.id);
-    if (isSelected) return 'bg-primary text-white';
-    if (seat.status === 'taken') return 'bg-muted text-muted-foreground cursor-not-allowed';
+    if (!seat) return 'bg-muted';
 
-    if (seat.zone === 'VIP') return 'bg-red-100 hover:bg-red-200 text-red-700';
-    if (seat.zone === 'R') return 'bg-blue-100 hover:bg-blue-200 text-blue-700';
-    return 'bg-green-100 hover:bg-green-200 text-green-700';
+    const isSelected = selectedSeats.some((s) => s.id === seat.id);
+
+    // 1. 내가 선택한 좌석 (보라색)
+    if (isSelected || seat.status === 'mine') {
+      return 'bg-indigo-500 hover:bg-indigo-600 text-white';
+    }
+
+    // 2. 선택 불가 (회색) - 판매완료 또는 다른 사람이 선점
+    if (seat.status === 'sold' || seat.status === 'occupied') {
+      return 'bg-gray-300 text-gray-500 cursor-not-allowed';
+    }
+
+    // 3. 좌석 등급별 색상 (VIP=빨강, R=파랑, S=초록)
+    if (seat.zone === 'VIP') {
+      return 'bg-red-200 hover:bg-red-300 text-red-800';
+    }
+    if (seat.zone === 'R') {
+      return 'bg-blue-200 hover:bg-blue-300 text-blue-800';
+    }
+    if (seat.zone === 'S') {
+      return 'bg-emerald-200 hover:bg-emerald-300 text-emerald-800';
+    }
+    return 'bg-gray-200 hover:bg-gray-300 text-gray-700';
   };
+
+  if (isLoading) {
+    return (
+      <Layout currentPage="performances">
+        <div className="flex items-center justify-center min-h-[400px]">
+          <Loader2 className="w-8 h-8 animate-spin text-primary" />
+          <span className="ml-2">좌석 정보를 불러오는 중...</span>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (error) {
+    return (
+      <Layout currentPage="performances">
+        <div className="flex flex-col items-center justify-center min-h-[400px]">
+          <p className="text-destructive mb-4">{error}</p>
+          <Button onClick={() => navigate(paths.performances)}>공연 목록으로</Button>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout currentPage="performances">
@@ -114,6 +348,13 @@ export function SeatSelectionPage() {
           <div>
             <h1 className="text-3xl font-bold mb-1">좌석 선택</h1>
             <p className="text-muted-foreground">{ticket?.title || '공연명'}</p>
+            <p className="text-sm text-muted-foreground">
+              {isConnected ? (
+                <span className="text-green-600">실시간 연결됨</span>
+              ) : (
+                <span className="text-yellow-600">연결 중...</span>
+              )}
+            </p>
           </div>
 
           <Card className={`border-2 ${timeLeft < 60 ? 'border-destructive bg-destructive/5' : 'border-primary bg-accent/50'}`} padding="sm">
@@ -139,97 +380,56 @@ export function SeatSelectionPage() {
               </div>
 
               {/* Legend */}
-              <div className="flex gap-4 justify-center text-sm">
+              <div className="flex gap-4 justify-center text-sm flex-wrap">
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 bg-red-100 border border-red-300 rounded" />
-                  <span>VIP석</span>
+                  <div className="w-6 h-6 bg-red-200 border border-red-300 rounded" />
+                  <span>VIP</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 bg-blue-100 border border-blue-300 rounded" />
-                  <span>R석</span>
+                  <div className="w-6 h-6 bg-blue-200 border border-blue-300 rounded" />
+                  <span>R</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 bg-green-100 border border-green-300 rounded" />
-                  <span>S석</span>
+                  <div className="w-6 h-6 bg-emerald-200 border border-emerald-300 rounded" />
+                  <span>S</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 bg-muted border border-border rounded" />
-                  <span>판매 완료</span>
-                </div>
-                <div className="flex items-center gap-2">
-                  <div className="w-6 h-6 bg-primary border border-primary rounded" />
+                  <div className="w-6 h-6 bg-indigo-500 border border-indigo-600 rounded" />
                   <span>선택 좌석</span>
                 </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-6 h-6 bg-gray-300 border border-gray-400 rounded" />
+                  <span>선택 불가</span>
+                </div>
               </div>
 
-              {/* Seats - VIP */}
-              <div className="space-y-2">
-                <p className="text-sm font-medium text-center text-muted-foreground">VIP 구역</p>
-                {['A', 'B'].map((row) => (
-                  <div key={row} className="flex gap-1 justify-center items-center">
-                    <span className="w-6 text-xs text-muted-foreground">{row}</span>
-                    {getSeatsByZone('VIP')
-                      .filter((s) => s.row === row)
-                      .map((seat) => (
-                        <button
-                          key={seat.id}
-                          onClick={() => handleSeatClick(seat)}
-                          disabled={seat.status === 'taken'}
-                          className={`w-8 h-8 text-xs rounded ${getSeatColor(seat)} transition-colors`}
-                          title={`${seat.row}${seat.number} - ${seat.price.toLocaleString()}원`}
-                        >
-                          {seat.number}
-                        </button>
-                      ))}
-                  </div>
-                ))}
-              </div>
-
-              {/* Seats - R */}
-              <div className="space-y-2 pt-4 border-t border-border">
-                <p className="text-sm font-medium text-center text-muted-foreground">R 구역</p>
-                {['C', 'D', 'E'].map((row) => (
-                  <div key={row} className="flex gap-1 justify-center items-center">
-                    <span className="w-6 text-xs text-muted-foreground">{row}</span>
-                    {getSeatsByZone('R')
-                      .filter((s) => s.row === row)
-                      .map((seat) => (
-                        <button
-                          key={seat.id}
-                          onClick={() => handleSeatClick(seat)}
-                          disabled={seat.status === 'taken'}
-                          className={`w-8 h-8 text-xs rounded ${getSeatColor(seat)} transition-colors`}
-                          title={`${seat.row}${seat.number} - ${seat.price.toLocaleString()}원`}
-                        >
-                          {seat.number}
-                        </button>
-                      ))}
-                  </div>
-                ))}
-              </div>
-
-              {/* Seats - S */}
-              <div className="space-y-2 pt-4 border-t border-border">
-                <p className="text-sm font-medium text-center text-muted-foreground">S 구역</p>
-                {['F', 'G', 'H'].map((row) => (
-                  <div key={row} className="flex gap-1 justify-center items-center">
-                    <span className="w-6 text-xs text-muted-foreground">{row}</span>
-                    {getSeatsByZone('S')
-                      .filter((s) => s.row === row)
-                      .map((seat) => (
-                        <button
-                          key={seat.id}
-                          onClick={() => handleSeatClick(seat)}
-                          disabled={seat.status === 'taken'}
-                          className={`w-8 h-8 text-xs rounded ${getSeatColor(seat)} transition-colors`}
-                          title={`${seat.row}${seat.number} - ${seat.price.toLocaleString()}원`}
-                        >
-                          {seat.number}
-                        </button>
-                      ))}
-                  </div>
-                ))}
-              </div>
+              {/* Seats by Zone */}
+              {sortedSeatConfig.map((config) => (
+                <div key={config.seatType} className="space-y-2 pt-4 border-t border-border first:border-t-0 first:pt-0">
+                  <p className="text-sm font-medium text-center text-muted-foreground">
+                    {config.seatType} Zone
+                  </p>
+                  {config.rows.map((row) => (
+                    <div key={row} className="flex gap-1 justify-center items-center">
+                      <span className="w-6 text-xs text-muted-foreground">{row}</span>
+                      {getSeatsByZone(config.seatType)
+                        .filter((s) => s.row === row)
+                        .sort((a, b) => a.number - b.number)
+                        .map((seat) => (
+                          <button
+                            key={seat.id}
+                            onClick={() => handleSeatClick(seat.id)}
+                            disabled={seat.status === 'sold' || seat.status === 'occupied'}
+                            className={`w-8 h-8 text-xs rounded ${getSeatColor(seat)} transition-colors`}
+                            title={`${seat.seatLabel} - ${(seat.price || 0).toLocaleString()}원`}
+                          >
+                            {seat.number}
+                          </button>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+              ))}
             </div>
           </Card>
 
@@ -252,14 +452,14 @@ export function SeatSelectionPage() {
                     >
                       <div>
                         <p className="font-medium">
-                          {seat.zone} {seat.row}{seat.number}
+                          {seat.zone} {seat.seatLabel}
                         </p>
                         <p className="text-sm text-muted-foreground">
-                          {seat.price.toLocaleString()}원
+                          {(seat.price || 0).toLocaleString()}원
                         </p>
                       </div>
                       <button
-                        onClick={() => handleSeatClick(seat)}
+                        onClick={() => handleSeatClick(seat.id)}
                         className="p-1 hover:bg-destructive/10 rounded-full transition-colors"
                       >
                         <X className="w-4 h-4 text-muted-foreground hover:text-destructive" />
