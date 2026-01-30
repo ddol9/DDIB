@@ -1,9 +1,9 @@
 package com.a406.ddib.ticketing.domain.ticket.service;
 
-import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
-import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
+import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
+import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.ticket.event.PaymentSucceededEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
