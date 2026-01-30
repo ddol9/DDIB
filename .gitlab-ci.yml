@@ -367,6 +367,11 @@ deploy-realtime:
       -n realtime \
       --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=REALTIME_REDIS_HOST="$REALTIME_REDIS_HOST" \
+      --from-literal=REALTIME_BROKER_HOST="$REALTIME_BROKER_HOST" \
+      --from-literal=REALTIME_BROKER_SYSTEM_LOGIN="$REALTIME_BROKER_SYSTEM_LOGIN" \
+      --from-literal=REALTIME_BROKER_SYSTEM_PASSCODE="$REALTIME_BROKER_SYSTEM_PASSCODE" \
+      --from-literal=REALTIME_BROKER_CLIENT_LOGIN="$REALTIME_BROKER_CLIENT_LOGIN" \
+      --from-literal=REALTIME_BROKER_CLIENT_PASSCODE="$REALTIME_BROKER_CLIENT_PASSCODE" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
     sudo kubectl create secret docker-registry regcred \
