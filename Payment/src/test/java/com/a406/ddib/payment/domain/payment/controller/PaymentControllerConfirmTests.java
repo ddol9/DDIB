@@ -7,11 +7,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmResponse;
-import com.a406.ddib.payment.domain.payment.exception.PaymentExceptionHandler;
 import com.a406.ddib.payment.domain.payment.service.PaymentCancelService;
 import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
 import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
 import com.a406.ddib.payment.domain.payment.service.PaymentStatusService;
+import com.a406.ddib.payment.global.exception.GlobalExceptionHandler;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -52,7 +52,7 @@ class PaymentControllerConfirmTests {
 		);
 		objectMapper = new ObjectMapper();
 		mockMvc = MockMvcBuilders.standaloneSetup(controller)
-			.setControllerAdvice(new PaymentExceptionHandler())
+			.setControllerAdvice(new GlobalExceptionHandler())
 			.build();
 	}
 

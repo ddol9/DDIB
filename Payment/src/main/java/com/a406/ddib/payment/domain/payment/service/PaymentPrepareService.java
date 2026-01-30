@@ -5,8 +5,9 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
+import com.a406.ddib.payment.global.exception.CommonErrorCode;
+import com.a406.ddib.payment.global.exception.CustomException;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -40,7 +41,7 @@ public class PaymentPrepareService {
 	public PaymentPrepareResponse prepare(PaymentPrepareRequest request) {
 		List<String> seatIds = normalizeSeatIds(request.seatIds());
 		if (seatIds.isEmpty()) {
-			throw new PaymentException(PaymentErrorCode.INVALID_REQUEST);
+			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
 		}
 		PaymentTokenPayload payload = paymentTokenValidator.validateForPrepare(request);
 		int amount = paymentAmountCalculator.calculateAmount(seatIds);
@@ -48,7 +49,7 @@ public class PaymentPrepareService {
 		return paymentRepository.findByTokenId(request.tokenId())
 			.map(payment -> {
 				if (payment.getStatus() != PaymentStatus.READY) {
-					throw new PaymentException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
+					throw new CustomException(PaymentErrorCode.ORDER_NOT_CONFIRMABLE);
 				}
 				return buildResponse(payment, payload.userId(), seatIds);
 			})
@@ -100,6 +101,31 @@ public class PaymentPrepareService {
 		if (seatIds == null) {
 			return new ArrayList<>();
 		}
-		return new ArrayList<>(new LinkedHashSet<>(seatIds));
+		List<String> normalized = new ArrayList<>(new LinkedHashSet<>(seatIds));
+		validateSeatIds(normalized);
+		return normalized;
+	}
+
+	private void validateSeatIds(List<String> seatIds) {
+		if (seatIds.isEmpty()) {
+			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
+		}
+		for (String seatId : seatIds) {
+			if (seatId == null || seatId.isBlank()) {
+				throw new CustomException(CommonErrorCode.INVALID_REQUEST);
+			}
+			if (!isNumeric(seatId)) {
+				throw new CustomException(CommonErrorCode.INVALID_REQUEST);
+			}
+		}
+	}
+
+	private boolean isNumeric(String value) {
+		for (int i = 0; i < value.length(); i++) {
+			if (!Character.isDigit(value.charAt(i))) {
+				return false;
+			}
+		}
+		return true;
 	}
 }

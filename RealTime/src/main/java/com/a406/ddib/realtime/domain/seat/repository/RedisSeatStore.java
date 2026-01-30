@@ -1,12 +1,13 @@
 package com.a406.ddib.realtime.domain.seat.repository;
 
 import com.a406.ddib.realtime.domain.seat.dto.TokenInfo;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.script.DefaultRedisScript;
 import org.springframework.stereotype.Repository;
 
-import java.time.Duration;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Optional;
@@ -17,23 +18,24 @@ import java.util.stream.Collectors;
  * Redis 기반 좌석 저장소 구현체
  * - Lua 스크립트로 원자적 Lock/Release 보장
  * - SeatRedisKey로 키 생성 중앙화
+ * - 토큰은 대기열 서버에서 저장, RealTime은 조회만
  */
 @Slf4j
 @Repository
 public class RedisSeatStore implements SeatStore {
 
     private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
 
     // Lua Scripts
     private final DefaultRedisScript<Long> lockSeatScript;
     private final DefaultRedisScript<Long> releaseSeatScript;
-    private final DefaultRedisScript<Long> deleteTokenScript;
 
-    public RedisSeatStore(StringRedisTemplate redisTemplate) {
+    public RedisSeatStore(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
+        this.objectMapper = objectMapper;
         this.lockSeatScript = createLockSeatScript();
         this.releaseSeatScript = createReleaseSeatScript();
-        this.deleteTokenScript = createDeleteTokenScript();
         log.info("RedisSeatStore initialized");
     }
 
@@ -104,87 +106,20 @@ public class RedisSeatStore implements SeatStore {
         return redisScript;
     }
 
-    /**
-     * Lua Script: 원자적 토큰 삭제
-     * 3개 키(mainKey, tokenToUserKey, userKey)를 원자적으로 삭제
-     * 1. mainKey에서 userId 조회
-     * 2. userId가 있으면 userKey 생성 후 삭제
-     * 3. 3개 키 모두 삭제
-     * Returns: 삭제된 키 수
-     */
-    private DefaultRedisScript<Long> createDeleteTokenScript() {
-        String script = """
-            local mainKey = KEYS[1]
-            local tokenToUserKey = KEYS[2]
-            local userKeyPrefix = ARGV[1]
-            local userKeySuffix = ARGV[2]
-
-            -- mainKey에서 userId 조회
-            local userId = redis.call('GET', mainKey)
-
-            -- 삭제 카운트
-            local deleted = 0
-
-            -- mainKey 삭제
-            deleted = deleted + redis.call('DEL', mainKey)
-
-            -- tokenToUserKey 삭제
-            deleted = deleted + redis.call('DEL', tokenToUserKey)
-
-            -- userId가 있으면 userKey도 삭제
-            if userId then
-                local userKey = userKeyPrefix .. userId .. userKeySuffix
-                deleted = deleted + redis.call('DEL', userKey)
-            end
-
-            return deleted
-            """;
-
-        DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>();
-        redisScript.setScriptText(script);
-        redisScript.setResultType(Long.class);
-        return redisScript;
-    }
-
     // ==================== QueueToken TTL 조회 ====================
 
     @Override
     public long getQueueTokenTtl(Long userId, Long performanceId, Long optionId) {
-        // userQueueToken 키의 TTL 조회 (메인 토큰보다 60초 더 긺)
+        // userQueueToken 키의 TTL 조회
         String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
         Long ttl = redisTemplate.getExpire(userKey);
         if (ttl == null || ttl < 0) {
             return ttl != null ? ttl : -2;
         }
-        // 버퍼(60초)를 빼서 실제 토큰 만료까지 남은 시간 반환
-        return Math.max(0, ttl - 60);
+        return ttl;
     }
 
-    // ==================== Queue Token Operations ====================
-
-    @Override
-    public void saveToken(Long performanceId, Long optionId, String tokenId, Long userId, int ttlSeconds) {
-        try {
-            Duration ttl = Duration.ofSeconds(ttlSeconds);
-            // 역인덱스는 메인 토큰보다 60초 더 길게 (만료 이벤트 처리용)
-            Duration userKeyTtl = Duration.ofSeconds(ttlSeconds + 60);
-            Duration tokenToUserTtl = Duration.ofSeconds(ttlSeconds + 120);
-
-            String mainKey = SeatRedisKey.queueToken(performanceId, optionId, tokenId);
-            redisTemplate.opsForValue().set(mainKey, String.valueOf(userId), ttl);
-
-            String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
-            redisTemplate.opsForValue().set(userKey, tokenId, userKeyTtl);
-
-            String tokenToUserKey = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
-            redisTemplate.opsForValue().set(tokenToUserKey, String.valueOf(userId), tokenToUserTtl);
-
-            log.info("Token saved: performanceId={}, optionId={}, tokenId={}, userId={}, ttl={}s",
-                    performanceId, optionId, tokenId, userId, ttlSeconds);
-        } catch (Exception e) {
-            log.error("Failed to save token: {}", tokenId, e);
-        }
-    }
+    // ==================== Queue Token Operations (대기열 서버에서 저장, RealTime은 조회만) ====================
 
     @Override
     public Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId) {
@@ -194,42 +129,14 @@ public class RedisSeatStore implements SeatStore {
             return Optional.empty();
         }
         try {
-            Long userId = Long.parseLong(value);
+            // 대기열 서버에서 JSON 형식으로 저장: {"userId":1,"createdAt":...}
+            JsonNode jsonNode = objectMapper.readTree(value);
+            Long userId = jsonNode.get("userId").asLong();
             return Optional.of(TokenInfo.builder().userId(userId).build());
         } catch (Exception e) {
-            log.error("Failed to parse token userId: {}", tokenId, e);
+            log.error("Failed to parse token JSON: tokenId={}, value={}", tokenId, value, e);
             return Optional.empty();
         }
-    }
-
-    @Override
-    public void deleteToken(Long performanceId, Long optionId, String tokenId) {
-        String mainKey = SeatRedisKey.queueToken(performanceId, optionId, tokenId);
-        String tokenToUserKey = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
-
-        // userKey 패턴: user:{userId}:performance:{id}:option:{id}:queueToken
-        String userKeyPrefix = "user:";
-        String userKeySuffix = ":" + SeatRedisKey.performanceOption(performanceId, optionId) + ":queueToken";
-
-        Long deleted = redisTemplate.execute(
-                deleteTokenScript,
-                Arrays.asList(mainKey, tokenToUserKey),
-                userKeyPrefix,
-                userKeySuffix
-        );
-
-        log.info("Token deleted atomically: performanceId={}, optionId={}, tokenId={}, keysDeleted={}",
-                performanceId, optionId, tokenId, deleted);
-    }
-
-    @Override
-    public void deleteTokenMappings(Long performanceId, Long optionId, String tokenId, Long userId) {
-        String tokenToUserKey = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
-        String userTokenKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
-
-        redisTemplate.delete(Arrays.asList(tokenToUserKey, userTokenKey));
-
-        log.debug("Token mappings deleted: tokenId={}, userId={}", tokenId, userId);
     }
 
     @Override
@@ -237,21 +144,6 @@ public class RedisSeatStore implements SeatStore {
         String userKey = SeatRedisKey.userQueueToken(userId, performanceId, optionId);
         String tokenId = redisTemplate.opsForValue().get(userKey);
         return Optional.ofNullable(tokenId);
-    }
-
-    @Override
-    public Optional<Long> findUserIdByToken(Long performanceId, Long optionId, String tokenId) {
-        String key = SeatRedisKey.tokenToUser(performanceId, optionId, tokenId);
-        String value = redisTemplate.opsForValue().get(key);
-        if (value == null) {
-            return Optional.empty();
-        }
-        try {
-            return Optional.of(Long.parseLong(value));
-        } catch (Exception e) {
-            log.error("Failed to parse token userId: {}", tokenId, e);
-            return Optional.empty();
-        }
     }
 
     // ==================== Seat Lock Operations (Lua Script) ====================

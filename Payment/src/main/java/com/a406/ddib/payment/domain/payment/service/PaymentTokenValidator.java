@@ -3,9 +3,11 @@ package com.a406.ddib.payment.domain.payment.service;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
+
 import java.time.Duration;
 import java.time.Instant;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.ReactiveStringRedisTemplate;
@@ -39,7 +41,7 @@ public class PaymentTokenValidator {
 		PaymentTokenPayload payload = fetchTokenPayload(tokenKey);
 		validateTokenPayload(payload);
 		if (!payload.userId().equals(payment.getUserId())) {
-			throw new PaymentException(PaymentErrorCode.TOKEN_MISMATCH);
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
 		return payload;
 	}
@@ -63,7 +65,7 @@ public class PaymentTokenValidator {
 			.get(tokenKey)
 			.block();
 		if (value == null || value.isBlank()) {
-			throw new PaymentException(PaymentErrorCode.TOKEN_EXPIRED);
+			throw new CustomException(PaymentErrorCode.TOKEN_EXPIRED);
 		}
 
 		try {
@@ -71,13 +73,13 @@ public class PaymentTokenValidator {
 			return new PaymentTokenPayload(userId);
 		} catch (NumberFormatException exception) {
 			log.warn("queueToken 값 파싱 실패: tokenKey={}, value={}", tokenKey, value);
-			throw new PaymentException(PaymentErrorCode.TOKEN_MISMATCH);
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
 	}
 
 	private void validateTokenTtl(String tokenKey) {
 		if (isTokenExpired(tokenKey)) {
-			throw new PaymentException(PaymentErrorCode.TOKEN_EXPIRED);
+			throw new CustomException(PaymentErrorCode.TOKEN_EXPIRED);
 		}
 	}
 
@@ -87,13 +89,13 @@ public class PaymentTokenValidator {
 
 	private void validateTokenPayload(PaymentTokenPayload payload) {
 		if (payload == null || payload.userId() == null) {
-			throw new PaymentException(PaymentErrorCode.TOKEN_MISMATCH);
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
 	}
 
 	private String generateTokenKey(Long performanceId, Long optionId, String tokenId) {
 		if (performanceId == null || optionId == null || tokenId == null || tokenId.isBlank()) {
-			throw new PaymentException(PaymentErrorCode.TOKEN_MISMATCH);
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
 		return TOKEN_KEY_TEMPLATE.formatted(performanceId, optionId, tokenId);
 	}
