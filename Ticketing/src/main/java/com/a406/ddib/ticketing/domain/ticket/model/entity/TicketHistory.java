@@ -3,10 +3,12 @@ package com.a406.ddib.ticketing.domain.ticket.model.entity;
 import com.a406.ddib.ticketing.global.model.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.persistence.Enumerated;
 import java.time.LocalDateTime;
 import lombok.AccessLevel;
 import lombok.Builder;
@@ -27,8 +29,9 @@ public class TicketHistory extends BaseTimeEntity {
     @Column(name = "ticket_id", nullable = false)
     private Long ticketId;
 
+    @Enumerated(EnumType.STRING)
     @Column(name = "event_type", nullable = false, length = 50)
-    private String eventType;
+    private TicketHistoryEventType eventType;
 
     @Column(name = "occurred_at", nullable = false)
     private LocalDateTime occurredAt;
@@ -59,7 +62,7 @@ public class TicketHistory extends BaseTimeEntity {
 
     @Builder(access = AccessLevel.PRIVATE)
     private TicketHistory(Long ticketId,
-                          String eventType,
+                          TicketHistoryEventType eventType,
                           LocalDateTime occurredAt,
                           String correlationId,
                           Long fromUserId,
@@ -93,7 +96,7 @@ public class TicketHistory extends BaseTimeEntity {
                                            Long refSwapId,
                                            LocalDateTime occurredAt) {
         return TicketHistory.builder()
-                .eventType("SWAP")
+                .eventType(TicketHistoryEventType.SWAP)
                 .correlationId(correlationId)
                 .ticketId(ticketId)
                 .fromUserId(fromUserId)
