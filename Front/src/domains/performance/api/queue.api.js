@@ -5,15 +5,16 @@ import { setStorageItem, removeStorageItem } from '@/shared/storage/localStorage
 const QUEUE_TOKEN_KEY = 'queue_token';
 const QUEUE_TOKEN_EXPIRY_MS = 5 * 60 * 1000; // 5 minutes
 
-// POST /api/queue/in
-export const registerQueue = async ({ performanceId, optionId }) => {
+// POST /queue/in
+export const registerQueue = async ({ performanceId = 1, optionId = 1 }) => {
   const token = getAccessToken();
   return httpClient.postJson(
-    '/api/queue/in',
+    '/queue/in',
     { performanceId, optionId },
     {
       headers: {
         Authorization: `Bearer ${token}`,
+        'Content-Type': 'application/json'
       },
     }
   );
@@ -21,7 +22,7 @@ export const registerQueue = async ({ performanceId, optionId }) => {
 
 /**
  * SSE 연결 (fetch + ReadableStream implemented to support Authorization header)
- * GET /api/queue/status?performanceId=...&optionId=... (Assumed GET for SSE)
+ * GET /queue/status?performanceId=...&optionId=... (Assumed GET for SSE)
  * 
  * @param {Object} params
  * @param {number} params.performanceId
@@ -30,10 +31,10 @@ export const registerQueue = async ({ performanceId, optionId }) => {
  * @param {Function} params.onError - Callback for errors
  * @returns {AbortController} - Controller to abort the connection
  */
-export const connectQueueStatusSSE = ({ performanceId, optionId, onMessage, onError }) => {
+export const connectQueueStatusSSE = ({ performanceId = 1, optionId = 1, onMessage, onError }) => {
   const token = getAccessToken();
   const controller = new AbortController();
-  const url = buildApiUrl(`/api/queue/status?performanceId=${performanceId}&optionId=${optionId}`);
+  const url = buildApiUrl(`/queue/status?performanceId=${performanceId}&optionId=${optionId}`);
 
   fetch(url, {
     method: 'GET',
