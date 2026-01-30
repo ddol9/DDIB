@@ -13,9 +13,9 @@ export function QueueWaitingPage() {
   const location = useLocation();
   const ticket = location.state;
   const optionId = ticket.optionId;
-  const [queueNumber, setQueueNumber] = useState(287);
-  const [estimatedWait, setEstimatedWait] = useState(45); // seconds
-  const [totalWaiting, setTotalWaiting] = useState(312);
+  const [queueNumber, setQueueNumber] = useState(0);
+  const [estimatedWait, setEstimatedWait] = useState(0); // seconds
+  const [totalWaiting, setTotalWaiting] = useState(0);
 
   useEffect(() => {
     // Real API integration
@@ -41,7 +41,7 @@ export function QueueWaitingPage() {
             } else if (data.status === 'ISSUED') {
               // Token is already saved in API layer, just navigate
               setTimeout(() => {
-                navigate(paths.performanceSeats(id), { state: ticket });
+                navigate(paths.performanceSeats(id), { state: { ...ticket, queueToken: data.queueToken } });
               }, 500);
             } else if (data.status === 'REJECT') {
               alert('대기열 진입이 거절되었습니다.');
