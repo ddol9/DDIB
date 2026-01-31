@@ -1,0 +1,72 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reservation
+  namespace: reservation
+  labels:
+    app: reservation
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: reservation
+  template:
+    metadata:
+      labels:
+        app: reservation
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: reservation
+          image: $DOCKERHUB_USERNAME/reservation:$IMAGE_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8086
+          env:
+            - name: RESERVATION_SERVER_PORT
+              value: "8086"
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                secretKeyRef:
+                  name: reservation-secret
+                  key: SPRING_PROFILES_ACTIVE
+            - name: RESERVATION_DB_URL
+              valueFrom:
+                secretKeyRef:
+                  name: reservation-secret
+                  key: RESERVATION_DB_URL
+            - name: RESERVATION_DB_USERNAME
+              valueFrom:
+                secretKeyRef:
+                  name: reservation-secret
+                  key: RESERVATION_DB_USERNAME
+            - name: RESERVATION_DB_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: reservation-secret
+                  key: RESERVATION_DB_PASSWORD
+            - name: RESERVATION_REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: reservation-secret
+                  key: RESERVATION_REDIS_HOST
+            - name: RESERVATION_REDIS_PORT
+              value: "6379"
+            - name: RESERVATION_KAFKA_BOOTSTRAP_SERVERS
+              valueFrom:
+                secretKeyRef:
+                  name: reservation-secret
+                  key: RESERVATION_KAFKA_BOOTSTRAP_SERVERS
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8086
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8086
+            initialDelaySeconds: 30
+            periodSeconds: 10
