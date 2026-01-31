@@ -7,7 +7,6 @@ public record TicketSwappedReservationEvent(
     String eventType,
     String occurredAt,
     String traceId,
-    String swapId,
     Long performanceId,
     Long optionId,
     List<Mapping> mappings

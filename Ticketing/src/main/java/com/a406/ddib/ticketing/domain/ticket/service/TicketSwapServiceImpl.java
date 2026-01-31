@@ -280,12 +280,6 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                                                                               Long beforeOwnerA,
                                                                               Long beforeOwnerB) {
         String eventId = UUID.randomUUID().toString();
-        String swapId = null;
-        if (correlationId != null && !correlationId.isBlank()) {
-            swapId = correlationId.startsWith("swap-")
-                ? correlationId
-                : "swap-" + correlationId;
-        }
 
         String occurredAt = swappedAt != null
                 ? swappedAt.atZone(ZoneId.systemDefault()).toInstant().toString()
@@ -311,7 +305,6 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 TicketingEventType.TICKET_SWAPPED.code(),
                 occurredAt,
                 correlationId,
-                swapId,
                 ticketA.getPerformanceId(),
                 ticketA.getPerformanceOptionId(),
                 List.of(mappingA, mappingB)
