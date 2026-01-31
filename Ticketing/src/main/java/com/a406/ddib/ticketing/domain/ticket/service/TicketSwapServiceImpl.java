@@ -2,6 +2,7 @@ package com.a406.ddib.ticketing.domain.ticket.service;
 
 import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapReason;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapRequest;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapResponse;
@@ -10,18 +11,24 @@ import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketHistory;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketHistoryRepository;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
+import com.a406.ddib.ticketing.domain.ticket.outbox.TicketingOutboxEventPublisher;
+import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
+import java.time.Instant;
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.slf4j.MDC;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -36,12 +43,20 @@ public class TicketSwapServiceImpl implements TicketSwapService {
     private final TicketHistoryRepository ticketHistoryRepository;
     private final SeatRepository seatRepository;
     private final ObjectMapper objectMapper;
+    private final TicketingOutboxEventPublisher ticketingOutboxEventPublisher;
 
     @Override
     @Transactional
     public TicketSwapResponse swap(TicketSwapRequest request) {
-        // 시작 로깅: 요청이 들어왔음을 추적 ID(correlationId)와 함께 남김
-        // 운영 시 "이 요청이 언제 들어와서 어떻게 끝났지?"를 추적하기 위함
+        String correlationId = request.getCorrelationId();
+
+        // correlationId nullable 고려 (MDC에 traceId를 설정)
+        if (correlationId != null && !correlationId.isBlank()) {
+            MDC.put("traceId", correlationId);
+        }
+
+        try {
+        // 시작 로그
         logSwapStarted(request);
 
         // 자기 자신과 교환하려는 경우 차단
@@ -59,7 +74,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             // 정렬된 ID 순서대로 락 획득 시도 (비관적 락)
             List<Ticket> lockedTickets = ticketRepository.findAllByIdForUpdate(sortedIds);
 
-            // 티켓 존재 여부 확인
+            // 두 티켓 존재 여부 확인
             if (lockedTickets.size() != 2) {
                 return reject(request, TicketSwapReason.STATE_INVALID, "티켓을 찾을 수 없습니다.");
             }
@@ -77,6 +92,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 return reject(request, TicketSwapReason.STATE_INVALID, "티켓을 찾을 수 없습니다.");
             }
 
+            // 티켓 검증 메서드
             TicketSwapResponse validation = validateSwapable(request, ticketA, ticketB);
             if (validation != null) {
                 return validation;
@@ -101,7 +117,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             Long paymentA = ticketA.getPaymentId();
             Long paymentB = ticketB.getPaymentId();
 
-            // 실제 교환 실행
+            // 실제 교환 실행 (DB 정보)
             swapOwnersAndPayments(ticketA, ticketB);
 
             // 변경 후(After) 상태 저장
@@ -159,7 +175,24 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                     null,
                     swappedAt
             );
+
+            // 티켓 history 테이블에 저장
             ticketHistoryRepository.saveAll(List.of(historyA, historyB));
+
+            // Payment 이벤트 payload 생성
+            TicketSwappedEvent ticketSwappedEvent = createTicketSwappedEvent(
+                    request.getCorrelationId(),
+                    swappedAt,
+                    ticketA,
+                    ticketB,
+                    ownerA,
+                    ownerB,
+                    paymentA,
+                    paymentB
+            );
+
+            // 이벤트를 Outbox 테이블에 저장
+            ticketingOutboxEventPublisher.publishTicketSwapped(String.valueOf(ticketA.getId()), ticketSwappedEvent);
 
             // 성공 응답 반환 및 로그
             TicketSwapResponse response = TicketSwapResponse.completed(swappedAt);
@@ -168,9 +201,59 @@ public class TicketSwapServiceImpl implements TicketSwapService {
         } catch (PessimisticLockException | LockTimeoutException | PessimisticLockingFailureException ex) {
             return reject(request, TicketSwapReason.LOCK_TIMEOUT, "동시 처리 중 잠금 타임아웃(재시도 필요)");
         }
+        } finally {
+            // 스레드 풀 오염 방지를 위해 작업 종료 후 반드시 traceId를 제거
+            if (correlationId != null && !correlationId.isBlank()) {
+                MDC.remove("traceId");
+            }
+        }
     }
 
-    // 로깅 시작 헬퍼
+    // Payment 서비스의 스펙에 맞는 이벤트 객체 생성 (Kafka로 전송될 데이터의 틀)
+    private TicketSwappedEvent createTicketSwappedEvent(String correlationId,
+                                                        LocalDateTime swappedAt,
+                                                        Ticket ticketA,
+                                                        Ticket ticketB,
+                                                        Long beforeOwnerA,
+                                                        Long beforeOwnerB,
+                                                        Long beforePaymentA,
+                                                        Long beforePaymentB) {
+        // 재발행 시 동일성을 보장하기 위해 UUID 생성 (멱등성)
+        // 이벤트만의 고유 ID
+        String eventId = UUID.randomUUID().toString();
+        String swapId = null;
+        if (correlationId != null && !correlationId.isBlank()) {
+            swapId = correlationId.startsWith("swap-")
+                ? correlationId
+                : "swap-" + correlationId;
+        }
+
+        String occurredAt = swappedAt != null
+                ? swappedAt.atZone(ZoneId.systemDefault()).toInstant().toString()
+                : Instant.now().toString();
+
+        // Payment 서비스가 처리할 수 있도록 소유권 이동(From -> To) 정보를 매핑
+        TicketSwappedEvent.Mapping mapping = new TicketSwappedEvent.Mapping(
+                beforePaymentA,
+                beforePaymentB,
+                beforeOwnerA,
+                beforeOwnerB,
+                String.valueOf(ticketA.getSeatId()),
+                String.valueOf(ticketB.getSeatId())
+        );
+
+        return new TicketSwappedEvent(
+                eventId,
+                TicketingEventType.TICKET_SWAPPED.code(),
+                occurredAt,
+                correlationId,
+                swapId,
+                ticketA.getPerformanceId(),
+                ticketA.getPerformanceOptionId(),
+                List.of(mapping)
+        );
+    }
+
     private void logSwapStarted(TicketSwapRequest request) {
         logSwapResult(request, "STARTED", null, null);
     }
