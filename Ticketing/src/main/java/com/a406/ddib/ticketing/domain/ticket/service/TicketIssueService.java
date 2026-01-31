@@ -4,7 +4,7 @@ import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
-import com.a406.ddib.ticketing.domain.ticket.event.PaymentSucceededEvent;
+import com.a406.ddib.ticketing.domain.payment.dto.PaymentSuccessEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
@@ -30,12 +30,12 @@ public class TicketIssueService {
 	private final QueueKeyManager queueKeyManager;
 
 	@Transactional
-	public int issueTickets(PaymentSucceededEvent event) {
+	public int issueTickets(PaymentSuccessEvent event) {
 		List<Ticket> tickets = new ArrayList<>();
-		Long performanceId = event.performanceId();
-		Long optionId = event.optionId();
+		Long performanceId = event.getPerformanceId();
+		Long optionId = event.getOptionId();
 
-		for (String seatIdValue : event.seatIds()) {
+		for (String seatIdValue : event.getSeatIds()) {
 			Long seatId = parseSeatId(seatIdValue);
 			if (ticketRepository.existsByPerformanceIdAndSeatId(performanceId, seatId)) {
 				log.info("Ticket already issued: performanceId={}, seatId={}", performanceId, seatId);
@@ -49,8 +49,8 @@ public class TicketIssueService {
 				.orElseThrow(() -> new IllegalArgumentException("SeatTypePrice not found: " + seat.getSeatLabel()));
 
 			Ticket ticket = Ticket.create(
-				event.userId(),
-				event.paymentId(),
+				event.getUserId(),
+				event.getPaymentId(),
 				TicketStatus.ISSUED,
 				seatTypePrice.getPrice(),
 				performanceId,
