@@ -57,6 +57,7 @@ ticketing:
   events:
     payment-succeeded-topic: ${TICKETING_PAYMENT_SUCCEEDED_TOPIC:payment.succeeded}
     payment-succeeded-group: ${TICKETING_PAYMENT_SUCCEEDED_GROUP:ticketing}
+    ticket-issued-topic: ${TICKETING_TICKET_ISSUED_TOPIC:ticket.issued}
 
 springdoc:
   api-docs:

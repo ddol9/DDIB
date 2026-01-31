@@ -1,10 +1,15 @@
 package com.a406.ddib.ticketing.domain.ticket.service;
 
+import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
+import com.a406.ddib.ticketing.domain.performance.model.entity.PerformanceOption;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
+import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceOptionRepository;
+import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.payment.dto.PaymentSuccessEvent;
+import com.a406.ddib.ticketing.domain.ticket.outbox.TicketOutboxEventPublisher;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
@@ -25,15 +30,22 @@ public class TicketIssueService {
 
 	private final TicketRepository ticketRepository;
 	private final SeatRepository seatRepository;
+	private final PerformanceRepository performanceRepository;
+	private final PerformanceOptionRepository performanceOptionRepository;
 	private final SeatTypePriceRepository seatTypePriceRepository;
 	private final RedisTemplate<String, String> redisTemplate;
 	private final QueueKeyManager queueKeyManager;
+	private final TicketOutboxEventPublisher ticketOutboxEventPublisher;
 
 	@Transactional
 	public int issueTickets(PaymentSuccessEvent event) {
 		List<Ticket> tickets = new ArrayList<>();
 		Long performanceId = event.getPerformanceId();
 		Long optionId = event.getOptionId();
+		Performance performance = performanceRepository.findById(performanceId)
+			.orElseThrow(() -> new IllegalArgumentException("Performance not found: " + performanceId));
+		PerformanceOption option = performanceOptionRepository.findById(optionId)
+			.orElseThrow(() -> new IllegalArgumentException("PerformanceOption not found: " + optionId));
 
 		for (String seatIdValue : event.getSeatIds()) {
 			Long seatId = parseSeatId(seatIdValue);
@@ -63,6 +75,14 @@ public class TicketIssueService {
 		}
 
 		ticketRepository.saveAll(tickets);
+		for (Ticket ticket : tickets) {
+			Seat seat = seatRepository.findById(ticket.getSeatId())
+				.orElseThrow(() -> new IllegalArgumentException("Seat not found: " + ticket.getSeatId()));
+			SeatTypePrice seatTypePrice = seatTypePriceRepository
+				.findByPerformanceIdAndSeatLabel(performanceId, seat.getSeatLabel())
+				.orElseThrow(() -> new IllegalArgumentException("SeatTypePrice not found: " + seat.getSeatLabel()));
+			ticketOutboxEventPublisher.publishIssued(ticket, seat, seatTypePrice, performance, option);
+		}
 		return tickets.size();
 	}
 
