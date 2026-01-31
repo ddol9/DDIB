@@ -52,6 +52,7 @@ outbox:
 ticketing:
   events:
     ticket-swapped-topic: ${TICKETING_TICKET_SWAPPED_TOPIC:ticket.swapped}
+    reservation-ticket-swapped-topic: ${TICKETING_RESERVATION_TICKET_SWAPPED_TOPIC:reservation.ticket-swapped}
     ticket-swapped-group: ${TICKETING_TICKET_SWAPPED_GROUP:ticketing}
 
 server:

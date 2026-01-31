@@ -9,6 +9,11 @@ import org.springframework.context.annotation.Configuration;
 public class TicketingTopicConfig {
 
     // application.yaml에 정의된 Kafka 토픽 이름을 가져오기
+    // Payment 이벤트
     @Value("${ticketing.events.ticket-swapped-topic:ticket.swapped}")
     private String ticketSwappedTopic;
+
+    // Reservation 이벤트
+    @Value("${ticketing.events.reservation-ticket-swapped-topic:reservation.ticket-swapped}")
+    private String reservationTicketSwappedTopic;
 }

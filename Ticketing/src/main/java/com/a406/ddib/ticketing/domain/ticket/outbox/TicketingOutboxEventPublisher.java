@@ -1,6 +1,7 @@
 package com.a406.ddib.ticketing.domain.ticket.outbox;
 
 import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedEvent;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedReservationEvent;
 import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
 import com.a406.ddib.ticketing.global.outbox.repository.OutboxRepository;
 import com.a406.ddib.ticketing.global.outbox.service.AbstractOutboxEventPublisher;
@@ -25,13 +26,23 @@ public class TicketingOutboxEventPublisher extends AbstractOutboxEventPublisher 
         this.topicConfig = topicConfig;
     }
 
-    // 티켓 교환 이벤트를 Outbox 테이블에 저장 (aggregateId:티켓 ID, event: 교환 Payload)
+    // Payment 대상: 티켓 교환 이벤트를 Outbox 테이블에 저장 (aggregateId: 티켓 ID, event: 교환 Payload)
     public void publishTicketSwapped(String aggregateId, TicketSwappedEvent event) {
         saveOutbox(
             TicketingEventType.TICKET_SWAPPED,
             aggregateId,
             event,
             topicConfig.getTicketSwappedTopic()
+        );
+    }
+
+    // Reservation 대상 (aggregateId: 티켓 ID, event: 교환 Payload)
+    public void publishReservationTicketSwapped(String aggregateId, TicketSwappedReservationEvent event) {
+        saveOutbox(
+            TicketingEventType.TICKET_SWAPPED,
+            aggregateId,
+            event,
+            topicConfig.getReservationTicketSwappedTopic()
         );
     }
 }
