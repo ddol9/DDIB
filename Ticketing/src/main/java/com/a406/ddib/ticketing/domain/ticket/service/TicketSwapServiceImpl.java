@@ -3,6 +3,7 @@ package com.a406.ddib.ticketing.domain.ticket.service;
 import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedEvent;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedReservationEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapReason;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapRequest;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapResponse;
@@ -194,6 +195,21 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             // 이벤트를 Outbox 테이블에 저장
             ticketingOutboxEventPublisher.publishTicketSwapped(String.valueOf(ticketA.getId()), ticketSwappedEvent);
 
+            // Reservation 이벤트 payload 생성
+            TicketSwappedReservationEvent reservationEvent = createReservationTicketSwappedEvent(
+                    request.getCorrelationId(),
+                    swappedAt,
+                    ticketA,
+                    ticketB,
+                    ownerA,
+                    ownerB
+            );
+
+            ticketingOutboxEventPublisher.publishReservationTicketSwapped(
+                    String.valueOf(ticketA.getId()),
+                    reservationEvent
+            );
+
             // 성공 응답 반환 및 로그
             TicketSwapResponse response = TicketSwapResponse.completed(swappedAt);
             logSwapResult(request, response.getResult(), null, response.getSwappedAt());
@@ -222,12 +238,15 @@ public class TicketSwapServiceImpl implements TicketSwapService {
         // 이벤트만의 고유 ID
         String eventId = UUID.randomUUID().toString();
         String swapId = null;
+
+        // 기존 correlationId가 "swap-"으로 시작하지 않으면 접두사를 붙여 비즈니스 식별자 생성
         if (correlationId != null && !correlationId.isBlank()) {
             swapId = correlationId.startsWith("swap-")
                 ? correlationId
                 : "swap-" + correlationId;
         }
 
+        // LocalDateTime을 ISO-8601 형식의 문자열로 변환하여 Paylaod 시간 규격 통일
         String occurredAt = swappedAt != null
                 ? swappedAt.atZone(ZoneId.systemDefault()).toInstant().toString()
                 : Instant.now().toString();
@@ -251,6 +270,51 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 ticketA.getPerformanceId(),
                 ticketA.getPerformanceOptionId(),
                 List.of(mapping)
+        );
+    }
+
+    private TicketSwappedReservationEvent createReservationTicketSwappedEvent(String correlationId,
+                                                                              LocalDateTime swappedAt,
+                                                                              Ticket ticketA,
+                                                                              Ticket ticketB,
+                                                                              Long beforeOwnerA,
+                                                                              Long beforeOwnerB) {
+        String eventId = UUID.randomUUID().toString();
+        String swapId = null;
+        if (correlationId != null && !correlationId.isBlank()) {
+            swapId = correlationId.startsWith("swap-")
+                ? correlationId
+                : "swap-" + correlationId;
+        }
+
+        String occurredAt = swappedAt != null
+                ? swappedAt.atZone(ZoneId.systemDefault()).toInstant().toString()
+                : Instant.now().toString();
+
+        // 교환된 두 좌석(A, B)의 소유자 변경 정보를 각각 매핑
+        TicketSwappedReservationEvent.Mapping mappingA = new TicketSwappedReservationEvent.Mapping(
+                String.valueOf(ticketA.getSeatId()),
+                beforeOwnerA,
+                beforeOwnerB,
+                ticketA.getId()
+        );
+        TicketSwappedReservationEvent.Mapping mappingB = new TicketSwappedReservationEvent.Mapping(
+                String.valueOf(ticketB.getSeatId()),
+                beforeOwnerB,
+                beforeOwnerA,
+                ticketB.getId()
+        );
+
+        // 공연 정보와 함께 좌석 매핑 리스트(2건)를 담은 이벤트 객체 생성
+        return new TicketSwappedReservationEvent(
+                eventId,
+                TicketingEventType.TICKET_SWAPPED.code(),
+                occurredAt,
+                correlationId,
+                swapId,
+                ticketA.getPerformanceId(),
+                ticketA.getPerformanceOptionId(),
+                List.of(mappingA, mappingB)
         );
     }
 
