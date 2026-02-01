@@ -33,7 +33,7 @@ public class ReservationService {
      * @param cursor 마지막으로 조회한 reservationId (null이면 첫 페이지)
      * @param size   페이지 크기
      */
-    public CursorPageResponse<MyTicketListResponse> getMyTickets(String userId, Long cursor, int size) {
+    public CursorPageResponse<MyTicketListResponse> getMyTickets(Long userId, Long cursor, int size) {
         // hasNext 판별을 위해 size + 1개 조회
         Pageable pageable = PageRequest.of(0, size + 1);
 
@@ -59,7 +59,7 @@ public class ReservationService {
     /**
      * 예정된 내 티켓 조회 (Cursor 기반 페이지네이션)
      */
-    public CursorPageResponse<MyTicketListResponse> getMyUpcomingTickets(String userId, Long cursor, int size) {
+    public CursorPageResponse<MyTicketListResponse> getMyUpcomingTickets(Long userId, Long cursor, int size) {
         LocalDateTime now = LocalDateTime.now();
         Pageable pageable = PageRequest.of(0, size + 1);
 
@@ -82,7 +82,7 @@ public class ReservationService {
     /**
      * 종료된 내 티켓 조회 (Cursor 기반 페이지네이션)
      */
-    public CursorPageResponse<MyTicketListResponse> getMyPastTickets(String userId, Long cursor, int size) {
+    public CursorPageResponse<MyTicketListResponse> getMyPastTickets(Long userId, Long cursor, int size) {
         LocalDateTime now = LocalDateTime.now();
         List<ReservationStatus> statuses = List.of(
                 ReservationStatus.ISSUED,
@@ -110,7 +110,7 @@ public class ReservationService {
     /**
      * 내 티켓 상세 조회
      */
-    public MyTicketDetailResponse getMyTicketDetail(String userId, Long reservationId) {
+    public MyTicketDetailResponse getMyTicketDetail(Long userId, Long reservationId) {
         Reservation reservation = reservationRepository
                 .findByReservationIdAndOwnerUserId(reservationId, userId)
                 .orElseThrow(() -> new CustomException(ReservationErrorCode.TICKET_NOT_FOUND));
