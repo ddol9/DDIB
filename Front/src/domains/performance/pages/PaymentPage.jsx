@@ -1,32 +1,110 @@
-import { useState } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useState, useMemo } from 'react';
+import { useLocation } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
-import { Input } from '@/shared/ui/Input';
 import { CreditCard, Lock, Calendar, MapPin } from 'lucide-react';
+import { preparePayment } from '@/domains/performance/api/payment.api';
+import { getStorageItem, setStorageItem } from '@/shared/storage/localStorage';
 
 export function PaymentPage() {
-  const navigate = useNavigate();
   const location = useLocation();
-  const ticket = location.state;
+  const storedContext = useMemo(() => {
+    const raw = getStorageItem('payment_context');
+    if (!raw) {
+      return null;
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }, []);
+  const ticket = location.state || storedContext;
   const [paymentMethod, setPaymentMethod] = useState('card');
-  const [savePayment, setSavePayment] = useState(false);
-  const [cardNumber, setCardNumber] = useState('');
-  const [expiryDate, setExpiryDate] = useState('');
-  const [cvv, setCvv] = useState('');
-  const [cardholderName, setCardholderName] = useState('');
+  const [isPaying, setIsPaying] = useState(false);
+  const [error, setError] = useState('');
 
   const selectedSeats = ticket?.selectedSeats || [];
   const totalPrice = ticket?.totalPrice || 0;
+  const performanceId = ticket?.performanceId;
+  const optionId = ticket?.optionId;
+  const queueToken = ticket?.queueToken || getStorageItem('queue_token');
 
-  const handlePayment = (e) => {
-    e.preventDefault();
-    // Mock payment - navigate to success page
-    setTimeout(() => {
-      navigate(paths.paymentSuccess, { state: ticket });
-    }, 1500);
+  const seatIds = useMemo(
+    () => selectedSeats.map((seat) => String(seat.id)),
+    [selectedSeats]
+  );
+
+  const successUrl = `${window.location.origin}${paths.paymentSuccess}`;
+  const failUrl = `${window.location.origin}${paths.paymentFail}`;
+
+  const loadTossSdk = () => new Promise((resolve, reject) => {
+    if (window.TossPayments) {
+      resolve(window.TossPayments);
+      return;
+    }
+    const script = document.createElement('script');
+    script.src = 'https://js.tosspayments.com/v2/standard';
+    script.async = true;
+    script.onload = () => resolve(window.TossPayments);
+    script.onerror = () => reject(new Error('토스페이먼츠 SDK 로드에 실패했습니다.'));
+    document.head.appendChild(script);
+  });
+
+  const handlePayment = async () => {
+    if (!performanceId || !optionId) {
+      setError('공연 정보가 없습니다. 다시 시도해주세요.');
+      return;
+    }
+    if (!queueToken) {
+      setError('결제 토큰이 없습니다. 다시 예매를 진행해주세요.');
+      return;
+    }
+    if (seatIds.length === 0) {
+      setError('선택한 좌석이 없습니다.');
+      return;
+    }
+
+    setError('');
+    setIsPaying(true);
+
+    try {
+      const payload = {
+        tokenId: queueToken,
+        performanceId,
+        optionId,
+        seatIds,
+      };
+      const response = await preparePayment(payload);
+      const clientKey = import.meta.env.VITE_TOSS_CLIENT_KEY;
+      if (!clientKey) {
+        throw new Error('결제 환경설정이 필요합니다. 관리자에게 문의해주세요.');
+      }
+
+      setStorageItem('payment_context', JSON.stringify({
+        ...ticket,
+        selectedSeats,
+        totalPrice,
+      }));
+
+      const TossPayments = await loadTossSdk();
+      const tossPayments = TossPayments(clientKey);
+      const payment = tossPayments.payment({ customerKey: response.customerKey });
+
+      await payment.requestPayment({
+        method: 'CARD',
+        amount: { value: response.amount, currency: response.currency || 'KRW' },
+        orderId: response.orderId,
+        orderName: response.orderName,
+        successUrl,
+        failUrl,
+      });
+    } catch (err) {
+      setError(err?.message || '결제를 진행할 수 없습니다.');
+      setIsPaying(false);
+    }
   };
 
   return (
@@ -112,73 +190,15 @@ export function PaymentPage() {
                 </div>
 
                 {paymentMethod === 'card' && (
-                  <form onSubmit={handlePayment} className="space-y-4 pt-4">
-                    <Input
-                      label="카드 번호"
-                      placeholder="1234 5678 9012 3456"
-                      value={cardNumber}
-                      onChange={(e) => setCardNumber(e.target.value)}
-                      required
-                      maxLength={19}
-                    />
-
-                    <div className="grid grid-cols-2 gap-4">
-                      <Input
-                        label="유효기간"
-                        placeholder="MM/YY"
-                        value={expiryDate}
-                        onChange={(e) => setExpiryDate(e.target.value)}
-                        required
-                        maxLength={5}
-                      />
-                      <Input
-                        label="CVV"
-                        placeholder="123"
-                        type="password"
-                        value={cvv}
-                        onChange={(e) => setCvv(e.target.value)}
-                        required
-                        maxLength={3}
-                      />
-                    </div>
-
-                    <Input
-                      label="카드 소유자 이름"
-                      placeholder="홍길동"
-                      value={cardholderName}
-                      onChange={(e) => setCardholderName(e.target.value)}
-                      required
-                    />
-
-                    <label className="flex items-center gap-2 cursor-pointer">
-                      <input
-                        type="checkbox"
-                        checked={savePayment}
-                        onChange={(e) => setSavePayment(e.target.checked)}
-                        className="w-4 h-4 rounded border-border accent-primary"
-                      />
-                      <span className="text-sm">결제 수단을 저장합니다(다음 결제에 사용)</span>
-                    </label>
-                  </form>
+                  <div className="pt-4 space-y-3 text-sm text-muted-foreground">
+                    <p>카드 정보는 토스페이먼츠 결제창에서 안전하게 입력합니다.</p>
+                    <p>결제창으로 이동 후 결제를 완료해 주세요.</p>
+                  </div>
                 )}
 
                 {paymentMethod === 'stored' && (
-                  <div className="pt-4 space-y-3">
-                    <button className="w-full p-4 border-2 border-primary bg-accent rounded-xl text-left hover:bg-accent/70 transition-colors">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center gap-3">
-                          <CreditCard className="w-5 h-5 text-primary" />
-                          <div>
-                            <p className="font-medium">국민카드 ****1234</p>
-                            <p className="text-sm text-muted-foreground">2026년 12월 만료</p>
-                          </div>
-                        </div>
-                        <div className="w-4 h-4 rounded-full border-2 border-primary bg-primary" />
-                      </div>
-                    </button>
-                    <p className="text-xs text-muted-foreground text-center">
-                      저장된 카드로 빠르게 결제할 수 있습니다.
-                    </p>
+                  <div className="pt-4 space-y-3 text-sm text-muted-foreground">
+                    <p>저장된 결제수단 기능은 추후 제공 예정입니다.</p>
                   </div>
                 )}
               </div>
@@ -223,9 +243,10 @@ export function PaymentPage() {
                 <Button
                   className="w-full"
                   onClick={handlePayment}
+                  disabled={isPaying}
                 >
                   <Lock className="w-4 h-4" />
-                  {totalPrice.toLocaleString()}원 결제하기
+                  {isPaying ? '결제창을 준비 중...' : `${totalPrice.toLocaleString()}원 결제하기`}
                 </Button>
               </div>
 
@@ -238,6 +259,11 @@ export function PaymentPage() {
                 </div>
               </div>
             </Card>
+            {error && (
+              <Card className="border-destructive/30 bg-destructive/5">
+                <p className="text-sm text-destructive">{error}</p>
+              </Card>
+            )}
           </div>
         </div>
       </div>

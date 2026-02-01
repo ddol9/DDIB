@@ -10,6 +10,7 @@ export const paths = {
   performanceSeats: (id = ':id') => `/performances/${id}/seats`,
   payment: '/payment',
   paymentSuccess: '/payment/success',
+  paymentFail: '/payment/fail',
   myTickets: '/ticket/my',
   ticketDetail: (ticketId = ':ticketId') => `/ticket/${ticketId}`,
   exchange: '/exchange',
