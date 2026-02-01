@@ -33,7 +33,6 @@ spring:
       value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
         spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JacksonJsonDeserializer
-        spring.json.value.default.type: com.a406.ddib.reservation.domain.event.dto.TicketSwappedReservationEvent
         spring.json.trusted.packages: "*"
 
 server:
@@ -42,6 +41,10 @@ reservation:
   events:
     ticket-swapped-topic: ${RESERVATION_TICKET_SWAPPED_TOPIC:reservation.ticket-swapped}
     ticket-swapped-group: ${RESERVATION_TICKET_SWAPPED_GROUP:reservation-ticket-swapped}
+    ticket-issued-group: ${RESERVATION_TICKET_ISSUED_GROUP:reservation-ticket-issued}
+ticketing:
+  events:
+    ticket-issued-topic: ${TICKETING_TICKET_ISSUED_TOPIC:ticket.issued}
 springdoc:
   api-docs:
     path: /api/reservation/v3/api-docs
