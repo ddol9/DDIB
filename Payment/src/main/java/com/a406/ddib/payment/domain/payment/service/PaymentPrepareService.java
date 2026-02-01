@@ -38,12 +38,16 @@ public class PaymentPrepareService {
 	private String failUrl;
 
 	@Transactional
-	public PaymentPrepareResponse prepare(PaymentPrepareRequest request) {
+	public PaymentPrepareResponse prepare(PaymentPrepareRequest request, Long userId) {
 		List<String> seatIds = normalizeSeatIds(request.seatIds());
 		if (seatIds.isEmpty()) {
 			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
 		}
 		PaymentTokenPayload payload = paymentTokenValidator.validateForPrepare(request);
+		validateUserId(userId);
+		if (!payload.userId().equals(userId)) {
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
+		}
 		int amount = paymentAmountCalculator.calculateAmount(seatIds);
 
 		return paymentRepository.findByTokenId(request.tokenId())
@@ -127,5 +131,11 @@ public class PaymentPrepareService {
 			}
 		}
 		return true;
+	}
+
+	private void validateUserId(Long userId) {
+		if (userId == null) {
+			throw new CustomException(CommonErrorCode.UNAUTHORIZED);
+		}
 	}
 }

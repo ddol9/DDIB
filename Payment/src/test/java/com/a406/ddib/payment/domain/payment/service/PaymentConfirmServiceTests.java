@@ -75,7 +75,7 @@ class PaymentConfirmServiceTests {
 			.thenReturn(PgConfirmResult.success("CARD", NOW.plusSeconds(10)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
 
-		PaymentConfirmResponse response = paymentConfirmService.confirm(request);
+		PaymentConfirmResponse response = paymentConfirmService.confirm(request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.SUCCESS.name());
 		assertThat(response.approvedAt()).isEqualTo(NOW.plusSeconds(10));
@@ -95,7 +95,7 @@ class PaymentConfirmServiceTests {
 
 		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 
-		PaymentConfirmResponse response = paymentConfirmService.confirm(request);
+		PaymentConfirmResponse response = paymentConfirmService.confirm(request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.SUCCESS.name());
 		assertThat(response.idempotent()).isTrue();
@@ -118,7 +118,7 @@ class PaymentConfirmServiceTests {
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.failure("DECLINED"));
 
-		assertThatThrownBy(() -> paymentConfirmService.confirm(request))
+		assertThatThrownBy(() -> paymentConfirmService.confirm(request, 456L))
 			.isInstanceOf(CustomException.class)
 			.hasMessage("PG 연동에 실패했습니다.");
 
