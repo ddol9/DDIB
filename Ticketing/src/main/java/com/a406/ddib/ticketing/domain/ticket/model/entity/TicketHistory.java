@@ -36,7 +36,7 @@ public class TicketHistory extends BaseTimeEntity {
     @Column(name = "occurred_at", nullable = false)
     private LocalDateTime occurredAt;
 
-    @Column(name = "correlation_id", nullable = false, length = 64)
+    @Column(name = "correlation_id", length = 64)
     private String correlationId;
 
     @Column(name = "from_user_id", nullable = false)

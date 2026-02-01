@@ -2,7 +2,6 @@ package com.a406.ddib.ticketing.global.outbox.event;
 
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
@@ -13,25 +12,28 @@ public class OutboxEventTypeRegistry {
     private OutboxEventTypeRegistry() {
     }
 
-    public static void register(Class<? extends OutboxEventType> enumClass) {
+    public static void register(Class<? extends Enum<?>> enumClass) {
         if (!OutboxEventType.class.isAssignableFrom(enumClass)) {
             throw new IllegalArgumentException(
-                    enumClass.getName() + "은(는) OutboxEventType을 구현해야 합니다."
+                enumClass.getName() + "는(은) OutboxEventType을 구현하지 않았습니다."
             );
         }
 
-        for (OutboxEventType eventType : enumClass.getEnumConstants()) {
+        for (Enum<?> enumConstant : enumClass.getEnumConstants()) {
+            OutboxEventType eventType = (OutboxEventType) enumConstant;
             String code = eventType.code();
+
             OutboxEventType existing = REGISTRY.get(code);
             if (existing != null) {
-                if (existing.getClass().equals(enumClass)) {
+                if (((Enum<?>) existing).getDeclaringClass().equals(enumClass)) {
                     continue;
                 }
-                throw new IllegalArgumentException(
-                        String.format("OutboxEventType code 충돌: code='%s'가 이미 '%s'에 등록되어 있습니다. 충돌 enum: '%s'",
-                                code, existing.getClass().getSimpleName(), enumClass.getSimpleName())
+                throw new IllegalStateException(
+                    String.format("OutboxEventType code 중복: code='%s'는 이미 '%s'에서 등록되어 있습니다. 중복 enum: '%s'",
+                        code, existing.getClass().getName(), enumClass.getName())
                 );
             }
+
             REGISTRY.put(code, eventType);
             log.info("OutboxEventType 등록: code={}, enum={}", code, enumClass.getSimpleName());
         }
@@ -43,5 +45,17 @@ public class OutboxEventTypeRegistry {
             throw new IllegalArgumentException("등록되지 않은 OutboxEventType: " + code);
         }
         return eventType;
+    }
+
+    public static boolean contains(String code) {
+        return REGISTRY.containsKey(code);
+    }
+
+    public static void clear() {
+        REGISTRY.clear();
+    }
+
+    public static int size() {
+        return REGISTRY.size();
     }
 }

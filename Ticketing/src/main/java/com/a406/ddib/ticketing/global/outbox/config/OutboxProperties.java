@@ -11,11 +11,12 @@ import org.springframework.context.annotation.Configuration;
 @ConfigurationProperties(prefix = "outbox")
 public class OutboxProperties {
 
-    private boolean enabled = true;
-    private int pollingIntervalMs = 1000;
-    private int batchSize = 100;
-    private int maxRetryCount = 5;
-    private String cleanupCron = "0 0 3 * * ?";
-    private int claimExpiryMinutes = 5;
-    private int retentionHours = 24;
+	private boolean enabled = true;
+	private int pollingIntervalMs = 1000;
+	private int batchSize = 100;
+	private int maxRetryCount = 5;
+	private String cleanupCron = "0 0 3 * * ?";
+	private int claimExpiryMinutes = 5;
+	private int retentionHours = 24;
 }
+

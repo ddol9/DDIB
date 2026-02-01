@@ -1,23 +1,23 @@
 package com.a406.ddib.reservation.global.exception;
 
-import lombok.AllArgsConstructor;
-import lombok.Getter;
-import lombok.NoArgsConstructor;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
-@Getter
-@AllArgsConstructor
-@NoArgsConstructor
-public class ErrorResponse {
+public record ErrorResponse(
+        String timestamp,
+        int statusCode,
+        String errorCode,
+        String message,
+        String path
+) {
 
-    private String code;
-    private String message;
-    private int status;
-
-    public static ErrorResponse from(ErrorCode errorCode) {
+    public static ErrorResponse of(ErrorCode errorCode, String message, String path) {
         return new ErrorResponse(
+                OffsetDateTime.now(ZoneOffset.UTC).toString(),
+                errorCode.getStatus(),
                 errorCode.getCode(),
-                errorCode.getMessage(),
-                errorCode.getStatus()
+                message,
+                path
         );
     }
 }

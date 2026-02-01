@@ -6,16 +6,17 @@ import jakarta.persistence.Converter;
 @Converter
 public class OutboxEventTypeConverter implements AttributeConverter<OutboxEventType, String> {
 
-    @Override
-    public String convertToDatabaseColumn(OutboxEventType attribute) {
-        return attribute != null ? attribute.code() : null;
-    }
+	@Override
+	public String convertToDatabaseColumn(OutboxEventType attribute) {
+		return attribute != null ? attribute.code() : null;
+	}
 
-    @Override
-    public OutboxEventType convertToEntityAttribute(String dbData) {
-        if (dbData == null) {
-            return null;
-        }
-        return OutboxEventTypeRegistry.resolve(dbData);
-    }
+	@Override
+	public OutboxEventType convertToEntityAttribute(String dbData) {
+		if (dbData == null) {
+			return null;
+		}
+		return OutboxEventTypeRegistry.resolve(dbData);
+	}
 }
+
