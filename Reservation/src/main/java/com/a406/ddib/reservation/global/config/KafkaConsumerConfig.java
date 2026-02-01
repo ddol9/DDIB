@@ -21,6 +21,9 @@ public class KafkaConsumerConfig {
     @Value("${spring.kafka.bootstrap-servers}")
     private String bootstrapServers;
 
+    @Value("${spring.kafka.listener.auto-startup:true}")
+    private boolean autoStartup;
+
     // JSON 역직렬화 설정 (deprecated 경고 뜨지만 동작은 문제 없음)
     @Bean
     public ConsumerFactory<String, TicketSwappedReservationEvent> ticketSwappedConsumerFactory() {
@@ -42,6 +45,7 @@ public class KafkaConsumerConfig {
         ConcurrentKafkaListenerContainerFactory<String, TicketSwappedReservationEvent> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(ticketSwappedConsumerFactory());
+        factory.setAutoStartup(autoStartup);
         return factory;
     }
 
@@ -64,6 +68,7 @@ public class KafkaConsumerConfig {
         ConcurrentKafkaListenerContainerFactory<String, TicketIssuedEvent> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(ticketIssuedConsumerFactory());
+        factory.setAutoStartup(autoStartup);
         return factory;
     }
 
