@@ -4,6 +4,7 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.ZoneOffset;
 
 import org.springframework.stereotype.Component;
 
@@ -14,6 +15,7 @@ import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketEventType;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketIssuedEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
+import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.global.outbox.repository.OutboxRepository;
 import com.a406.ddib.ticketing.global.outbox.service.AbstractOutboxEventPublisher;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -21,7 +23,6 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Component
 public class TicketOutboxEventPublisher extends AbstractOutboxEventPublisher {
 
-    private static final String EVENT_TYPE = "TICKET_ISSUED";
 
     private final TicketOutboxTopicConfig topicConfig;
     private final Clock clock;
@@ -44,19 +45,17 @@ public class TicketOutboxEventPublisher extends AbstractOutboxEventPublisher {
             Performance performance,
             PerformanceOption option
     ) {
-        String reservationNo = "RSV-" + ticket.getId();
-        LocalDateTime performanceStartAt = option.getStartAt();
-        LocalDateTime performanceEndAt = toEndAt(performance.getEndDate());
+        Instant performanceStartAt = toUtcInstant(option.getStartAt());
+        Instant performanceEndAt = toUtcInstant(toEndAt(performance.getEndDate()));
 
         TicketIssuedEvent event = new TicketIssuedEvent(
                 nextEventId(),
-                EVENT_TYPE,
+                TicketEventType.ISSUED.code(),
                 Instant.now(clock),
                 traceId(),
                 ticket.getId(),
-                reservationNo,
                 ticket.getOwnerUserId(),
-                ticket.getStatus().name(),
+                TicketStatus.ISSUED.name(),
                 ticket.getPerformanceId(),
                 ticket.getPerformanceOptionId(),
                 ticket.getSeatId(),
@@ -76,5 +75,12 @@ public class TicketOutboxEventPublisher extends AbstractOutboxEventPublisher {
             return null;
         }
         return endDate.atTime(23, 59, 59);
+    }
+
+    private Instant toUtcInstant(LocalDateTime dateTime) {
+        if (dateTime == null) {
+            return null;
+        }
+        return dateTime.toInstant(ZoneOffset.UTC);
     }
 }
