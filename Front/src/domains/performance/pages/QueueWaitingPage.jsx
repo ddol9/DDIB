@@ -13,9 +13,9 @@ export function QueueWaitingPage() {
   const location = useLocation();
   const ticket = location.state;
   const optionId = ticket.optionId;
-  const [queueNumber, setQueueNumber] = useState(287);
-  const [estimatedWait, setEstimatedWait] = useState(45); // seconds
-  const [totalWaiting, setTotalWaiting] = useState(312);
+  const [queueNumber, setQueueNumber] = useState(0);
+  const [estimatedWait, setEstimatedWait] = useState(0); // seconds
+  const [totalWaiting, setTotalWaiting] = useState(0);
 
   useEffect(() => {
     // Simulate queue progression - faster progression
