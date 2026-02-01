@@ -61,7 +61,7 @@ class PaymentCancelServiceTests {
 			.thenReturn(PgCancelResult.success(NOW.plusSeconds(30)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
 
-		PaymentCancelResponse response = paymentCancelService.cancel(1L, request);
+		PaymentCancelResponse response = paymentCancelService.cancel(1L, request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED.name());
 		assertThat(response.canceledAt()).isEqualTo(NOW.plusSeconds(30));
@@ -78,7 +78,7 @@ class PaymentCancelServiceTests {
 
 		when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
 
-		PaymentCancelResponse response = paymentCancelService.cancel(1L, request);
+		PaymentCancelResponse response = paymentCancelService.cancel(1L, request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED.name());
 		assertThat(response.idempotent()).isTrue();
@@ -96,7 +96,7 @@ class PaymentCancelServiceTests {
 		when(paymentPgClient.cancel(payment.getPaymentKey(), 120000, "사용자 취소"))
 			.thenReturn(PgCancelResult.failure("CANCEL_DENIED"));
 
-		assertThatThrownBy(() -> paymentCancelService.cancel(1L, request))
+		assertThatThrownBy(() -> paymentCancelService.cancel(1L, request, 456L))
 			.isInstanceOf(CustomException.class)
 			.hasMessage("PG 연동에 실패했습니다.");
 

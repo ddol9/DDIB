@@ -28,9 +28,13 @@ public class PaymentCancelService {
 	private final Clock clock;
 
 	@Transactional
-	public PaymentCancelResponse cancel(Long paymentId, PaymentCancelRequest request) {
+	public PaymentCancelResponse cancel(Long paymentId, PaymentCancelRequest request, Long userId) {
 		Payment payment = paymentRepository.findById(paymentId)
 			.orElseThrow(() -> new CustomException(PaymentErrorCode.ORDER_NOT_FOUND));
+		validateUserId(userId);
+		if (!payment.getUserId().equals(userId)) {
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
+		}
 		return cancelInternal(payment, request.reason());
 	}
 
@@ -60,5 +64,11 @@ public class PaymentCancelService {
 		Payment saved = paymentRepository.save(payment);
 		paymentEventPublisher.publishPaymentCanceled(saved, reason);
 		return PaymentCancelResponse.from(saved, false);
+	}
+
+	private void validateUserId(Long userId) {
+		if (userId == null) {
+			throw new CustomException(CommonErrorCode.UNAUTHORIZED);
+		}
 	}
 }

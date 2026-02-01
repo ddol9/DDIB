@@ -28,9 +28,13 @@ public class PaymentConfirmService {
 	private final Clock clock;
 
 	@Transactional(noRollbackFor = CustomException.class)
-	public PaymentConfirmResponse confirm(PaymentConfirmRequest request) {
+	public PaymentConfirmResponse confirm(PaymentConfirmRequest request, Long userId) {
 		Payment payment = paymentRepository.findByOrderId(request.orderId())
 			.orElseThrow(() -> new CustomException(PaymentErrorCode.ORDER_NOT_FOUND));
+		validateUserId(userId);
+		if (!payment.getUserId().equals(userId)) {
+			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
+		}
 		return confirmInternal(payment, request.paymentKey(), request.amount());
 	}
 
@@ -79,5 +83,11 @@ public class PaymentConfirmService {
 		payment.markInvalidated(reason.name(), Instant.now(clock));
 		paymentRepository.save(payment);
 		paymentEventPublisher.publishPaymentInvalidated(payment, reason);
+	}
+
+	private void validateUserId(Long userId) {
+		if (userId == null) {
+			throw new CustomException(com.a406.ddib.payment.global.exception.CommonErrorCode.UNAUTHORIZED);
+		}
 	}
 }
