@@ -18,7 +18,9 @@ public class ReservationTicketSwappedEventConsumer {
     // Kafka Listener 생성 및 토픽/그룹 매핑
     @KafkaListener(
             topics = "${reservation.events.ticket-swapped-topic:reservation.ticket-swapped}",
-            groupId = "${reservation.events.ticket-swapped-group:reservation-ticket-swapped}"
+            groupId = "${reservation.events.ticket-swapped-group:reservation-ticket-swapped}",
+            // TicketIssuedEvent 역직렬화용
+            containerFactory = "ticketSwappedKafkaListenerContainerFactory"
     )
     public void consume(TicketSwappedReservationEvent event) {
         if (event == null) {
