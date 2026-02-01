@@ -43,9 +43,6 @@ public class Reservation {
     @Column(nullable = false)
     private Long ownerUserId;
 
-    @Column
-    private String lastCorrelationId;
-
     @Column(nullable = false)
     private LocalDateTime performanceStartAt;
 
@@ -89,7 +86,7 @@ public class Reservation {
 
     @Builder(access = AccessLevel.PRIVATE)
     private Reservation(Long reservationId, String reservationNo, Long ticketId, Long seatId, Long performanceId,
-                        Long performanceOptionId, Long ownerUserId, String lastCorrelationId,
+                        Long performanceOptionId, Long ownerUserId,
                         LocalDateTime performanceStartAt, LocalDateTime performanceEndAt,
                         ReservationStatus reservationStatus, String seatLabel, String seatType,
                         Integer seatNumber, Integer price) {
@@ -100,7 +97,6 @@ public class Reservation {
         this.performanceId = performanceId;
         this.performanceOptionId = performanceOptionId;
         this.ownerUserId = ownerUserId;
-        this.lastCorrelationId = lastCorrelationId;
         this.performanceStartAt = performanceStartAt;
         this.performanceEndAt = performanceEndAt;
         this.reservationStatus = reservationStatus;
