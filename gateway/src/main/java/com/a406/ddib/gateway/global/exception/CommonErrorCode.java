@@ -4,7 +4,8 @@ public enum CommonErrorCode implements ErrorCode {
 	INTERNAL_SERVER_ERROR("C1000", "서버 내부 오류", 500),
 	INVALID_REQUEST("C1001", "잘못된 요청", 400),
 	UNAUTHORIZED("C1002", "인증 필요", 401),
-	FORBIDDEN("C1003", "접근 불가", 403);
+	FORBIDDEN("C1003", "접근 불가", 403),
+	NOT_FOUND("C1004", "요청 경로를 찾을 수 없습니다.", 404);
 
 	private final String code;
 	private final String message;

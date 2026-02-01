@@ -7,8 +7,8 @@ import org.springframework.validation.BindException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.reactive.resource.NoResourceFoundException;
 import org.springframework.web.server.ServerWebExchange;
-import lombok.extern.slf4j.Slf4j;
 
 @RestControllerAdvice
 @Slf4j
@@ -31,6 +31,12 @@ public class GlobalExceptionHandler {
 		}
 		ErrorResponse body = ErrorResponse.of(CommonErrorCode.INVALID_REQUEST, message, exchange.getRequest().getPath().value());
 		return ResponseEntity.status(CommonErrorCode.INVALID_REQUEST.getStatus()).body(body);
+	}
+
+	@ExceptionHandler(NoResourceFoundException.class)
+	public ResponseEntity<ErrorResponse> handleNotFound(NoResourceFoundException ex, ServerWebExchange exchange) {
+		ErrorResponse body = ErrorResponse.of(CommonErrorCode.NOT_FOUND, exchange.getRequest().getPath().value());
+		return ResponseEntity.status(HttpStatus.NOT_FOUND).body(body);
 	}
 
 	@ExceptionHandler(Exception.class)
