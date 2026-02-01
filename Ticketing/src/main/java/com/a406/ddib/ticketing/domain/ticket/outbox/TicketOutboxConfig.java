@@ -8,7 +8,8 @@ import com.a406.ddib.ticketing.global.outbox.config.OutboxEventTypeRegistrar;
 @Configuration
 public class TicketOutboxConfig extends OutboxEventTypeRegistrar {
 
-    public TicketOutboxConfig() {
-        super(TicketEventType.class);
+    @Override
+    protected Class<? extends Enum<?>>[] getEventTypeClasses() {
+        return new Class[]{TicketEventType.class};
     }
 }
