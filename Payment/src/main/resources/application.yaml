@@ -46,7 +46,9 @@ outbox:
   cleanup-cron: ${OUTBOX_CLEANUP_CRON:0 0 3 * * ?}
   claim-expiry-minutes: ${OUTBOX_CLAIM_EXPIRY_MINUTES:5}
   retention-hours: ${OUTBOX_RETENTION_HOURS:24}
-
+springdoc:
+  api-docs:
+    path: /api/payments/v3/api-docs
 payment:
   events:
     payment-succeeded-topic: ${PAYMENT_SUCCEEDED_TOPIC:payment.succeeded}
