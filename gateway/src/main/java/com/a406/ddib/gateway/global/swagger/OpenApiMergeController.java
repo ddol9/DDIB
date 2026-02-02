@@ -2,10 +2,10 @@ package com.a406.ddib.gateway.global.swagger;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
-import io.swagger.v3.oas.models.OpenAPI;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.reactive.function.client.WebClient;
@@ -17,11 +17,13 @@ import java.util.List;
 
 @Slf4j
 @RestController
-@RequiredArgsConstructor
 public class OpenApiMergeController {
 
     private final WebClient webClient = WebClient.create("http://localhost:8080");
     private final ObjectMapper mapper = new ObjectMapper();
+
+    @Value("${swagger.server-url}")
+    private String serverUrl;
 
     private final List<String> apiDocs = List.of(
             "/api/auth/v3/api-docs",
@@ -37,6 +39,7 @@ public class OpenApiMergeController {
     @GetMapping(value = "/merged-api-docs", produces = "application/json")
     public Mono<String> merged() {
 
+        // 살아있는 아무 서비스 하나를 베이스로 사용 (보통 auth)
         return fetchSafe("/api/auth/v3/api-docs")
                 .flatMap(base -> {
 
@@ -46,7 +49,10 @@ public class OpenApiMergeController {
                             .filter(path -> !path.contains("auth"))
                             .flatMap(this::fetchSafe)
                             .doOnNext(json -> mergeInto(merged, json))
-                            .then(Mono.fromCallable(() -> mapper.writeValueAsString(merged)));
+                            .then(Mono.fromCallable(() -> {
+                                fixServers(merged);
+                                return mapper.writeValueAsString(merged);
+                            }));
                 });
     }
 
@@ -63,10 +69,9 @@ public class OpenApiMergeController {
                 .onErrorResume(e -> Mono.empty());
     }
 
-
     private void mergeInto(ObjectNode target, JsonNode source) {
 
-        // paths
+        // paths 병합
         ObjectNode sourcePaths = (ObjectNode) source.get("paths");
         ObjectNode targetPaths = (ObjectNode) target.get("paths");
 
@@ -74,7 +79,7 @@ public class OpenApiMergeController {
                 targetPaths.set(field, sourcePaths.get(field))
         );
 
-        // schemas
+        // schemas 병합
         JsonNode sourceSchemas = source.at("/components/schemas");
         ObjectNode targetSchemas = (ObjectNode) target
                 .with("components")
@@ -84,7 +89,7 @@ public class OpenApiMergeController {
                 targetSchemas.set(field, sourceSchemas.get(field))
         );
 
-        // securitySchemes ⭐ 중요
+        // securitySchemes 병합 (JWT 등)
         JsonNode sourceSec = source.at("/components/securitySchemes");
         ObjectNode targetSec = (ObjectNode) target
                 .with("components")
@@ -95,4 +100,13 @@ public class OpenApiMergeController {
         );
     }
 
+    private void fixServers(ObjectNode merged) {
+        ArrayNode servers = mapper.createArrayNode();
+        ObjectNode server = mapper.createObjectNode();
+
+        server.put("url", serverUrl);
+        servers.add(server);
+
+        merged.set("servers", servers);
+    }
 }
