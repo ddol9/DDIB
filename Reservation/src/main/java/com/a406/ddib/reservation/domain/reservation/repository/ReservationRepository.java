@@ -1,7 +1,7 @@
 package com.a406.ddib.reservation.domain.reservation.repository;
 
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
-import com.a406.ddib.reservation.domain.reservation.entity.ReservationStatus;
+import com.a406.ddib.reservation.domain.reservation.enums.ReservationStatus;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;

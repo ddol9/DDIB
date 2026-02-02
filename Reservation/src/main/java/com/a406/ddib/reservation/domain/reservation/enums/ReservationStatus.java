@@ -1,4 +1,4 @@
-package com.a406.ddib.reservation.domain.reservation.entity;
+package com.a406.ddib.reservation.domain.reservation.enums;
 
 public enum ReservationStatus {
     ISSUED,     // 발급됨

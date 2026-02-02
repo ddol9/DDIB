@@ -1,7 +1,7 @@
 package com.a406.ddib.reservation.domain.reservation.dto;
 
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
-import com.a406.ddib.reservation.domain.reservation.entity.ReservationStatus;
+import com.a406.ddib.reservation.domain.reservation.enums.ReservationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
