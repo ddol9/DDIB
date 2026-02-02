@@ -44,3 +44,29 @@ export const logout = async () => {
     headers: { 'X-User-Id': userId },
   });
 };
+
+export const createDummyUsers = async () => {
+  const url = buildApiUrl('/auth/test/dummy-users');
+  const response = await fetch(url, {
+    method: 'POST',
+  });
+
+  if (!response.ok) {
+    throw new Error('더미 유저 생성 실패');
+  }
+
+  return response.json();
+};
+
+export const loginGuest = async (userId) => {
+  const url = buildApiUrl(`/auth/test/login?userId=${userId}`);
+  const response = await fetch(url, {
+    method: 'POST',
+  });
+
+  if (!response.ok) {
+    throw new Error('게스트 로그인 실패');
+  }
+
+  return response.json();
+};
