@@ -72,7 +72,7 @@ springdoc:
       - name: swap
         url: /api/swap/v3/api-docs
       - name: reservation
-        url: /api/reservation/v3/api-docs
+        url: /api/reservations/v3/api-docs
       - name: ticketing
         url: /api/ticketing/v3/api-docs
       - name: queue
