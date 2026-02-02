@@ -210,3 +210,10 @@ gradle-app.setting
 
 ### Claude ###
 .claude/
+
+# local
+prd_todolist
+.env
+.env.*
+*.env
+local_docs

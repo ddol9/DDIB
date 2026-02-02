@@ -6,4 +6,7 @@ import { httpClient } from '@/shared/api/httpClient';
 
 export const getPerformances = () => httpClient.getJson('/ticketing/performances');
 
-export const getPerformanceDetail = (performanceId) => httpClient.getJson(`/api/ticketing/performances/${performanceId}`);
+export const getPerformanceDetail = (performanceId) => httpClient.getJson(`/ticketing/performances/${performanceId}`);
+
+export const getSeats = (performanceId, optionId) =>
+  httpClient.getJson(`/ticketing/performances/${performanceId}/options/${optionId}/seats`);

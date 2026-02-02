@@ -16,8 +16,6 @@ import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestActionResponse;
 import com.a406.ddib.swap.global.exception.CommonErrorCode;
 import com.a406.ddib.swap.global.exception.CustomException;
 import jakarta.persistence.LockTimeoutException;
-import java.time.OffsetDateTime;
-import java.time.format.DateTimeFormatter;
 import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.dao.PessimisticLockingFailureException;
@@ -160,11 +158,9 @@ public class SwapRequestActionService {
 
     // 외부 티켓 시스템에 보낼 요청 객체 생성 (헤더, 페이로드 구성)
     private TicketingSwapRequest buildTicketingRequest(Swap swap, SwapRequest request) {
-        String correlationId = "swap-" + request.getSwapRequestId() + "-" +
-                OffsetDateTime.now().format(DateTimeFormatter.ISO_OFFSET_DATE_TIME);
         TicketingSwapRequest.Header header = new TicketingSwapRequest.Header(
                 EVENT_TYPE,
-                correlationId,
+                request.getCorrelationId(),
                 SOURCE
         );
         TicketingSwapRequest.Participant requester = new TicketingSwapRequest.Participant(

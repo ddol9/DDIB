@@ -42,61 +42,18 @@ const css = `
   }
 `;
 
-const parseLocalDate = (dateString) => {
-  if (!dateString || typeof dateString !== 'string') {
-    return null;
-  }
-  const [year, month, day] = dateString.split('-').map((value) => Number(value));
-  if (!year || !month || !day) {
-    return null;
-  }
-  return new Date(year, month - 1, day);
-};
+export function BookingSidebar({ onBooking, ticketStatus, options = [] }) {
+    const [selectedDate, setSelectedDate] = useState();
+    const [selectedTime, setSelectedTime] = useState(null);
+    const [selectedOptionId, setSelectedOptionId] = useState(null);
+    const [countdown, setCountdown] = useState(null);
+    const [isCountdownComplete, setIsCountdownComplete] = useState(false);
 
-export function BookingSidebar({
-  onBooking,
-  ticketStatus,
-  startDate,
-  endDate,
-  options = [],
-  bookingStartAt,
-  serverTime,
-}) {
-  const [selectedDate, setSelectedDate] = useState();
-  const [selectedTime, setSelectedTime] = useState(null);
-  const [bookingCountdown, setBookingCountdown] = useState(null);
-
-  const activeOptions = useMemo(
-    () => (Array.isArray(options) ? options.filter((option) => option?.startDate && option?.status === 'ACTIVE') : []),
-    [options],
-  );
-
-  const availableDateKeys = useMemo(() => {
-    const keys = new Set();
-    activeOptions.forEach((option) => {
-      if (option?.startDate) {
-        keys.add(option.startDate);
-      }
-    });
-    return keys;
-  }, [activeOptions]);
-
-  const today = useMemo(() => startOfDay(new Date()), []);
-  const startBoundary = useMemo(() => {
-    const parsedStart = parseLocalDate(startDate);
-    if (parsedStart && isAfter(parsedStart, today)) {
-      return parsedStart;
-    }
-    return today;
-  }, [startDate, today]);
-  const endBoundary = useMemo(() => parseLocalDate(endDate), [endDate]);
-
-  const availableDates = useMemo(() => {
-    return Array.from(availableDateKeys)
-      .map(parseLocalDate)
-      .filter((date) => {
-        if (!date) {
-          return false;
+    // 시간 선택 후 예약 만료 카운트다운 시작
+    useEffect(() => {
+        if (selectedDate && selectedTime && countdown === null) {
+            setCountdown(1);
+            setIsCountdownComplete(false);
         }
         if (isBefore(date, startBoundary)) {
           return false;
@@ -162,46 +119,127 @@ export function BookingSidebar({
       setBookingCountdown(Math.ceil(diffMs / 1000));
     };
 
-    updateCountdown();
-    const timer = setInterval(updateCountdown, 1000);
-    return () => clearInterval(timer);
-  }, [bookingStartDateTime, serverOffsetMs]);
+    const selectedDateKey = selectedDate ? format(selectedDate, 'yyyy-MM-dd') : null;
+    const normalizedOptions = Array.isArray(options) ? options : [];
+    const hasOptions = normalizedOptions.length > 0;
 
-  // 카운트다운 포맷 (00:00:07 형태)
-  const formatCountdown = (seconds) => {
-    const hrs = Math.floor(seconds / 3600);
-    const mins = Math.floor((seconds % 3600) / 60);
-    const secs = seconds % 60;
-    return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
-  };
+    const optionSessions = selectedDateKey
+        ? normalizedOptions
+            .map((option) => {
+                const dateValue = option?.startDate;
+                const dateKey = dateValue instanceof Date
+                    ? format(dateValue, 'yyyy-MM-dd')
+                    : typeof dateValue === 'string'
+                        ? dateValue.slice(0, 10)
+                        : null;
+                const timeValue = option?.startTime;
+                const timeLabel = typeof timeValue === 'string'
+                    ? timeValue.slice(0, 5)
+                    : timeValue instanceof Date
+                        ? format(timeValue, 'HH:mm')
+                        : null;
 
-  const formatBookingCountdown = (seconds) => {
-    if (!bookingStartDateTime || seconds === null || Number.isNaN(seconds)) {
-      return '';
-    }
-    if (seconds >= 86400) {
-      const days = Math.ceil(seconds / 86400);
-      return `D-${days} (${format(bookingStartDateTime, 'M월 d일 HH:mm')} 오픈)`;
-    }
-    return formatCountdown(seconds);
-  };
+                return {
+                    id: option?.performanceOptionId ?? option?.optionId ?? option?.id ?? null,
+                    dateKey,
+                    time: timeLabel,
+                    status: option?.status,
+                };
+            })
+            .filter((session) => session.id && session.dateKey === selectedDateKey && session.time)
+        : [];
+
+    const fallbackSessions = selectedDate
+        ? [
+            { id: '1', time: '14:00', seats: 150 },
+            { id: '2', time: '19:00', seats: 200 },
+        ]
+        : [];
+
+    const sessions = selectedDate
+        ? (hasOptions ? optionSessions : fallbackSessions)
+        : [];
+
+    const handleBooking = () => {
+        if (selectedDate && selectedTime && selectedOptionId) {
+            onBooking({ selectedDate, selectedTime, optionId: selectedOptionId });
+        }
+    };
+
+    const isBookingDisabled = !selectedDate || !selectedTime || !selectedOptionId || ticketStatus !== '예매 가능';
 
   const selectedDateKey = selectedDate ? format(startOfDay(selectedDate), 'yyyy-MM-dd') : null;
 
-  const sessions = selectedDateKey
-    ? activeOptions
-        .filter((option) => option.startDate === selectedDateKey)
-        .map((option) => ({
-          id: option.performanceOptionId,
-          time: option.startTime,
-        }))
-    : [];
+            {/* Calendar Section */}
+            <Card className="bg-white overflow-hidden flex-shrink-0" padding="none">
+                <div className="px-3 py-2 border-b border-gray-100">
+                    <h3 className="font-bold text-base">날짜 선택</h3>
+                </div>
+                <div className="p-3 flex justify-center items-start" style={{ minHeight: '280px', maxHeight: '320px' }}>
+                    <DayPicker
+                        mode="single"
+                        selected={selectedDate}
+                        onSelect={(date) => {
+                            setSelectedDate(date);
+                            setSelectedTime(null);
+                            setSelectedOptionId(null);
+                            setCountdown(null);
+                            setIsCountdownComplete(false);
+                        }}
+                        locale={ko}
+                        disabled={{ before: new Date() }}
+                        showOutsideDays
+                        components={{
+                            IconLeft: () => <ChevronLeft className="w-4 h-4" />,
+                            IconRight: () => <ChevronRight className="w-4 h-4" />,
+                        }}
+                    />
+                </div>
+            </Card>
 
-  const handleBooking = () => {
-    if (selectedDate && selectedTime) {
-      onBooking(selectedDate, selectedTime);
-    }
-  };
+            {/* Time Selection Section */}
+            <Card className="bg-white flex-shrink min-h-0" padding="none">
+                <div className="px-3 py-2 border-b border-gray-100">
+                    <h3 className="font-bold text-base">회차</h3>
+                </div>
+                <div className="p-3">
+                    {!selectedDate ? (
+                        <div className="text-center py-4 text-muted-foreground text-xs">
+                            예매 날짜를 먼저 선택해주세요.
+                        </div>
+                    ) : sessions.length === 0 ? (
+                        <div className="text-center py-4 text-muted-foreground text-xs">
+                            선택한 날짜에 가능한 회차가 없습니다.
+                        </div>
+                    ) : (
+                        <div className="space-y-1.5">
+                            {sessions.map((session) => (
+                                <button
+                                    key={session.id}
+                                    onClick={() => {
+                                        if (selectedTime === session.time) return;
+                                        setSelectedTime(session.time);
+                                        setSelectedOptionId(session.id);
+                                        setCountdown(null);
+                                        setIsCountdownComplete(false);
+                                    }}
+                                    className={`w-full p-2 rounded-md border text-left transition-all ${selectedTime === session.time
+                                        ? 'border-primary bg-primary/5 text-primary ring-1 ring-primary'
+                                        : 'border-border hover:border-primary/50 hover:bg-muted/50'
+                                        }`}
+                                >
+                                    <div className="flex items-center justify-between">
+                                        <span className="font-medium text-sm">{session.time}</span>
+                                        {session.seats !== undefined && session.seats !== null && (
+                                            <span className="text-xs text-muted-foreground">잔여석 {session.seats}석</span>
+                                        )}
+                                    </div>
+                                </button>
+                            ))}
+                        </div>
+                    )}
+                </div>
+            </Card>
 
   const isBookingOpen = bookingCountdown !== null && bookingCountdown <= 0;
   const isSelectionReady = Boolean(selectedDate && selectedTime);

@@ -12,6 +12,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -31,6 +32,9 @@ public class SwapRequest extends BaseTimeEntity {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "swap_request_id")
     private Long swapRequestId;
+
+    @Column(name = "correlation_id", nullable = false, length = 64, unique = true)
+    private String correlationId;
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "swap_id", nullable = false)
@@ -76,6 +80,7 @@ public class SwapRequest extends BaseTimeEntity {
             String offerMessage
     ) {
         return SwapRequest.builder()
+                .correlationId("swap-" + UUID.randomUUID())
                 .swap(swap)
                 .targetTicketId(targetTicketId)
                 .offerPerformanceId(offerPerformanceId)

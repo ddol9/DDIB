@@ -6,6 +6,7 @@ import { QueueWaitingPage } from '@/domains/performance/pages/QueueWaitingPage';
 import { SeatSelectionPage } from '@/domains/performance/pages/SeatSelectionPage';
 import { PaymentPage } from '@/domains/performance/pages/PaymentPage';
 import { PaymentSuccessPage } from '@/domains/performance/pages/PaymentSuccessPage';
+import { PaymentFailPage } from '@/domains/performance/pages/PaymentFailPage';
 
 function LegacyEventRedirect({ buildPath }) {
   const { eventId } = useParams();
@@ -19,6 +20,7 @@ export const performanceRoutes = [
   { path: paths.performanceSeats(), element: <SeatSelectionPage /> },
   { path: paths.payment, element: <PaymentPage /> },
   { path: paths.paymentSuccess, element: <PaymentSuccessPage /> },
+  { path: paths.paymentFail, element: <PaymentFailPage /> },
   { path: paths.legacy.browse, element: <Navigate to={paths.performances} replace /> },
   { path: paths.legacy.event, element: <Navigate to={paths.performances} replace /> },
   {

@@ -1,17 +1,124 @@
+import { useEffect, useMemo, useState } from 'react';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { CheckCircle, Download, Share2, Ticket } from 'lucide-react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
+import { confirmPayment, getPaymentStatus } from '@/domains/performance/api/payment.api';
+import { getStorageItem, removeStorageItem } from '@/shared/storage/localStorage';
 
 export function PaymentSuccessPage() {
   const navigate = useNavigate();
   const location = useLocation();
-  const ticket = location.state;
+  const [searchParams] = useSearchParams();
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [paymentData, setPaymentData] = useState(null);
+  const paymentKey = searchParams.get('paymentKey');
+  const orderId = searchParams.get('orderId');
+  const amountParam = searchParams.get('amount');
+  const amount = amountParam ? Number(amountParam) : null;
+
+  const storedContext = useMemo(() => {
+    const raw = getStorageItem('payment_context');
+    if (!raw) {
+      return null;
+    }
+    try {
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }, []);
+
+  const ticket = location.state || storedContext;
   const selectedSeats = ticket?.selectedSeats || [];
-  const totalPrice = ticket?.totalPrice || 0;
-  const bookingNumber = 'BK' + Date.now().toString().slice(-8);
+  const totalPrice = ticket?.totalPrice || paymentData?.amount || 0;
+  const bookingNumber = paymentData?.orderId || orderId || '결제 확인 중';
+
+  useEffect(() => {
+    const confirm = async () => {
+      if (!paymentKey || !orderId || !amount) {
+        setStatus('error');
+        setError('결제 승인 정보가 누락되었습니다.');
+        return;
+      }
+      try {
+        await confirmPayment({
+          paymentKey,
+          orderId,
+          amount,
+        });
+        const statusResponse = await getPaymentStatus(orderId);
+        setPaymentData(statusResponse);
+        removeStorageItem('payment_context');
+        setStatus('success');
+      } catch (err) {
+        setStatus('error');
+        setError('결제 승인에 실패했습니다. 고객센터로 문의해주세요.');
+      }
+    };
+
+    confirm();
+  }, [paymentKey, orderId, amount]);
+
+  const seatLabels = useMemo(() => {
+    if (selectedSeats.length > 0) {
+      return selectedSeats.map((seat) => ({
+        key: seat.id,
+        label: `${seat.zone || ''} ${seat.row || ''}${seat.number || ''}`.trim(),
+      }));
+    }
+    if (Array.isArray(paymentData?.seatIds)) {
+      return paymentData.seatIds.map((seatId) => ({
+        key: seatId,
+        label: `좌석 ${seatId}`,
+      }));
+    }
+    return [];
+  }, [selectedSeats, paymentData]);
+
+  if (status === 'loading') {
+    return (
+      <Layout currentPage="performances">
+        <div className="max-w-2xl mx-auto space-y-6">
+          <Card className="text-center" padding="lg">
+            <p className="text-lg font-medium">결제 승인 중입니다...</p>
+            <p className="text-sm text-muted-foreground mt-2">잠시만 기다려 주세요.</p>
+          </Card>
+        </div>
+      </Layout>
+    );
+  }
+
+  if (status === 'error') {
+    return (
+      <Layout currentPage="performances">
+        <div className="max-w-2xl mx-auto space-y-6">
+          <Card className="text-center" padding="lg">
+            <p className="text-lg font-medium text-destructive">결제 승인 실패</p>
+            <p className="text-sm text-muted-foreground mt-2">{error}</p>
+          </Card>
+          <div className="flex gap-3">
+            <Button
+              variant="outline"
+              className="flex-1"
+              onClick={() => navigate(paths.performances)}
+            >
+              공연 목록으로
+            </Button>
+            <Button
+              className="flex-1"
+              onClick={() => navigate(paths.payment)}
+            >
+              결제 다시 시도
+            </Button>
+          </div>
+        </div>
+      </Layout>
+    );
+  }
 
   return (
     <Layout currentPage="performances">
@@ -93,12 +200,12 @@ export function PaymentSuccessPage() {
                 <div>
                   <p className="text-sm text-muted-foreground mb-2">좌석</p>
                   <div className="flex flex-wrap gap-2">
-                    {selectedSeats.map((seat) => (
+                    {seatLabels.map((seat) => (
                       <span
-                        key={seat.id}
+                        key={seat.key}
                         className="px-3 py-1 bg-primary text-white rounded-full text-sm font-medium"
                       >
-                        {seat.zone} {seat.row}{seat.number}
+                        {seat.label}
                       </span>
                     ))}
                   </div>
@@ -114,11 +221,11 @@ export function PaymentSuccessPage() {
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">결제 수단</span>
-                <span>카드 결제 (****1234)</span>
+                <span>카드 결제</span>
               </div>
               <div className="flex justify-between text-sm">
                 <span className="text-muted-foreground">결제 일시</span>
-                <span>{new Date().toLocaleString('ko-KR')}</span>
+                <span>{paymentData?.approvedAt ? new Date(paymentData.approvedAt).toLocaleString('ko-KR') : new Date().toLocaleString('ko-KR')}</span>
               </div>
             </div>
           </div>

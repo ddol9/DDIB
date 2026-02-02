@@ -99,9 +99,14 @@ export function PerformanceDetailPage() {
     { id: 'notice', label: '예매 안내' },
   ];
 
-  const handleBooking = () => {
+  const handleBooking = (bookingInfo = {}) => {
     const performanceId = id || ticketId || currentTicket.id;
-    navigate(paths.performanceQueue(performanceId), { state: currentTicket });
+    const queuePath = bookingInfo?.optionId
+      ? `${paths.performanceQueue(performanceId)}?optionId=${bookingInfo.optionId}`
+      : paths.performanceQueue(performanceId);
+    navigate(queuePath, {
+      state: { ...currentTicket, performanceId, ...bookingInfo },
+    });
   };
 
   return (
@@ -259,10 +264,7 @@ export function PerformanceDetailPage() {
             <BookingSidebar
               onBooking={handleBooking}
               ticketStatus={currentTicket.status}
-              startDate={performance?.startDate || currentTicket.startDate}
-              endDate={performance?.endDate || currentTicket.endDate}
-              options={performance?.options || currentTicket.options || []}
-              bookingStartAt={performance?.bookingStartAt || currentTicket.bookingStartAt}
+              options={performance?.options}
             />
           </div>
         </div>

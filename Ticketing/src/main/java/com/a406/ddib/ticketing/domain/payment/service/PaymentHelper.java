@@ -59,7 +59,7 @@ public class PaymentHelper {
     }
 
     private void addSoldSeats(PaymentSuccessEvent event) {
-        String key = String.format("performance:%d:option:%d:sold:seats", event.getPerformanceId(), event.getOptionId());
+        String key = queueKeyManager.getSoldSeatsKey(event.getPerformanceId(), event.getOptionId());
         if (event.getSeatIds() != null && !event.getSeatIds().isEmpty()) {
             redisTemplate.opsForSet().add(key, event.getSeatIds().toArray(new String[0]));
             log.info("Added sold seats to key {}: {}", key, event.getSeatIds());
@@ -67,8 +67,11 @@ public class PaymentHelper {
     }
 
     private void removeQueueToken(PaymentSuccessEvent event) {
-        String userQueueKey = String.format("user:%d:performance:%d:option:%d:queueToken",
-                event.getUserId(), event.getPerformanceId(), event.getOptionId());
+        String userQueueKey = queueKeyManager.getUserQueueTokenKey(
+            event.getUserId(),
+            event.getPerformanceId(),
+            event.getOptionId()
+        );
         
         String queueToken = redisTemplate.opsForValue().get(userQueueKey);
         
@@ -78,7 +81,11 @@ public class PaymentHelper {
             log.info("Deleted user queue token key: {}", userQueueKey);
 
             // Remove token specific key
-            String tokenKey = queueKeyManager.getQueueTokenKey(event.getPerformanceId(), event.getOptionId(), queueToken);
+            String tokenKey = queueKeyManager.getQueueTokenKey(
+                event.getPerformanceId(),
+                event.getOptionId(),
+                queueToken
+            );
             redisTemplate.delete(tokenKey);
             log.info("Deleted token key: {}", tokenKey);
         } else {

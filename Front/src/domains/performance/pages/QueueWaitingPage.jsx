@@ -18,23 +18,54 @@ export function QueueWaitingPage() {
   const [totalWaiting, setTotalWaiting] = useState(0);
 
   useEffect(() => {
-    // Simulate queue progression - faster progression
-    const interval = setInterval(() => {
-      setQueueNumber(prev => {
-        const newNum = Math.max(1, prev - Math.floor(Math.random() * 30) - 15);
-        if (newNum === 1) {
-          // Queue complete - move to seat selection
-          setTimeout(() => navigate(paths.performanceSeats(id), { state: ticket }), 500);
-        }
-        return newNum;
-      });
+    // Real API integration
+    let abortController = null;
 
-      setEstimatedWait(prev => Math.max(0, prev - 3));
-      setTotalWaiting(prev => Math.max(0, prev - Math.floor(Math.random() * 20) - 10));
-    }, 800);
+    const startQueue = async () => {
+      try {
+        // 1. Register Queue
+        await registerQueue({ performanceId: id, optionId });
 
-    return () => clearInterval(interval);
-  }, [navigate, id, ticket]);
+        // 2. Connect SSE
+        abortController = connectQueueStatusSSE({
+          performanceId: id,
+          optionId,
+          onMessage: (data) => {
+            console.log("발급된 Queue Token : " + JSON.stringify(data));
+
+            if (data.status === 'WAITING') {
+              setQueueNumber(data.rank);
+              // Simple estimation: assume 10 seconds per person (can be adjusted)
+              setEstimatedWait(data.rank * 10);
+              setTotalWaiting(prev => Math.max(prev, data.rank)); // just an approximation or omit
+            } else if (data.status === 'ISSUED') {
+              // Token is already saved in API layer, just navigate
+              setTimeout(() => {
+                navigate(paths.performanceSeats(id), { state: { ...ticket, queueToken: data.queueToken } });
+              }, 500);
+            } else if (data.status === 'REJECT') {
+              alert('대기열 진입이 거절되었습니다.');
+              navigate(paths.performanceDetail(id));
+            }
+          },
+          onError: (err) => {
+            console.error('SSE Error:', err);
+            // Optionally handle reconnection or error display
+          }
+        });
+      } catch (error) {
+        console.error('Failed to register queue:', error);
+        alert('대기열 등록에 실패했습니다.');
+        navigate(paths.performanceDetail(id));
+      }
+    };
+
+    startQueue();
+
+    return () => {
+      if (abortController) abortController.abort();
+    };
+  }, [navigate, id, optionId, ticket]);
 
   const formatTime = (seconds) => {
     const minutes = Math.floor(seconds / 60);

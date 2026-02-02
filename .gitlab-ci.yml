@@ -386,3 +386,65 @@ deploy-realtime:
     sed -i "s|image:.*|image: $DOCKERHUB_USERNAME/realtime:$IMAGE_TAG|" k8s/realtime/04-deployment.yaml
     sudo kubectl apply -f k8s/realtime/
     sudo kubectl rollout status deployment/realtime -n realtime
+
+# =========================
+# BUILD RESERVATION
+# =========================
+build-reservation:
+  stage: build
+  tags: [k3s, docker]
+  rules:
+    - changes:
+        - Reservation/**/*
+        - k8s/reservation/**/*
+        - .gitlab-ci.yml
+      when: on_success
+    - when: never
+  script:
+    - set -e
+    - echo "Building Reservation image"
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_PASSWORD"
+    - docker build -t $DOCKERHUB_USERNAME/reservation:$IMAGE_TAG Reservation
+    - docker push $DOCKERHUB_USERNAME/reservation:$IMAGE_TAG
+
+# =========================
+# DEPLOY RESERVATION
+# =========================
+deploy-reservation:
+  stage: deploy
+  tags: [k3s, docker]
+  needs: [build-reservation]
+  rules:
+    - changes:
+        - Reservation/**/*
+        - k8s/reservation/**/*
+        - .gitlab-ci.yml
+      when: on_success
+    - when: never
+  script: |
+    set -e
+
+    echo "Create / Update reservation-secret"
+    sudo kubectl create secret generic reservation-secret \
+      -n reservation \
+      --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
+      --from-literal=RESERVATION_DB_URL="$RESERVATION_DB_URL" \
+      --from-literal=RESERVATION_DB_USERNAME="$RESERVATION_DB_USERNAME" \
+      --from-literal=RESERVATION_DB_PASSWORD="$RESERVATION_DB_PASSWORD" \
+      --from-literal=RESERVATION_REDIS_HOST="$RESERVATION_REDIS_HOST" \
+      --from-literal=RESERVATION_REDIS_PORT="$RESERVATION_REDIS_PORT" \
+      --from-literal=RESERVATION_KAFKA_BOOTSTRAP_SERVERS="$RESERVATION_KAFKA_BOOTSTRAP_SERVERS" \
+      --dry-run=client -o yaml | sudo kubectl apply -f -
+
+    sudo kubectl create secret docker-registry regcred \
+      -n reservation \
+      --docker-server=https://index.docker.io/v1/ \
+      --docker-username="$DOCKERHUB_USERNAME" \
+      --docker-password="$DOCKERHUB_PASSWORD" \
+      --docker-email="$DOCKERHUB_EMAIL"\
+      --dry-run=client -o yaml | sudo kubectl apply -f -
+
+    echo "Deploy Reservation"
+    sed -i "s|image:.*|image: $DOCKERHUB_USERNAME/reservation:$IMAGE_TAG|" k8s/reservation/04-deployment.yaml
+    sudo kubectl apply -f k8s/reservation/
+    sudo kubectl rollout status deployment/reservation -n reservation
