@@ -32,6 +32,13 @@ public class MyTicketDetailResponse {
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    
+    // QR Token (Not persisted in DB)
+    private String qrToken;
+
+    public void setQrToken(String qrToken) {
+        this.qrToken = qrToken;
+    }
 
     public static MyTicketDetailResponse from(Reservation reservation) {
         return new MyTicketDetailResponse(
@@ -46,7 +53,8 @@ public class MyTicketDetailResponse {
                 reservation.getSeatType(),
                 reservation.getPrice(),
                 reservation.getCreatedAt(),
-                reservation.getUpdatedAt()
+                reservation.getUpdatedAt(),
+                null // qrToken is generated in Controller
         );
     }
 }

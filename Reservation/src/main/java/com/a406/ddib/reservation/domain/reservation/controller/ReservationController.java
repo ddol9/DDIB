@@ -68,6 +68,11 @@ public class ReservationController {
             @UserId Long userId,
             @PathVariable Long reservationId) {
         MyTicketDetailResponse ticket = reservationService.getMyTicketDetail(userId, reservationId);
+        
+        // QR Token 생성 (RDB 저장 X)
+        String qrToken = java.util.UUID.randomUUID().toString();
+        ticket.setQrToken(qrToken);
+
         return ResponseEntity.ok(ticket);
     }
 }
