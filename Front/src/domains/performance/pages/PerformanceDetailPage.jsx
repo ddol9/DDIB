@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { usePerformanceDetail } from '@/domains/performance/hooks/usePerformanceDetail';
+import { fetchAuthMe } from '@/domains/auth/api/auth.api';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Calendar, MapPin, Clock, Users } from 'lucide-react';
@@ -13,7 +14,36 @@ export function PerformanceDetailPage() {
   const { id, ticketId } = useParams();
   const location = useLocation();
   const [activeTab, setActiveTab] = useState('info');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
   const { performance } = usePerformanceDetail(id || ticketId);
+
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkAuth = async () => {
+      try {
+        const response = await fetchAuthMe();
+        if (isMounted) {
+          setIsAuthenticated(response.ok);
+        }
+      } catch {
+        if (isMounted) {
+          setIsAuthenticated(false);
+        }
+      } finally {
+        if (isMounted) {
+          setIsAuthChecked(true);
+        }
+      }
+    };
+
+    checkAuth();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   const getLocalDateEnd = (dateString) => {
     if (!dateString || typeof dateString !== 'string') {
@@ -72,7 +102,6 @@ export function PerformanceDetailPage() {
     };
   }, [performance, bookingStatus]);
 
-  // Use fetched ticket if available, otherwise location state, otherwise default
   const ticket = fetchedTicket || location.state;
   const currentTicket = ticket || {
     id: 1,
@@ -89,7 +118,7 @@ export function PerformanceDetailPage() {
     ? [currentTicket.description]
     : [
         '빅터 위고의 동명 소설을 원작으로 한 뮤지컬로, 프랑스 혁명기의 격동을 배경으로 인간의 사랑과 희생을 그립니다.',
-        '대표 넘버로는 “I Dreamed a Dream”, “On My Own”, “Do You Hear the People Sing” 등이 있으며, 탄탄한 서사와 웅장한 음악으로 큰 사랑을 받고 있습니다.',
+        '대표 넘버로는 "I Dreamed a Dream", "On My Own", "Do You Hear the People Sing" 등이 있으며, 탄탄한 서사와 웅장한 음악으로 큰 사랑을 받고 있습니다.',
         '공연 러닝타임은 약 150분(인터미션 포함)이며, 만 7세 이상 관람가입니다.',
       ];
 
@@ -113,11 +142,8 @@ export function PerformanceDetailPage() {
     <Layout currentPage="performances">
       <div className="space-y-8">
         <div className="grid grid-cols-[1fr_380px] gap-8 items-start">
-          {/* Left Column */}
           <div className="space-y-12">
-            {/* Header Section (Poster + Info) */}
             <div className="grid grid-cols-[300px_1fr] gap-8">
-              {/* Poster */}
               <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-muted shadow-lg">
                 <ImageWithFallback
                   src={currentTicket.image}
@@ -126,7 +152,6 @@ export function PerformanceDetailPage() {
                 />
               </div>
 
-              {/* Info */}
               <div className="space-y-8">
                 <div>
                   <div className="flex items-center gap-3 mb-4">
@@ -180,7 +205,6 @@ export function PerformanceDetailPage() {
               </div>
             </div>
 
-            {/* Tabs Section */}
             <div>
               <div className="flex gap-2 border-b border-border mb-6">
                 {tabs.map((tab) => (
@@ -259,12 +283,17 @@ export function PerformanceDetailPage() {
             </div>
           </div>
 
-          {/* Right Column: Booking Sidebar */}
           <div className="sticky top-24">
             <BookingSidebar
               onBooking={handleBooking}
               ticketStatus={currentTicket.status}
               options={performance?.options}
+              bookingStartAt={performance?.bookingStartAt}
+              serverTime={performance?.serverTime}
+              startDate={performance?.startDate}
+              endDate={performance?.endDate}
+              isAuthenticated={isAuthenticated}
+              isAuthChecked={isAuthChecked}
             />
           </div>
         </div>
