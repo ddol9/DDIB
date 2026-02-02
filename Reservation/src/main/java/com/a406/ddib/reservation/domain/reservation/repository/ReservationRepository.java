@@ -2,6 +2,7 @@ package com.a406.ddib.reservation.domain.reservation.repository;
 
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
 import com.a406.ddib.reservation.domain.reservation.enums.ReservationStatus;
+import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
@@ -12,6 +13,42 @@ import java.util.List;
 import java.util.Optional;
 
 public interface ReservationRepository extends JpaRepository<Reservation, Long> {
+
+    /**
+     * 내 티켓 통합 조회 (Default Method)
+     * TicketType에 따라 적절한 쿼리 메서드를 호출합니다.
+     */
+    default List<Reservation> findMyTickets(Long userId, TicketType type, Long cursor, Pageable pageable) {
+        LocalDateTime now = LocalDateTime.now();
+
+        if (type == TicketType.UPCOMING) {
+            // 예정된 티켓
+            if (cursor == null) {
+                return findUpcomingTicketsFirstPage(userId, ReservationStatus.ISSUED, now, pageable);
+            } else {
+                return findUpcomingTicketsWithCursor(userId, ReservationStatus.ISSUED, now, cursor, pageable);
+            }
+        } else if (type == TicketType.PAST) {
+            // 지난 티켓
+            List<ReservationStatus> statuses = List.of(
+                    ReservationStatus.ISSUED,
+                    ReservationStatus.USED,
+                    ReservationStatus.EXPIRED
+            );
+            if (cursor == null) {
+                return findPastTicketsFirstPage(userId, statuses, now, pageable);
+            } else {
+                return findPastTicketsWithCursor(userId, statuses, now, cursor, pageable);
+            }
+        } else {
+            // 전체 티켓 (기본: ALL)
+            if (cursor == null) {
+                return findMyTicketsFirstPage(userId, ReservationStatus.ISSUED, pageable);
+            } else {
+                return findMyTicketsWithCursor(userId, ReservationStatus.ISSUED, cursor, pageable);
+            }
+        }
+    }
 
     // ==================== Cursor 기반 페이지네이션 쿼리 ====================
 
