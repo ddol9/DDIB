@@ -15,6 +15,45 @@ export function PerformanceDetailPage() {
   const [activeTab, setActiveTab] = useState('info');
   const { performance } = usePerformanceDetail(id || ticketId);
 
+  const getLocalDateEnd = (dateString) => {
+    if (!dateString || typeof dateString !== 'string') {
+      return null;
+    }
+    const [year, month, day] = dateString.split('-').map((value) => Number(value));
+    if (!year || !month || !day) {
+      return null;
+    }
+    return new Date(year, month - 1, day, 23, 59, 59, 999);
+  };
+
+  const getBookingStatus = (bookingStartAt, bookingEndAt, endDate) => {
+    const bookingEnd = bookingEndAt ? new Date(bookingEndAt) : null;
+    if (bookingEnd && !Number.isNaN(bookingEnd.getTime()) && Date.now() > bookingEnd.getTime()) {
+      return '종료';
+    }
+
+    const endOfPerformance = getLocalDateEnd(endDate);
+    if (endOfPerformance && Date.now() > endOfPerformance.getTime()) {
+      return '종료';
+    }
+
+    if (!bookingStartAt) {
+      return '예매 가능';
+    }
+    const bookingStart = new Date(bookingStartAt);
+    if (Number.isNaN(bookingStart.getTime())) {
+      return '예매 가능';
+    }
+    return Date.now() >= bookingStart.getTime() ? '예매 가능' : '예매 예정';
+  };
+
+  const bookingStatus = useMemo(
+    () => (performance
+      ? getBookingStatus(performance.bookingStartAt, performance.bookingEndAt, performance.endDate)
+      : '예매 가능'),
+    [performance],
+  );
+
   const fetchedTicket = useMemo(() => {
     if (!performance) {
       return null;
@@ -28,10 +67,10 @@ export function PerformanceDetailPage() {
         performance.performanceImg ||
         performance.image ||
         'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
-      status: '예매 가능',
+      status: bookingStatus,
       description: performance.description,
     };
-  }, [performance]);
+  }, [performance, bookingStatus]);
 
   // Use fetched ticket if available, otherwise location state, otherwise default
   const ticket = fetchedTicket || location.state;
