@@ -41,11 +41,11 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
                 return findPastTicketsWithCursor(userId, statuses, now, cursor, pageable);
             }
         } else {
-            // 전체 티켓 (기본: ALL)
+            // 전체 티켓 (기본: ALL) - 상태 무관
             if (cursor == null) {
-                return findMyTicketsFirstPage(userId, ReservationStatus.ISSUED, pageable);
+                return findAllMyTicketsFirstPage(userId, pageable);
             } else {
-                return findMyTicketsWithCursor(userId, ReservationStatus.ISSUED, cursor, pageable);
+                return findAllMyTicketsWithCursor(userId, cursor, pageable);
             }
         }
     }
@@ -77,6 +77,28 @@ public interface ReservationRepository extends JpaRepository<Reservation, Long> 
     List<Reservation> findMyTicketsWithCursor(
             @Param("ownerUserId") Long ownerUserId,
             @Param("status") ReservationStatus status,
+            @Param("cursor") Long cursor,
+            Pageable pageable);
+
+    /**
+     * 내 티켓 전체 조회 (상태 무관) - 첫 페이지
+     */
+    @Query("SELECT r FROM Reservation r " +
+            "WHERE r.ownerUserId = :ownerUserId " +
+            "ORDER BY r.reservationId DESC")
+    List<Reservation> findAllMyTicketsFirstPage(
+            @Param("ownerUserId") Long ownerUserId,
+            Pageable pageable);
+
+    /**
+     * 내 티켓 전체 조회 (상태 무관) - 다음 페이지
+     */
+    @Query("SELECT r FROM Reservation r " +
+            "WHERE r.ownerUserId = :ownerUserId " +
+            "AND r.reservationId < :cursor " +
+            "ORDER BY r.reservationId DESC")
+    List<Reservation> findAllMyTicketsWithCursor(
+            @Param("ownerUserId") Long ownerUserId,
             @Param("cursor") Long cursor,
             Pageable pageable);
 
