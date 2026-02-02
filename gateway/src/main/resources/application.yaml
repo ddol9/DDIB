@@ -47,7 +47,7 @@ spring:
             - id: reservation
               uri: ${RESERVATION_ROUTE_URL:http://localhost:8086}
               predicates:
-                - Path=/api/reservation/**
+                - Path=/api/reservations/**
               filters:
                 - StripPrefix=0
             - id: realtime

@@ -22,7 +22,7 @@ spec:
           image: $DOCKERHUB_USERNAME/auth:$IMAGE_TAG
           imagePullPolicy: Always
           ports:
-            - containerPort: 8081
+            - containerPort: 8087
           env:
             - name: REALTIME_SERVER_PORT
               value: "8087"
