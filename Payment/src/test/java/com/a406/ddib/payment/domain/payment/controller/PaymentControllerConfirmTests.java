@@ -12,6 +12,7 @@ import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
 import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
 import com.a406.ddib.payment.domain.payment.service.PaymentStatusService;
 import com.a406.ddib.payment.global.exception.GlobalExceptionHandler;
+import com.a406.ddib.payment.global.resolver.AuthArgumentResolver;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
@@ -53,6 +54,7 @@ class PaymentControllerConfirmTests {
 		objectMapper = new ObjectMapper();
 		mockMvc = MockMvcBuilders.standaloneSetup(controller)
 			.setControllerAdvice(new GlobalExceptionHandler())
+			.setCustomArgumentResolvers(new AuthArgumentResolver())
 			.build();
 	}
 
@@ -71,9 +73,10 @@ class PaymentControllerConfirmTests {
 			false
 		);
 
-		when(paymentConfirmService.confirm(request)).thenReturn(response);
+		when(paymentConfirmService.confirm(request, 456L)).thenReturn(response);
 
 		mockMvc.perform(post("/api/payments/confirm")
+				.header("X-User-Id", "456")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isOk())
@@ -90,6 +93,7 @@ class PaymentControllerConfirmTests {
 		);
 
 		mockMvc.perform(post("/api/payments/confirm")
+				.header("X-User-Id", "456")
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isBadRequest())

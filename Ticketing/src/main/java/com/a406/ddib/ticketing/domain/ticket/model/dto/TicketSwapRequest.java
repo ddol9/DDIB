@@ -1,6 +1,5 @@
 package com.a406.ddib.ticketing.domain.ticket.model.dto;
 
-import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
@@ -20,6 +19,5 @@ public class TicketSwapRequest {
     @NotNull(message = "ticketIdB는 필수입니다.")
     private Long ticketIdB;
 
-    @NotBlank(message = "correlationId는 필수입니다.")
     private String correlationId;
 }

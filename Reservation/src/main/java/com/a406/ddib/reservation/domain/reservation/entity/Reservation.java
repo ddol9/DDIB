@@ -6,16 +6,15 @@ import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Entity
 @Table(name = "reservation", indexes = {
-        @Index(name = "idx_reservation_no", columnList = "reservationNo"),
-        @Index(name = "idx_ticket_id", columnList = "ticketId"),
-        @Index(name = "idx_owner_status", columnList = "ownerUserId, reservationStatus"),
-        @Index(name = "idx_performance_id", columnList = "performanceId"),
-        @Index(name = "idx_performance_start_at", columnList = "performanceStartAt")
+        @Index(name = "idx_reservation_no", columnList = "reservation_no"),
+        @Index(name = "idx_ticket_id", columnList = "ticket_id"),
+        @Index(name = "idx_owner_status", columnList = "owner_user_id, status"),
+        @Index(name = "idx_performance_id", columnList = "performance_id"),
+        @Index(name = "idx_performance_start_at", columnList = "performance_start_at")
 })
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
@@ -32,15 +31,17 @@ public class Reservation {
     @Column(nullable = false)
     private Long ticketId;
 
+    @Column
+    private Long seatId;
+
     @Column(nullable = false)
     private Long performanceId;
 
     @Column(nullable = false)
-    private String ownerUserId;
+    private Long performanceOptionId;
 
-    // 공연 정보
     @Column(nullable = false)
-    private LocalDate dateValue;
+    private Long ownerUserId;
 
     @Column(nullable = false)
     private LocalDateTime performanceStartAt;
@@ -48,13 +49,9 @@ public class Reservation {
     @Column(nullable = false)
     private LocalDateTime performanceEndAt;
 
-    @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
-    private PerformanceStatus performanceStatus;
-
     // 예매 상태
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false)
+    @Column(nullable = false, name = "status")
     private ReservationStatus reservationStatus;
 
     // 좌석/표시용 스냅샷
@@ -63,6 +60,9 @@ public class Reservation {
 
     @Column(nullable = false)
     private String seatType;
+
+    @Column(nullable = false)
+    private Integer seatNumber;
 
     @Column(nullable = false)
     private Integer price;
@@ -85,42 +85,46 @@ public class Reservation {
     }
 
     @Builder(access = AccessLevel.PRIVATE)
-    private Reservation(Long reservationId, String reservationNo, Long ticketId, Long performanceId,
-                        String ownerUserId, LocalDate dateValue, LocalDateTime performanceStartAt,
-                        LocalDateTime performanceEndAt, PerformanceStatus performanceStatus,
-                        ReservationStatus reservationStatus, String seatLabel, String seatType, Integer price) {
+    private Reservation(Long reservationId, String reservationNo, Long ticketId, Long seatId, Long performanceId,
+                        Long performanceOptionId, Long ownerUserId,
+                        LocalDateTime performanceStartAt, LocalDateTime performanceEndAt,
+                        ReservationStatus reservationStatus, String seatLabel, String seatType,
+                        Integer seatNumber, Integer price) {
         this.reservationId = reservationId;
         this.reservationNo = reservationNo;
         this.ticketId = ticketId;
+        this.seatId = seatId;
         this.performanceId = performanceId;
+        this.performanceOptionId = performanceOptionId;
         this.ownerUserId = ownerUserId;
-        this.dateValue = dateValue;
         this.performanceStartAt = performanceStartAt;
         this.performanceEndAt = performanceEndAt;
-        this.performanceStatus = performanceStatus;
         this.reservationStatus = reservationStatus;
         this.seatLabel = seatLabel;
         this.seatType = seatType;
+        this.seatNumber = seatNumber;
         this.price = price;
     }
 
     public static Reservation create(String reservationNo, Long ticketId, Long performanceId,
-                                      String ownerUserId, LocalDate dateValue, LocalDateTime performanceStartAt,
-                                      LocalDateTime performanceEndAt, PerformanceStatus performanceStatus,
-                                      String seatLabel, String seatType, Integer price) {
+                                      Long performanceOptionId, Long ownerUserId,
+                                      LocalDateTime performanceStartAt, LocalDateTime performanceEndAt,
+                                      Long seatId, String seatLabel, String seatType,
+                                      Integer seatNumber, Integer price) {
         return Reservation.builder()
                 .reservationId(null)
                 .reservationNo(reservationNo)
                 .ticketId(ticketId)
+                .seatId(seatId)
                 .performanceId(performanceId)
+                .performanceOptionId(performanceOptionId)
                 .ownerUserId(ownerUserId)
-                .dateValue(dateValue)
                 .performanceStartAt(performanceStartAt)
                 .performanceEndAt(performanceEndAt)
-                .performanceStatus(performanceStatus)
                 .reservationStatus(ReservationStatus.ISSUED)
                 .seatLabel(seatLabel)
                 .seatType(seatType)
+                .seatNumber(seatNumber)
                 .price(price)
                 .build();
     }
@@ -139,7 +143,7 @@ public class Reservation {
     }
 
     // 소유자 변경 (swap 시 사용)
-    public void changeOwner(String newOwnerUserId) {
+    public void changeOwner(Long newOwnerUserId) {
         this.ownerUserId = newOwnerUserId;
     }
 

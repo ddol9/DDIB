@@ -1,7 +1,8 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useEffect } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { usePerformanceDetail } from '@/domains/performance/hooks/usePerformanceDetail';
+import { fetchAuthMe } from '@/domains/auth/api/auth.api';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Calendar, MapPin, Clock, Users } from 'lucide-react';
@@ -13,7 +14,77 @@ export function PerformanceDetailPage() {
   const { id, ticketId } = useParams();
   const location = useLocation();
   const [activeTab, setActiveTab] = useState('info');
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [isAuthChecked, setIsAuthChecked] = useState(false);
   const { performance } = usePerformanceDetail(id || ticketId);
+
+  // 인증 상태 확인
+  useEffect(() => {
+    let isMounted = true;
+
+    const checkAuth = async () => {
+      try {
+        const response = await fetchAuthMe();
+        if (isMounted) {
+          setIsAuthenticated(response.ok);
+        }
+      } catch {
+        if (isMounted) {
+          setIsAuthenticated(false);
+        }
+      } finally {
+        if (isMounted) {
+          setIsAuthChecked(true);
+        }
+      }
+    };
+
+    checkAuth();
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  // develop 브랜치의 예매 상태 계산 로직
+  const getLocalDateEnd = (dateString) => {
+    if (!dateString || typeof dateString !== 'string') {
+      return null;
+    }
+    const [year, month, day] = dateString.split('-').map((value) => Number(value));
+    if (!year || !month || !day) {
+      return null;
+    }
+    return new Date(year, month - 1, day, 23, 59, 59, 999);
+  };
+
+  const getBookingStatus = (bookingStartAt, bookingEndAt, endDate) => {
+    const bookingEnd = bookingEndAt ? new Date(bookingEndAt) : null;
+    if (bookingEnd && !Number.isNaN(bookingEnd.getTime()) && Date.now() > bookingEnd.getTime()) {
+      return '종료';
+    }
+
+    const endOfPerformance = getLocalDateEnd(endDate);
+    if (endOfPerformance && Date.now() > endOfPerformance.getTime()) {
+      return '종료';
+    }
+
+    if (!bookingStartAt) {
+      return '예매 가능';
+    }
+    const bookingStart = new Date(bookingStartAt);
+    if (Number.isNaN(bookingStart.getTime())) {
+      return '예매 가능';
+    }
+    return Date.now() >= bookingStart.getTime() ? '예매 가능' : '예매 예정';
+  };
+
+  const bookingStatus = useMemo(
+    () => (performance
+      ? getBookingStatus(performance.bookingStartAt, performance.bookingEndAt, performance.endDate)
+      : '예매 가능'),
+    [performance],
+  );
 
   const fetchedTicket = useMemo(() => {
     if (!performance) {
@@ -28,10 +99,10 @@ export function PerformanceDetailPage() {
         performance.performanceImg ||
         performance.image ||
         'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
-      status: '예매 가능',
+      status: bookingStatus,
       description: performance.description,
     };
-  }, [performance]);
+  }, [performance, bookingStatus]);
 
   // Use fetched ticket if available, otherwise location state, otherwise default
   const ticket = fetchedTicket || location.state;
@@ -50,7 +121,7 @@ export function PerformanceDetailPage() {
     ? [currentTicket.description]
     : [
         '빅터 위고의 동명 소설을 원작으로 한 뮤지컬로, 프랑스 혁명기의 격동을 배경으로 인간의 사랑과 희생을 그립니다.',
-        '대표 넘버로는 “I Dreamed a Dream”, “On My Own”, “Do You Hear the People Sing” 등이 있으며, 탄탄한 서사와 웅장한 음악으로 큰 사랑을 받고 있습니다.',
+        '대표 넘버로는 "I Dreamed a Dream", "On My Own", "Do You Hear the People Sing" 등이 있으며, 탄탄한 서사와 웅장한 음악으로 큰 사랑을 받고 있습니다.',
         '공연 러닝타임은 약 150분(인터미션 포함)이며, 만 7세 이상 관람가입니다.',
       ];
 
@@ -226,6 +297,12 @@ export function PerformanceDetailPage() {
               onBooking={handleBooking}
               ticketStatus={currentTicket.status}
               options={performance?.options}
+              bookingStartAt={performance?.bookingStartAt}
+              serverTime={performance?.serverTime}
+              startDate={performance?.startDate}
+              endDate={performance?.endDate}
+              isAuthenticated={isAuthenticated}
+              isAuthChecked={isAuthChecked}
             />
           </div>
         </div>

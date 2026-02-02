@@ -18,6 +18,41 @@ export function PerformanceListPage() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('all');
   const { performances } = usePerformanceList();
+  const getLocalDateEnd = (dateString) => {
+    if (!dateString || typeof dateString !== 'string') {
+      return null;
+    }
+    const [year, month, day] = dateString.split('-').map((value) => Number(value));
+    if (!year || !month || !day) {
+      return null;
+    }
+    return new Date(year, month - 1, day, 23, 59, 59, 999);
+  };
+
+  const getBookingStatus = (item) => {
+    if (!item) {
+      return '예매 가능';
+    }
+    if (item.status === 'ENDED') {
+      return '종료';
+    }
+    const bookingEnd = item.bookingEndAt ? new Date(item.bookingEndAt) : null;
+    if (bookingEnd && !Number.isNaN(bookingEnd.getTime()) && Date.now() > bookingEnd.getTime()) {
+      return '종료';
+    }
+    const endOfPerformance = getLocalDateEnd(item.endDate);
+    if (endOfPerformance && Date.now() > endOfPerformance.getTime()) {
+      return '종료';
+    }
+    if (!item.bookingStartAt) {
+      return item.status ? item.status : '예매 가능';
+    }
+    const bookingStart = new Date(item.bookingStartAt);
+    if (Number.isNaN(bookingStart.getTime())) {
+      return item.status ? item.status : '예매 가능';
+    }
+    return Date.now() >= bookingStart.getTime() ? '예매 가능' : '예매 예정';
+  };
   const tickets = useMemo(() => {
     if (!Array.isArray(performances)) {
       return [];
@@ -33,7 +68,7 @@ export function PerformanceListPage() {
       venue: item.venue || item.venueName || '공연장',
       dateRange: item.dateRange || `${item.startDate || ''} - ${item.endDate || ''}`,
       image: item.performanceImg || 'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
-      status: statusMap[item.status] || item.status || '예매 가능',
+      status: statusMap[item.status] || getBookingStatus(item),
       category: item.category || '뮤지컬',
     }));
   }, [performances]);

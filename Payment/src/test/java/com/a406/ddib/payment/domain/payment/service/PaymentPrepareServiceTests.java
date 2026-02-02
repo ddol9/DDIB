@@ -63,7 +63,7 @@ class PaymentPrepareServiceTests {
 			"paytok_abc123",
 			10L,
 			123L,
-			List.of("A12", "A13")
+			List.of("12", "13")
 		);
 		PaymentTokenPayload payload = new PaymentTokenPayload(456L);
 		Payment payment = readyPayment();
@@ -73,7 +73,7 @@ class PaymentPrepareServiceTests {
 		when(paymentAmountCalculator.calculateAmount(request.seatIds())).thenReturn(120000);
 		when(paymentRepository.findByTokenId("paytok_abc123")).thenReturn(Optional.of(payment));
 
-		PaymentPrepareResponse response = paymentPrepareService.prepare(request);
+		PaymentPrepareResponse response = paymentPrepareService.prepare(request, 456L);
 
 		assertThat(response.orderId()).isEqualTo(payment.getOrderId());
 		assertThat(response.amount()).isEqualTo(120000);
@@ -87,13 +87,13 @@ class PaymentPrepareServiceTests {
 			"paytok_expired",
 			10L,
 			123L,
-			List.of("A12")
+			List.of("12")
 		);
 
 		when(paymentTokenValidator.validateForPrepare(request))
 			.thenThrow(new CustomException(PaymentErrorCode.TOKEN_EXPIRED));
 
-		assertThatThrownBy(() -> paymentPrepareService.prepare(request))
+		assertThatThrownBy(() -> paymentPrepareService.prepare(request, 456L))
 			.isInstanceOf(CustomException.class)
 			.hasMessage("토큰이 만료되었습니다.");
 	}
@@ -105,7 +105,7 @@ class PaymentPrepareServiceTests {
 			456L,
 			10L,
 			123L,
-			List.of("A12", "A13"),
+			List.of("12", "13"),
 			120000
 		);
 		ReflectionTestUtils.setField(payment, "id", 1L);

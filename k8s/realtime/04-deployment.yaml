@@ -22,7 +22,7 @@ spec:
           image: $DOCKERHUB_USERNAME/auth:$IMAGE_TAG
           imagePullPolicy: Always
           ports:
-            - containerPort: 8081
+            - containerPort: 8087
           env:
             - name: REALTIME_SERVER_PORT
               value: "8087"
@@ -40,7 +40,7 @@ spec:
               value: "6379"
             - name: REALTIME_BROKER_MODE
               valueFrom:
-              value: "RELEAY"
+              value: "RELAY"
             - name: REALTIME_BROKER_HOST
               valueFrom:
                 secretKeyRef:

@@ -15,6 +15,11 @@ import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketHistoryEventType
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketHistoryRepository;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedEvent;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedReservationEvent;
+import com.a406.ddib.ticketing.global.outbox.OutboxStatus;
+import com.a406.ddib.ticketing.global.outbox.entity.Outbox;
+import com.a406.ddib.ticketing.global.outbox.repository.OutboxRepository;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.util.List;
@@ -26,7 +31,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.transaction.annotation.Transactional;
 
-@SpringBootTest
+@SpringBootTest(properties = "outbox.enabled=false")
 @ActiveProfiles("local")
 @Transactional
 class TicketSwapServiceTest {
@@ -45,6 +50,9 @@ class TicketSwapServiceTest {
 
     @Autowired
     private ObjectMapper objectMapper;
+
+    @Autowired
+    private OutboxRepository outboxRepository;
 
     @Test
     void swapCompleted_shouldSwapOwnerAndPayment_andCreateHistory() throws Exception {
@@ -105,6 +113,41 @@ class TicketSwapServiceTest {
         assertEquals(ticketB.getId().intValue(), ((Number) counterpartyA.get("ticket_id")).intValue());
         assertEquals(2, ((Number) counterpartyA.get("owner_user_id")).intValue());
         assertEquals(202, ((Number) counterpartyA.get("payment_id")).intValue());
+
+        List<Outbox> outboxes = outboxRepository.findAll();
+        assertEquals(2, outboxes.size());
+        Map<String, Outbox> outboxByTopic = outboxes.stream()
+                .collect(Collectors.toMap(Outbox::getTopic, outbox -> outbox));
+
+        Outbox paymentOutbox = outboxByTopic.get("ticket.swapped");
+        assertNotNull(paymentOutbox);
+        assertEquals(OutboxStatus.PENDING, paymentOutbox.getStatus());
+        assertEquals("swap-123", paymentOutbox.getTraceId());
+
+        TicketSwappedEvent outboxEvent = objectMapper.readValue(
+                paymentOutbox.getPayload(), TicketSwappedEvent.class
+        );
+        assertEquals("TICKET_SWAPPED", outboxEvent.eventType());
+        assertEquals("swap-123", outboxEvent.traceId());
+        assertEquals(1, outboxEvent.mappings().size());
+        TicketSwappedEvent.Mapping mapping = outboxEvent.mappings().get(0);
+        assertEquals(101L, mapping.fromPaymentId());
+        assertEquals(202L, mapping.toPaymentId());
+        assertEquals("swap-123", outboxEvent.swapId());
+
+        Outbox reservationOutbox = outboxByTopic.get("reservation.ticket-swapped");
+        assertNotNull(reservationOutbox);
+        assertEquals(OutboxStatus.PENDING, reservationOutbox.getStatus());
+        assertEquals("swap-123", reservationOutbox.getTraceId());
+
+        TicketSwappedReservationEvent reservationEvent = objectMapper.readValue(
+                reservationOutbox.getPayload(), TicketSwappedReservationEvent.class
+        );
+        assertEquals("TICKET_SWAPPED", reservationEvent.eventType());
+        assertEquals("swap-123", reservationEvent.traceId());
+        assertEquals(2, reservationEvent.mappings().size());
+        assertEquals(String.valueOf(seatA.getId()), reservationEvent.mappings().get(0).seatId());
+        assertEquals(String.valueOf(seatB.getId()), reservationEvent.mappings().get(1).seatId());
     }
 
     @Test
