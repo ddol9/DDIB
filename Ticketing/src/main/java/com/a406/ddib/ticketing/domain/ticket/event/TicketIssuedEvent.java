@@ -1,11 +1,9 @@
 package com.a406.ddib.ticketing.domain.ticket.event;
 
-import java.time.Instant;
-
 public record TicketIssuedEvent(
         String eventId,
         String eventType,
-        Instant occurredAt,
+        String occurredAt,
         String traceId,
         Long ticketId,
         Long ownerUserId,
@@ -17,7 +15,7 @@ public record TicketIssuedEvent(
         String seatType,
         Integer seatNumber,
         Integer price,
-        Instant performanceStartAt,
-        Instant performanceEndAt
+        String performanceStartAt,
+        String performanceEndAt
 ) {
 }
