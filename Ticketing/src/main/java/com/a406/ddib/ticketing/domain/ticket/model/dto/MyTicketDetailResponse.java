@@ -28,6 +28,7 @@ public class MyTicketDetailResponse {
 
     private Long performanceId;
     private String performanceTitle;
+    private String performanceImg;
     private LocalDate performanceStartDate;
     private LocalDate performanceEndDate;
     private Long optionId;
@@ -48,6 +49,7 @@ public class MyTicketDetailResponse {
                 .seatType(view.getSeatType())
                 .performanceId(view.getPerformanceId())
                 .performanceTitle(view.getPerformanceTitle())
+                .performanceImg(view.getPerformanceImg())
                 .performanceStartDate(view.getPerformanceStartDate())
                 .performanceEndDate(view.getPerformanceEndDate())
                 .optionId(view.getOptionId())
