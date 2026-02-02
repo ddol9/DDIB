@@ -3,9 +3,10 @@ import { Button } from '@/shared/ui/Button';
 import { Calendar, Star, Ticket, ChevronRight, MapPin, ArrowRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import Flicking from '@egjs/react-flicking';
 import '@egjs/flicking/dist/flicking.css';
+import { usePerformanceList } from '@/domains/performance/hooks/usePerformanceList';
 
 export function HomePage() {
     const navigate = useNavigate();
@@ -21,6 +22,51 @@ export function HomePage() {
     const HOLD_DURATION = 2000;
     const BASE_PANEL_WIDTH = 300;
     const PANEL_EXPAND = 140;
+
+    const { performances } = usePerformanceList();
+
+    // 종료 여부 판단 함수
+    const getLocalDateEnd = (dateString) => {
+        if (!dateString || typeof dateString !== 'string') {
+            return null;
+        }
+        const [year, month, day] = dateString.split('-').map((value) => Number(value));
+        if (!year || !month || !day) {
+            return null;
+        }
+        return new Date(year, month - 1, day, 23, 59, 59, 999);
+    };
+
+    const isEnded = (item) => {
+        if (!item) return true;
+        if (item.status === 'ENDED') return true;
+        const bookingEnd = item.bookingEndAt ? new Date(item.bookingEndAt) : null;
+        if (bookingEnd && !Number.isNaN(bookingEnd.getTime()) && Date.now() > bookingEnd.getTime()) {
+            return true;
+        }
+        const endOfPerformance = getLocalDateEnd(item.endDate);
+        if (endOfPerformance && Date.now() > endOfPerformance.getTime()) {
+            return true;
+        }
+        return false;
+    };
+
+    // 종료되지 않은 공연만 필터링하여 사용
+    const featuredShows = useMemo(() => {
+        if (!Array.isArray(performances) || performances.length === 0) {
+            return [];
+        }
+        return performances
+            .filter((item) => !isEnded(item))
+            .map((item, index) => ({
+                id: item.id || item.performanceId || index,
+                title: item.title || item.name || '공연명',
+                image: item.performanceImg || 'https://images.unsplash.com/photo-1767468889316-a0739e14297b',
+                date: item.dateRange || `${item.startDate || ''} - ${item.endDate || ''}`,
+                venue: item.venue || item.venueName || '공연장',
+                rating: item.rating || 4.5
+            }));
+    }, [performances]);
 
     const clearTimers = () => {
         if (nextTimerRef.current) {
@@ -126,65 +172,20 @@ export function HomePage() {
         clearTimers();
         flickingRef.current?.moveTo(index).catch(() => void 0);
     };
-    // 추천 공연 데이터
-    const featuredShows = [
-        {
-            id: 1,
-            title: '위키드',
-            image: 'https://69682e9fd214301950edb051.imgix.net/wik.gif',
-            date: '2025.11.13 - 2026.03.01',
-            venue: '블루스퀘어 신한카드홀',
-            rating: 4.9
-        },
-        {
-            id: 2,
-            title: '레미제라블 10주년: THE LAST',
-            image: 'https://69682e9fd214301950edb051.imgix.net/10th.gif',
-            date: '2026.01.30 - 2026.04.26',
-            venue: 'NOL 유니플렉스 1관',
-            rating: 4.8
-        },
-        {
-            id: 3,
-            title: '슬립 노 모어',
-            image: 'https://69682e9fd214301950edb051.imgix.net/sleep.gif',
-            date: '2025.07.24 - 2026.02.28',
-            venue: '더 맥키탄 호텔 (The McKittrick Hotel)',
-            rating: 5.0
-        },
-        {
-            id: 4,
-            title: '위키드',
-            image: 'https://69682e9fd214301950edb051.imgix.net/wik.gif',
-            date: '2025.11.13 - 2026.03.01',
-            venue: '블루스퀘어 신한카드홀',
-            rating: 4.9
-        },
-        {
-            id: 5,
-            title: '레미제라블 10주년: THE LAST',
-            image: 'https://69682e9fd214301950edb051.imgix.net/10th.gif',
-            date: '2026.01.30 - 2026.04.26',
-            venue: 'NOL 유니플렉스 1관',
-            rating: 4.8
-        },
-        {
-            id: 6,
-            title: '슬립 노 모어',
-            image: 'https://69682e9fd214301950edb051.imgix.net/sleep.gif',
-            date: '2025.07.24 - 2026.02.28',
-            venue: '더 맥키탄 호텔 (The McKittrick Hotel)',
-            rating: 5.0
-        }
-    ];
 
     // TODO: 캐러셀 항목이 부족하면 중복 로직 개선
-    const carouselShows = featuredShows.length >= minCarouselItems
-        ? featuredShows.map((show) => ({ ...show, carouselKey: show.id }))
-        : Array.from({ length: minCarouselItems }, (_, index) => {
+    const carouselShows = useMemo(() => {
+        if (featuredShows.length === 0) {
+            return [];
+        }
+        if (featuredShows.length >= minCarouselItems) {
+            return featuredShows.map((show) => ({ ...show, carouselKey: show.id }));
+        }
+        return Array.from({ length: minCarouselItems }, (_, index) => {
             const baseShow = featuredShows[index % featuredShows.length];
             return { ...baseShow, carouselKey: `${baseShow.id}-dup-${index}` };
         });
+    }, [featuredShows, minCarouselItems]);
 
     return (
         <div className="min-h-screen bg-gray-50/50">
