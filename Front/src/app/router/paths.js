@@ -3,6 +3,7 @@ export const paths = {
   landing: '/',
   home: '/home',
   login: '/login',
+  guestLogin: '/login/guest',
   oauthCallback: (provider = ':provider') => `/oauth/callback/${provider}`,
   performances: '/performances',
   performanceDetail: (id = ':id') => `/performances/${id}`,

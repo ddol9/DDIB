@@ -60,7 +60,6 @@ export function BookingSidebar({
 
   const normalizedOptions = Array.isArray(options) ? options : [];
 
-  // 예매 가능한 날짜 목록 계산
   const availableDateKeys = useMemo(() => {
     const keys = new Set();
     normalizedOptions.forEach((option) => {
@@ -74,7 +73,6 @@ export function BookingSidebar({
     return keys;
   }, [normalizedOptions]);
 
-  // 날짜 범위 경계
   const startBoundary = useMemo(() => {
     const today = startOfDay(new Date());
     if (!startDate) return today;
@@ -91,7 +89,6 @@ export function BookingSidebar({
     return startOfDay(parsed);
   }, [endDate]);
 
-  // 선택 가능한 날짜 목록 (달력 표시용)
   const availableDates = useMemo(() => {
     return Array.from(availableDateKeys).map((key) => {
       const [year, month, day] = key.split('-').map(Number);
@@ -103,7 +100,6 @@ export function BookingSidebar({
     });
   }, [availableDateKeys, startBoundary, endBoundary]);
 
-  // 날짜 선택 가능 여부 확인
   const isDateSelectable = (date) => {
     const day = startOfDay(date);
     if (isBefore(day, startBoundary)) return false;
@@ -112,7 +108,6 @@ export function BookingSidebar({
     return availableDateKeys.has(key);
   };
 
-  // 선택된 날짜가 유효하지 않으면 초기화
   useEffect(() => {
     if (selectedDate && !isDateSelectable(selectedDate)) {
       setSelectedDate(undefined);
@@ -121,14 +116,12 @@ export function BookingSidebar({
     }
   }, [selectedDate, availableDateKeys, startBoundary, endBoundary]);
 
-  // 예매 시작 시간 파싱
   const bookingStartDateTime = useMemo(() => {
     if (!bookingStartAt) return null;
     const parsed = new Date(bookingStartAt);
     return Number.isNaN(parsed.getTime()) ? null : parsed;
   }, [bookingStartAt]);
 
-  // 서버 시간 오프셋 계산
   const serverOffsetMs = useMemo(() => {
     if (!serverTime) return 0;
     const parsed = new Date(serverTime);
@@ -136,7 +129,6 @@ export function BookingSidebar({
     return parsed.getTime() - Date.now();
   }, [serverTime]);
 
-  // 예매 오픈 카운트다운
   useEffect(() => {
     if (!bookingStartDateTime) {
       setBookingCountdown(null);
@@ -158,7 +150,6 @@ export function BookingSidebar({
     return () => clearInterval(intervalId);
   }, [bookingStartDateTime, serverOffsetMs]);
 
-  // 카운트다운 포맷
   const formatBookingCountdown = (seconds) => {
     const hrs = Math.floor(seconds / 3600);
     const mins = Math.floor((seconds % 3600) / 60);
@@ -166,7 +157,6 @@ export function BookingSidebar({
     return `${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
   };
 
-  // 선택된 날짜의 회차 목록
   const selectedDateKey = selectedDate ? format(startOfDay(selectedDate), 'yyyy-MM-dd') : null;
 
   const sessions = useMemo(() => {
@@ -202,12 +192,10 @@ export function BookingSidebar({
     }
   };
 
-  // 예매 버튼 비활성화 조건
   const isBookingOpen = bookingCountdown === null || bookingCountdown <= 0;
   const isSelectionReady = Boolean(selectedDate && selectedTime && selectedOptionId);
   const isBookingDisabled = !isAuthenticated || !isBookingOpen || !isSelectionReady || ticketStatus !== '예매 가능';
 
-  // 버튼 텍스트 결정
   const getButtonText = () => {
     if (!isAuthChecked) return '확인 중...';
     if (!isAuthenticated) return '로그인 후 예매 가능';
@@ -221,7 +209,6 @@ export function BookingSidebar({
     <div className="flex flex-col gap-2 max-h-[90vh]">
       <style>{css}</style>
 
-      {/* Calendar Section */}
       <Card className="bg-white overflow-hidden flex-shrink-0" padding="none">
         <div className="px-3 py-2 border-b border-gray-100">
           <h3 className="font-bold text-base">날짜 선택</h3>
@@ -248,7 +235,6 @@ export function BookingSidebar({
         </div>
       </Card>
 
-      {/* Time Selection Section */}
       <Card className="bg-white flex-shrink min-h-0" padding="none">
         <div className="px-3 py-2 border-b border-gray-100">
           <h3 className="font-bold text-base">회차</h3>
@@ -296,7 +282,6 @@ export function BookingSidebar({
         </div>
       </Card>
 
-      {/* Booking Button */}
       <Button
         className="w-full h-11 text-base font-bold shadow-md flex-shrink-0"
         size="lg"

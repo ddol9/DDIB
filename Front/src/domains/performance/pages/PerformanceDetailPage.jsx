@@ -18,7 +18,6 @@ export function PerformanceDetailPage() {
   const [isAuthChecked, setIsAuthChecked] = useState(false);
   const { performance } = usePerformanceDetail(id || ticketId);
 
-  // 인증 상태 확인
   useEffect(() => {
     let isMounted = true;
 
@@ -46,7 +45,6 @@ export function PerformanceDetailPage() {
     };
   }, []);
 
-  // develop 브랜치의 예매 상태 계산 로직
   const getLocalDateEnd = (dateString) => {
     if (!dateString || typeof dateString !== 'string') {
       return null;
@@ -104,7 +102,6 @@ export function PerformanceDetailPage() {
     };
   }, [performance, bookingStatus]);
 
-  // Use fetched ticket if available, otherwise location state, otherwise default
   const ticket = fetchedTicket || location.state;
   const currentTicket = ticket || {
     id: 1,
@@ -145,11 +142,8 @@ export function PerformanceDetailPage() {
     <Layout currentPage="performances">
       <div className="space-y-8">
         <div className="grid grid-cols-[1fr_380px] gap-8 items-start">
-          {/* Left Column */}
           <div className="space-y-12">
-            {/* Header Section (Poster + Info) */}
             <div className="grid grid-cols-[300px_1fr] gap-8">
-              {/* Poster */}
               <div className="relative aspect-[3/4] rounded-2xl overflow-hidden bg-muted shadow-lg">
                 <ImageWithFallback
                   src={currentTicket.image}
@@ -158,7 +152,6 @@ export function PerformanceDetailPage() {
                 />
               </div>
 
-              {/* Info */}
               <div className="space-y-8">
                 <div>
                   <div className="flex items-center gap-3 mb-4">
@@ -212,7 +205,6 @@ export function PerformanceDetailPage() {
               </div>
             </div>
 
-            {/* Tabs Section */}
             <div>
               <div className="flex gap-2 border-b border-border mb-6">
                 {tabs.map((tab) => (
@@ -291,7 +283,6 @@ export function PerformanceDetailPage() {
             </div>
           </div>
 
-          {/* Right Column: Booking Sidebar */}
           <div className="sticky top-24">
             <BookingSidebar
               onBooking={handleBooking}
