@@ -7,7 +7,7 @@ public class QueueKeyManager {
 
     // 1. 유저 토큰 관리
     public String getQueueTokenKey(long performanceId, long optionId, String token) {
-        return String.format("performance:%d:option:%d:token:%s", performanceId, optionId, token);
+        return String.format("performance:%d:option:%d:queueToken:%s", performanceId, optionId, token);
     }
 
     public String getUserQueueTokenKey(long userId, long performanceId, long optionId) {

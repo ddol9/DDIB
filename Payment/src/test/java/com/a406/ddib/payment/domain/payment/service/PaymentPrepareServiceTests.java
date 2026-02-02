@@ -8,13 +8,14 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -62,17 +63,17 @@ class PaymentPrepareServiceTests {
 			"paytok_abc123",
 			10L,
 			123L,
-			List.of("A12", "A13")
+			List.of("12", "13")
 		);
-		PaymentTokenPayload payload = new PaymentTokenPayload(456L, 10L, 123L, List.of("A12", "A13"), 120000);
+		PaymentTokenPayload payload = new PaymentTokenPayload(456L);
 		Payment payment = readyPayment();
 
 		when(paymentTokenValidator.validateForPrepare(request)).thenReturn(payload);
-		when(paymentTokenValidator.resolveExpiresAt("paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
-		when(paymentAmountCalculator.calculateAmount(payload, request.seatIds())).thenReturn(120000);
+		when(paymentTokenValidator.resolveExpiresAt(10L, 123L, "paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
+		when(paymentAmountCalculator.calculateAmount(request.seatIds())).thenReturn(120000);
 		when(paymentRepository.findByTokenId("paytok_abc123")).thenReturn(Optional.of(payment));
 
-		PaymentPrepareResponse response = paymentPrepareService.prepare(request);
+		PaymentPrepareResponse response = paymentPrepareService.prepare(request, 456L);
 
 		assertThat(response.orderId()).isEqualTo(payment.getOrderId());
 		assertThat(response.amount()).isEqualTo(120000);
@@ -86,14 +87,14 @@ class PaymentPrepareServiceTests {
 			"paytok_expired",
 			10L,
 			123L,
-			List.of("A12")
+			List.of("12")
 		);
 
 		when(paymentTokenValidator.validateForPrepare(request))
-			.thenThrow(new PaymentException(PaymentErrorCode.TOKEN_EXPIRED));
+			.thenThrow(new CustomException(PaymentErrorCode.TOKEN_EXPIRED));
 
-		assertThatThrownBy(() -> paymentPrepareService.prepare(request))
-			.isInstanceOf(PaymentException.class)
+		assertThatThrownBy(() -> paymentPrepareService.prepare(request, 456L))
+			.isInstanceOf(CustomException.class)
 			.hasMessage("토큰이 만료되었습니다.");
 	}
 
@@ -104,7 +105,7 @@ class PaymentPrepareServiceTests {
 			456L,
 			10L,
 			123L,
-			List.of("A12", "A13"),
+			List.of("12", "13"),
 			120000
 		);
 		ReflectionTestUtils.setField(payment, "id", 1L);

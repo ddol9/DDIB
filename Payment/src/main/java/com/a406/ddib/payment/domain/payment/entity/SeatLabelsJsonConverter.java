@@ -1,7 +1,8 @@
 package com.a406.ddib.payment.domain.payment.entity;
 
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
+import com.a406.ddib.payment.global.exception.CommonErrorCode;
+import com.a406.ddib.payment.global.exception.CustomException;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.core.type.TypeReference;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -26,7 +27,7 @@ public class SeatLabelsJsonConverter implements AttributeConverter<List<String>,
 		try {
 			return OBJECT_MAPPER.writeValueAsString(attribute);
 		} catch (JsonProcessingException e) {
-			throw new PaymentException(PaymentErrorCode.INTERNAL_SERVER_ERROR);
+			throw new CustomException(CommonErrorCode.INTERNAL_SERVER_ERROR);
 		}
 	}
 
@@ -42,7 +43,7 @@ public class SeatLabelsJsonConverter implements AttributeConverter<List<String>,
 				String unquoted = OBJECT_MAPPER.readValue(dbData, String.class);
 				return OBJECT_MAPPER.readValue(unquoted, LIST_TYPE);
 			} catch (JsonProcessingException nested) {
-				throw new PaymentException(PaymentErrorCode.INTERNAL_SERVER_ERROR);
+				throw new CustomException(CommonErrorCode.INTERNAL_SERVER_ERROR);
 			}
 		}
 	}

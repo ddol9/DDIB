@@ -6,7 +6,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 
-import java.time.LocalDate;
 import java.time.LocalDateTime;
 
 @Getter
@@ -17,7 +16,6 @@ public class MyTicketListResponse {
     private Long reservationId;
     private String reservationNo;
     private Long performanceId;
-    private LocalDate dateValue;
     private LocalDateTime performanceStartAt;
     private String seatLabel;
     private String seatType;
@@ -29,7 +27,6 @@ public class MyTicketListResponse {
                 reservation.getReservationId(),
                 reservation.getReservationNo(),
                 reservation.getPerformanceId(),
-                reservation.getDateValue(),
                 reservation.getPerformanceStartAt(),
                 reservation.getSeatLabel(),
                 reservation.getSeatType(),

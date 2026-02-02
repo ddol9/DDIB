@@ -2,8 +2,8 @@ package com.a406.ddib.auth.global.jwt;
 
 import com.a406.ddib.auth.global.enums.JwtTokenType;
 import com.a406.ddib.auth.global.enums.Role;
+import com.a406.ddib.auth.domain.auth.exception.AuthErrorCode;
 import com.a406.ddib.auth.global.exception.CustomException;
-import com.a406.ddib.auth.global.exception.ErrorCode;
 import io.jsonwebtoken.*;
 import io.jsonwebtoken.io.Decoders;
 import io.jsonwebtoken.security.Keys;
@@ -86,9 +86,9 @@ public class JwtTokenProvider {
                     typeStr != null ? JwtTokenType.valueOf(typeStr) : null // tokenType 복원
             );
         } catch (ExpiredJwtException ex) {
-            throw new CustomException(ErrorCode.TOKEN_EXPIRED);
+            throw new CustomException(AuthErrorCode.TOKEN_EXPIRED);
         } catch (JwtException | IllegalArgumentException ex) {
-            throw new CustomException(ErrorCode.INVALID_TOKEN);
+            throw new CustomException(AuthErrorCode.INVALID_TOKEN);
         }
     }
 

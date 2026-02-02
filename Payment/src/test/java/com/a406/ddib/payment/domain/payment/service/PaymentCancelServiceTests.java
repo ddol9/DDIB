@@ -12,7 +12,6 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentCancelResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
 import com.a406.ddib.payment.domain.payment.pg.PgCancelResult;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
@@ -21,6 +20,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -60,7 +61,7 @@ class PaymentCancelServiceTests {
 			.thenReturn(PgCancelResult.success(NOW.plusSeconds(30)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
 
-		PaymentCancelResponse response = paymentCancelService.cancel(1L, request);
+		PaymentCancelResponse response = paymentCancelService.cancel(1L, request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED.name());
 		assertThat(response.canceledAt()).isEqualTo(NOW.plusSeconds(30));
@@ -77,7 +78,7 @@ class PaymentCancelServiceTests {
 
 		when(paymentRepository.findById(1L)).thenReturn(Optional.of(payment));
 
-		PaymentCancelResponse response = paymentCancelService.cancel(1L, request);
+		PaymentCancelResponse response = paymentCancelService.cancel(1L, request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.CANCELED.name());
 		assertThat(response.idempotent()).isTrue();
@@ -95,8 +96,8 @@ class PaymentCancelServiceTests {
 		when(paymentPgClient.cancel(payment.getPaymentKey(), 120000, "사용자 취소"))
 			.thenReturn(PgCancelResult.failure("CANCEL_DENIED"));
 
-		assertThatThrownBy(() -> paymentCancelService.cancel(1L, request))
-			.isInstanceOf(PaymentException.class)
+		assertThatThrownBy(() -> paymentCancelService.cancel(1L, request, 456L))
+			.isInstanceOf(CustomException.class)
 			.hasMessage("PG 연동에 실패했습니다.");
 
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.SUCCESS);

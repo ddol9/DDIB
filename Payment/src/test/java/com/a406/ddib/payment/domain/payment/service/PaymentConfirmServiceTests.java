@@ -11,7 +11,6 @@ import com.a406.ddib.payment.domain.payment.dto.PaymentConfirmResponse;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.entity.PaymentStatus;
 import com.a406.ddib.payment.domain.payment.event.PaymentEventPublisher;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
 import com.a406.ddib.payment.domain.payment.pg.PaymentPgClient;
 import com.a406.ddib.payment.domain.payment.pg.PgConfirmResult;
 import com.a406.ddib.payment.domain.payment.repository.PaymentRepository;
@@ -20,6 +19,8 @@ import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.List;
 import java.util.Optional;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -69,12 +70,12 @@ class PaymentConfirmServiceTests {
 
 		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 		when(paymentTokenValidator.validateForPayment(payment))
-			.thenReturn(new PaymentTokenPayload(456L, 10L, 123L, List.of("A12"), 120000));
+			.thenReturn(new PaymentTokenPayload(456L));
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.success("CARD", NOW.plusSeconds(10)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
 
-		PaymentConfirmResponse response = paymentConfirmService.confirm(request);
+		PaymentConfirmResponse response = paymentConfirmService.confirm(request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.SUCCESS.name());
 		assertThat(response.approvedAt()).isEqualTo(NOW.plusSeconds(10));
@@ -94,7 +95,7 @@ class PaymentConfirmServiceTests {
 
 		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 
-		PaymentConfirmResponse response = paymentConfirmService.confirm(request);
+		PaymentConfirmResponse response = paymentConfirmService.confirm(request, 456L);
 
 		assertThat(response.status()).isEqualTo(PaymentStatus.SUCCESS.name());
 		assertThat(response.idempotent()).isTrue();
@@ -113,12 +114,12 @@ class PaymentConfirmServiceTests {
 
 		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 		when(paymentTokenValidator.validateForPayment(payment))
-			.thenReturn(new PaymentTokenPayload(456L, 10L, 123L, List.of("A12"), 120000));
+			.thenReturn(new PaymentTokenPayload(456L));
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.failure("DECLINED"));
 
-		assertThatThrownBy(() -> paymentConfirmService.confirm(request))
-			.isInstanceOf(PaymentException.class)
+		assertThatThrownBy(() -> paymentConfirmService.confirm(request, 456L))
+			.isInstanceOf(CustomException.class)
 			.hasMessage("PG 연동에 실패했습니다.");
 
 		assertThat(payment.getStatus()).isEqualTo(PaymentStatus.FAILED);

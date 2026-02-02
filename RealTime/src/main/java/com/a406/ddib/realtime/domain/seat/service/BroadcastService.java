@@ -12,7 +12,8 @@ public class BroadcastService {
 
     private final SimpMessagingTemplate messagingTemplate;
 
-    private static final String ROOM_TOPIC_PREFIX = "/topic/seats/";
+    // RabbitMQ topic exchange는 라우팅 키에 슬래시를 허용하지 않으므로 점(.)을 사용한다.
+    private static final String ROOM_TOPIC_PREFIX = "/topic/seats.";
     private static final String USER_QUEUE = "/queue/seats";
 
     public void broadcastToRoom(Long performanceId, Long optionId, Object message) {
@@ -34,6 +35,6 @@ public class BroadcastService {
     }
 
     private String buildRoomDestination(Long performanceId, Long optionId) {
-        return ROOM_TOPIC_PREFIX + performanceId + "/" + optionId;
+        return ROOM_TOPIC_PREFIX + performanceId + "." + optionId;
     }
 }

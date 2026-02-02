@@ -4,6 +4,7 @@ import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
 import com.a406.ddib.reservation.domain.reservation.dto.MyTicketListResponse;
 import com.a406.ddib.reservation.domain.reservation.service.ReservationService;
 import com.a406.ddib.reservation.global.dto.CursorPageResponse;
+import com.a406.ddib.reservation.global.annotation.UserId;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -25,7 +26,7 @@ public class ReservationController {
      */
     @GetMapping("/my")
     public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyTickets(
-            @RequestHeader("X-User-Id") String userId,
+            @UserId Long userId,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
         CursorPageResponse<MyTicketListResponse> response = reservationService.getMyTickets(userId, cursor, size);
@@ -38,7 +39,7 @@ public class ReservationController {
      */
     @GetMapping("/my/upcoming")
     public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyUpcomingTickets(
-            @RequestHeader("X-User-Id") String userId,
+            @UserId Long userId,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
         CursorPageResponse<MyTicketListResponse> response = reservationService.getMyUpcomingTickets(userId, cursor, size);
@@ -51,7 +52,7 @@ public class ReservationController {
      */
     @GetMapping("/my/past")
     public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyPastTickets(
-            @RequestHeader("X-User-Id") String userId,
+            @UserId Long userId,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
         CursorPageResponse<MyTicketListResponse> response = reservationService.getMyPastTickets(userId, cursor, size);
@@ -64,7 +65,7 @@ public class ReservationController {
      */
     @GetMapping("/my/{reservationId}")
     public ResponseEntity<MyTicketDetailResponse> getMyTicketDetail(
-            @RequestHeader("X-User-Id") String userId,
+            @UserId Long userId,
             @PathVariable Long reservationId) {
         MyTicketDetailResponse ticket = reservationService.getMyTicketDetail(userId, reservationId);
         return ResponseEntity.ok(ticket);

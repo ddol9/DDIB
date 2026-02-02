@@ -11,6 +11,7 @@ import com.a406.ddib.payment.domain.payment.service.PaymentCancelService;
 import com.a406.ddib.payment.domain.payment.service.PaymentConfirmService;
 import com.a406.ddib.payment.domain.payment.service.PaymentPrepareService;
 import com.a406.ddib.payment.domain.payment.service.PaymentStatusService;
+import com.a406.ddib.payment.global.annotation.UserId;
 import com.a406.ddib.payment.global.docs.annotation.ApiDoc;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -36,28 +37,38 @@ public class PaymentController {
 
 	@PostMapping("/prepare")
 	@ApiDoc(summary = "결제 준비 생성", description = "좌석 HOLD 이후 결제 준비(READY)를 생성합니다.", responseSchema = PaymentPrepareResponse.class)
-	public ResponseEntity<PaymentPrepareResponse> prepare(@Valid @RequestBody PaymentPrepareRequest request) {
-		return ResponseEntity.ok(paymentPrepareService.prepare(request));
+	public ResponseEntity<PaymentPrepareResponse> prepare(
+		@UserId Long userId,
+		@Valid @RequestBody PaymentPrepareRequest request
+	) {
+		return ResponseEntity.ok(paymentPrepareService.prepare(request, userId));
 	}
 
 	@PostMapping("/confirm")
 	@ApiDoc(summary = "결제 승인", description = "결제 승인(confirm) 후 결제 상태를 SUCCESS로 변경합니다.", responseSchema = PaymentConfirmResponse.class)
-	public ResponseEntity<PaymentConfirmResponse> confirm(@Valid @RequestBody PaymentConfirmRequest request) {
-		return ResponseEntity.ok(paymentConfirmService.confirm(request));
+	public ResponseEntity<PaymentConfirmResponse> confirm(
+		@UserId Long userId,
+		@Valid @RequestBody PaymentConfirmRequest request
+	) {
+		return ResponseEntity.ok(paymentConfirmService.confirm(request, userId));
 	}
 
 	@PostMapping("/{paymentId}/cancel")
 	@ApiDoc(summary = "결제 취소", description = "SUCCESS 상태의 결제를 취소하고 상태를 CANCELED로 변경합니다.", responseSchema = PaymentCancelResponse.class)
 	public ResponseEntity<PaymentCancelResponse> cancel(
+		@UserId Long userId,
 		@PathVariable Long paymentId,
 		@Valid @RequestBody PaymentCancelRequest request
 	) {
-		return ResponseEntity.ok(paymentCancelService.cancel(paymentId, request));
+		return ResponseEntity.ok(paymentCancelService.cancel(paymentId, request, userId));
 	}
 
 	@GetMapping("/{orderId}")
 	@ApiDoc(summary = "결제 상태 조회", description = "orderId로 결제 상태를 조회합니다.", responseSchema = PaymentStatusResponse.class)
-	public ResponseEntity<PaymentStatusResponse> status(@PathVariable String orderId) {
-		return ResponseEntity.ok(paymentStatusService.getStatus(orderId));
+	public ResponseEntity<PaymentStatusResponse> status(
+		@UserId Long userId,
+		@PathVariable String orderId
+	) {
+		return ResponseEntity.ok(paymentStatusService.getStatus(orderId, userId));
 	}
 }

@@ -15,7 +15,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import com.a406.ddib.ticketing.domain.performance.model.entity.Performance;
 import com.a406.ddib.ticketing.domain.performance.model.entity.PerformanceOption;
-import com.a406.ddib.ticketing.domain.performance.model.entity.Seat;
+import com.a406.ddib.ticketing.domain.seat.model.entity.Seat;
 import com.a406.ddib.ticketing.domain.performance.model.entity.SeatTypePrice;
 import com.a406.ddib.ticketing.domain.performance.model.entity.Venue;
 import com.a406.ddib.ticketing.domain.performance.model.enums.PerformanceCategory;
@@ -24,7 +24,7 @@ import com.a406.ddib.ticketing.domain.performance.model.record.SeatInfo;
 import com.a406.ddib.ticketing.domain.performance.model.record.SeatRedisInfo;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceOptionRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.PerformanceRepository;
-import com.a406.ddib.ticketing.domain.performance.model.repository.SeatRepository;
+import com.a406.ddib.ticketing.domain.seat.model.repository.SeatRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.SeatTypePriceRepository;
 import com.a406.ddib.ticketing.domain.performance.model.repository.VenueRepository;
 import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
@@ -126,8 +126,6 @@ public class DummyDataService {
             ),
             // 2. [Booking Now] Category: CONCERT
             // Booking: 2026-01-20 ~ 2026-01-30
-<<<<<<< Updated upstream
-=======
                 new PerformanceData(
                     PerformanceCategory.CONCERT,
                     "ILLIT LIVE ‘PRESS START♥︎’ in SEOUL",
@@ -495,7 +493,6 @@ public class DummyDataService {
                     )
                 ),
                 //8
->>>>>>> Stashed changes
             new PerformanceData(
                     PerformanceCategory.CONCERT, "2026 신년 음악회", "새해를 여는 희망의 멜로디",
                 LocalDate.of(2026, 2, 5), LocalDate.of(2026, 2, 6), 2,
@@ -642,11 +639,7 @@ public class DummyDataService {
 
     private void createSeats(Venue venue, String label, int start, int end) {
         for (int i = start; i <= end; i++) {
-            seatRepository.save(Seat.builder()
-                    .venue(venue)
-                    .seatLabel(label)
-                    .seatNumber(i)
-                    .build());
+            seatRepository.save(Seat.create(venue.getId(), label, i));
         }
     }
 

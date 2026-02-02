@@ -1,8 +1,12 @@
 package com.a406.ddib.swap.domain.swap.client.dto;
 
+import com.fasterxml.jackson.annotation.JsonAlias;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+
 // Ticketing → Swap 응답 스키마 고정
+@JsonIgnoreProperties(ignoreUnknown = true)
 public record TicketingSwapResponse(
-        TicketingSwapResultStatus status,
+        @JsonAlias("result") TicketingSwapResultStatus status,
         String swappedAt,
         TicketingSwapFailReason reason
 ) {

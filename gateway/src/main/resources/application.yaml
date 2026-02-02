@@ -47,38 +47,23 @@ spring:
             - id: reservation
               uri: ${RESERVATION_ROUTE_URL:http://localhost:8086}
               predicates:
-                - Path=/api/reservation/**
+                - Path=/api/reservations/**
               filters:
                 - StripPrefix=0
             - id: realtime
               uri: ${REALTIME_ROUTE_URL:http://localhost:8087}
               predicates:
-                - Path=/api/realtime/**
+                - Path=/api/realtime/**, /app/**, /ws/**, /test-seats.html, /test-seats-dev.html, /test-seats-token.html
               filters:
                 - StripPrefix=0
 
 springdoc:
+  api-docs:
+    groups:
+      enabled: true
   swagger-ui:
     path: /swagger-ui
-    urls:
-      - name: gateway
-        url: /v3/api-docs
-      - name: auth
-        url: /api/auth/v3/api-docs
-      - name: user
-        url: /api/users/v3/api-docs
-      - name: payment
-        url: /api/payments/v3/api-docs
-      - name: swap
-        url: /api/swap/v3/api-docs
-      - name: reservation
-        url: /api/reservation/v3/api-docs
-      - name: ticketing
-        url: /api/ticketing/v3/api-docs
-      - name: queue
-        url: /api/queue/v3/api-docs
-      - name: realtime
-        url: /api/realtime/v3/api-docs
+    url: /merged-api-docs
 
 logging:
   level:
@@ -105,3 +90,6 @@ management:
     distribution:
       percentiles-histogram:
         http.server.requests: true
+
+swagger:
+  server-url: https://ddib.store

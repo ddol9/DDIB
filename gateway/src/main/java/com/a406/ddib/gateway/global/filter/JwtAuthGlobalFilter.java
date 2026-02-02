@@ -49,9 +49,19 @@ public class JwtAuthGlobalFilter implements GlobalFilter {
             "/api/users/v3/api-docs",
             "/api/payments/v3/api-docs",
             "/api/swap/v3/api-docs",
+            "/api/queue/v3/api-docs",
+            "/api/ticketing/v3/api-docs",
+            "/api/reservations/v3/api-docs",
+            "/api/realtime/v3/api-docs",
 
             // ===== Actuator =====
-            "/actuator/**"
+            "/actuator/**",
+            // ===== Test Page =====
+            "/test-seats.html",
+            "/test-seats-dev.html",
+            "/test-seats-token.html",
+            // == must be deleted
+            "/ws/**"
     );
     private static final AntPathMatcher PATH_MATCHER = new AntPathMatcher();
 

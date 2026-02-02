@@ -1,16 +1,23 @@
 package com.a406.ddib.auth.global.exception;
 
-import java.time.LocalDateTime;
+import java.time.OffsetDateTime;
+import java.time.ZoneOffset;
 
-import lombok.Builder;
-import lombok.Getter;
+public record ErrorResponse(
+        String timestamp,
+        int statusCode,
+        String errorCode,
+        String message,
+        String path
+) {
 
-@Getter
-@Builder
-public class ErrorResponse {
-    private final LocalDateTime timestamp;
-    private final int statusCode;
-    private final String errorCode;
-    private final String message;
-    private final String path;
+    public static ErrorResponse of(ErrorCode errorCode, String message, String path) {
+        return new ErrorResponse(
+                OffsetDateTime.now(ZoneOffset.UTC).toString(),
+                errorCode.getStatus(),
+                errorCode.getCode(),
+                message,
+                path
+        );
+    }
 }

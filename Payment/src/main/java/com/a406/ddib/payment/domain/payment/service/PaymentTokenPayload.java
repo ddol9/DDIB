@@ -1,12 +1,7 @@
 package com.a406.ddib.payment.domain.payment.service;
 
-import java.util.List;
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
-public record PaymentTokenPayload(
-	Long userId,
-	Long performanceId,
-	Long optionId,
-	List<String> seatIds,
-	Integer amount
-) {
+@JsonIgnoreProperties(ignoreUnknown = true)
+public record PaymentTokenPayload(Long userId) {
 }

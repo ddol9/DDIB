@@ -4,10 +4,11 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.Mockito.when;
 
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
-import com.a406.ddib.payment.domain.payment.exception.PaymentException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
 import java.time.Duration;
 import java.util.List;
+
+import com.a406.ddib.payment.global.exception.CustomException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -26,7 +27,7 @@ class PaymentTokenValidatorTests {
 
 	@BeforeEach
 	void setUp() {
-		paymentTokenValidator = new PaymentTokenValidator(redisTemplate, new ObjectMapper());
+		paymentTokenValidator = new PaymentTokenValidator(redisTemplate);
 	}
 
 	@Test
@@ -38,10 +39,11 @@ class PaymentTokenValidatorTests {
 			List.of("A-1")
 		);
 
-		when(redisTemplate.getExpire("token:token-expired")).thenReturn(Mono.just(Duration.ZERO));
+		when(redisTemplate.getExpire("performance:1:option:2:queueToken:token-expired"))
+			.thenReturn(Mono.just(Duration.ZERO));
 
 		assertThatThrownBy(() -> paymentTokenValidator.validateForPrepare(request))
-			.isInstanceOf(PaymentException.class)
+			.isInstanceOf(CustomException.class)
 			.hasMessage("토큰이 만료되었습니다.");
 	}
 }

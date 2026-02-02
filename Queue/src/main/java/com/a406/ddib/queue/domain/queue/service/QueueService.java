@@ -1,14 +1,14 @@
 package com.a406.ddib.queue.domain.queue.service;
 
-import com.a406.ddib.queue.domain.queue.model.constant.QueueKeyManager;
 import java.time.Duration;
 
-import com.a406.ddib.queue.domain.queue.model.enums.QueueRequestStatus;
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
 
 import com.a406.ddib.queue.domain.queue.model.constant.QueueConstants;
+import com.a406.ddib.queue.domain.queue.model.constant.QueueKeyManager;
 import com.a406.ddib.queue.domain.queue.model.dto.QueueStatusResponse;
+import com.a406.ddib.queue.domain.queue.model.enums.QueueRequestStatus;
 import com.a406.ddib.queue.domain.queue.repository.QueueRepository;
 
 import lombok.RequiredArgsConstructor;
@@ -38,6 +38,9 @@ public class QueueService {
      * @return 등록 성공 여부
      */
     public Mono<Boolean> registerWaitQueue(Long performanceId, Long optionId, Long userId) {
+        if (userId == null) {
+            return Mono.error(new IllegalArgumentException("userId cannot be null"));
+        }
         String key = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
         long score = System.currentTimeMillis();
         return queueRepository.registerWaitQueue(key, String.valueOf(userId), score);
@@ -78,7 +81,7 @@ public class QueueService {
                         .data(status)
                         .event(QueueConstants.SSE_EVENT_NAME)
                         .build())
-                .takeUntil(sse -> sse.data() != null && sse.data().getRank() == -1L)
+                .takeUntil(sse -> sse.data() != null && (sse.data().getRank() == -1L || sse.data().getRank() == 0L))
                 .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거
                     log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
                     queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
@@ -206,7 +209,7 @@ public class QueueService {
                     return queueRepository.popMin(waitingKey, countToIssue)
                             .flatMap(tuple -> {
                                 String userId = tuple.getValue();
-                                if (userId == null) return Mono.empty();
+                                if (userId == null || "null".equals(userId)) return Mono.empty();
 
                                 String queueToken = java.util.UUID.randomUUID().toString();
                                 long createdAt = System.currentTimeMillis();

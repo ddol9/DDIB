@@ -1,0 +1,84 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: realtime
+  namespace: realtime
+  labels:
+    app: realtime
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: realtime
+  template:
+    metadata:
+      labels:
+        app: realtime
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: realtime
+          image: $DOCKERHUB_USERNAME/auth:$IMAGE_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 8087
+          env:
+            - name: REALTIME_SERVER_PORT
+              value: "8087"
+            - name: SPRING_PROFILES_ACTIVE
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: SPRING_PROFILES_ACTIVE
+            - name: REALTIME_REDIS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_REDIS_HOST
+            - name: REALTIME_REDIS_PORT
+              value: "6379"
+            - name: REALTIME_BROKER_MODE
+              valueFrom:
+              value: "RELAY"
+            - name: REALTIME_BROKER_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_HOST
+            - name: REALTIME_BROKER_PORT
+              value: "61613"
+            - name: REALTIME_BROKER_VHOST
+              value: "/"
+            - name: REALTIME_BROKER_SYSTEM_LOGIN
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_SYSTEM_LOGIN
+            - name: REALTIME_BROKER_SYSTEM_PASSCODE
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_SYSTEM_PASSCODE
+            - name: REALTIME_BROKER_CLIENT_LOGIN
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_CLIENT_LOGIN
+            - name: REALTIME_BROKER_CLIENT_PASSCODE
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_BROKER_CLIENT_PASSCODE
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: 8087
+            initialDelaySeconds: 10
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: 8087
+            initialDelaySeconds: 30
+            periodSeconds: 10
