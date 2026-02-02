@@ -1,10 +1,11 @@
 package com.a406.ddib.ticketing.domain.ticket.outbox;
 
 import java.time.Clock;
-import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 
 import org.springframework.stereotype.Component;
 
@@ -23,6 +24,9 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 @Component
 public class TicketOutboxEventPublisher extends AbstractOutboxEventPublisher {
 
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter ISO_OFFSET_FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private final TicketOutboxTopicConfig topicConfig;
     private final Clock clock;
@@ -45,13 +49,14 @@ public class TicketOutboxEventPublisher extends AbstractOutboxEventPublisher {
             Performance performance,
             PerformanceOption option
     ) {
-        Instant performanceStartAt = toUtcInstant(option.getStartAt());
-        Instant performanceEndAt = toUtcInstant(toEndAt(performance.getEndDate()));
+        String performanceStartAt = formatKst(option.getStartAt());
+        String performanceEndAt = formatKst(toEndAt(performance.getEndDate()));
+        String occurredAt = nowKst();
 
         TicketIssuedEvent event = new TicketIssuedEvent(
                 nextEventId(),
                 TicketEventType.ISSUED.code(),
-                Instant.now(clock),
+                occurredAt,
                 traceId(),
                 ticket.getId(),
                 ticket.getOwnerUserId(),
@@ -77,10 +82,14 @@ public class TicketOutboxEventPublisher extends AbstractOutboxEventPublisher {
         return endDate.atTime(23, 59, 59);
     }
 
-    private Instant toUtcInstant(LocalDateTime dateTime) {
+    private String formatKst(LocalDateTime dateTime) {
         if (dateTime == null) {
             return null;
         }
-        return dateTime.toInstant(ZoneOffset.UTC);
+        return dateTime.atZone(KST).format(ISO_OFFSET_FORMATTER);
+    }
+
+    private String nowKst() {
+        return ZonedDateTime.now(clock.withZone(KST)).format(ISO_OFFSET_FORMATTER);
     }
 }

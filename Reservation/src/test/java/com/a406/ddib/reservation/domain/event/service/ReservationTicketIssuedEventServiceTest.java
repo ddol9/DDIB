@@ -41,7 +41,7 @@ class ReservationTicketIssuedEventServiceTest {
     // 정상적인 예약 생성 확인
     @Test
     void handle_shouldCreateReservation_andSaveProcessedEvent() {
-        TicketIssuedEvent event = buildEvent("evt-1", 11L, "2026-02-10T19:00:00Z", "2026-02-10T21:00:00Z");
+        TicketIssuedEvent event = buildEvent("evt-1", 11L, "2026-02-10T19:00:00", "2026-02-10T21:00:00");
 
         reservationTicketIssuedEventService.handle(event);
 
@@ -54,6 +54,8 @@ class ReservationTicketIssuedEventServiceTest {
         assertEquals("VIP", saved.getSeatType());
         assertEquals(1, saved.getSeatNumber());
         assertEquals(120000, saved.getPrice());
+        assertEquals(LocalDateTime.of(2026, 2, 10, 19, 0), saved.getPerformanceStartAt());
+        assertEquals(LocalDateTime.of(2026, 2, 10, 21, 0), saved.getPerformanceEndAt());
 
         assertTrue(processedEventRepository.existsById("evt-1"));
     }
@@ -61,7 +63,7 @@ class ReservationTicketIssuedEventServiceTest {
     // 동일한 이벤트가 두 번 들어와도 하나만 저장되는지
     @Test
     void handle_shouldBeIdempotentByEventId() {
-        TicketIssuedEvent event = buildEvent("evt-2", 22L, "2026-02-10T19:00:00Z", "2026-02-10T21:00:00Z");
+        TicketIssuedEvent event = buildEvent("evt-2", 22L, "2026-02-10T19:00:00", "2026-02-10T21:00:00");
 
         reservationTicketIssuedEventService.handle(event);
         reservationTicketIssuedEventService.handle(event);
@@ -88,7 +90,7 @@ class ReservationTicketIssuedEventServiceTest {
         );
         reservationRepository.save(existing);
 
-        TicketIssuedEvent event = buildEvent("evt-3", 33L, "2026-02-10T19:00:00Z", "2026-02-10T21:00:00Z");
+        TicketIssuedEvent event = buildEvent("evt-3", 33L, "2026-02-10T19:00:00", "2026-02-10T21:00:00");
 
         reservationTicketIssuedEventService.handle(event);
 
@@ -98,21 +100,21 @@ class ReservationTicketIssuedEventServiceTest {
 
     // 시간이 UTC로 정확히 변환되는지 확인
     @Test
-    void handle_shouldConvertOffsetToUtc() {
+    void handle_shouldParseKstOffsetAsLocalTime() {
         TicketIssuedEvent event = buildEvent("evt-4", 44L, "2026-02-10T19:00:00+09:00", "2026-02-10T21:00:00+09:00");
 
         reservationTicketIssuedEventService.handle(event);
 
         Reservation saved = reservationRepository.findByTicketId(44L).orElseThrow();
-        assertEquals(LocalDateTime.of(2026, 2, 10, 10, 0), saved.getPerformanceStartAt());
-        assertEquals(LocalDateTime.of(2026, 2, 10, 12, 0), saved.getPerformanceEndAt());
+        assertEquals(LocalDateTime.of(2026, 2, 10, 19, 0), saved.getPerformanceStartAt());
+        assertEquals(LocalDateTime.of(2026, 2, 10, 21, 0), saved.getPerformanceEndAt());
     }
 
     private TicketIssuedEvent buildEvent(String eventId, Long ticketId, String startAt, String endAt) {
         return new TicketIssuedEvent(
                 eventId,
                 "TICKET_ISSUED",
-                "2026-01-31T09:00:00Z",
+                "2026-01-31T09:00:00",
                 "trace-" + eventId,
                 ticketId,
                 1L,
