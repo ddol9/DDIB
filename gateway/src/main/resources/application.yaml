@@ -58,27 +58,12 @@ spring:
                 - StripPrefix=0
 
 springdoc:
+  api-docs:
+    groups:
+      enabled: true
   swagger-ui:
     path: /swagger-ui
-    urls:
-      - name: gateway
-        url: /v3/api-docs
-      - name: auth
-        url: /api/auth/v3/api-docs
-      - name: user
-        url: /api/users/v3/api-docs
-      - name: payment
-        url: /api/payments/v3/api-docs
-      - name: swap
-        url: /api/swap/v3/api-docs
-      - name: reservation
-        url: /api/reservations/v3/api-docs
-      - name: ticketing
-        url: /api/ticketing/v3/api-docs
-      - name: queue
-        url: /api/queue/v3/api-docs
-      - name: realtime
-        url: /api/realtime/v3/api-docs
+    url: /merged-api-docs
 
 logging:
   level:
