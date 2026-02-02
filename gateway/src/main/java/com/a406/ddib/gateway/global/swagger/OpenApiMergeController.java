@@ -51,6 +51,7 @@ public class OpenApiMergeController {
                             .doOnNext(json -> mergeInto(merged, json))
                             .then(Mono.fromCallable(() -> {
                                 fixServers(merged);
+                                applyGatewaySwaggerMeta(merged);
                                 return mapper.writeValueAsString(merged);
                             }));
                 });
@@ -71,42 +72,73 @@ public class OpenApiMergeController {
 
     private void mergeInto(ObjectNode target, JsonNode source) {
 
-        // paths 병합
+        // target paths 보장 생성
+        ObjectNode targetPaths = (ObjectNode) target.with("paths");
         ObjectNode sourcePaths = (ObjectNode) source.get("paths");
-        ObjectNode targetPaths = (ObjectNode) target.get("paths");
 
         sourcePaths.fieldNames().forEachRemaining(field ->
                 targetPaths.set(field, sourcePaths.get(field))
         );
 
-        // schemas 병합
-        JsonNode sourceSchemas = source.at("/components/schemas");
+        // target schemas 보장 생성
         ObjectNode targetSchemas = (ObjectNode) target
                 .with("components")
                 .with("schemas");
 
+        JsonNode sourceSchemas = source.at("/components/schemas");
         sourceSchemas.fieldNames().forEachRemaining(field ->
                 targetSchemas.set(field, sourceSchemas.get(field))
         );
 
-        // securitySchemes 병합 (JWT 등)
-        JsonNode sourceSec = source.at("/components/securitySchemes");
+        // securitySchemes
         ObjectNode targetSec = (ObjectNode) target
                 .with("components")
                 .with("securitySchemes");
 
+        JsonNode sourceSec = source.at("/components/securitySchemes");
         sourceSec.fieldNames().forEachRemaining(field ->
                 targetSec.set(field, sourceSec.get(field))
         );
     }
 
     private void fixServers(ObjectNode merged) {
+        // 기존 servers 완전 제거
+        merged.remove("servers");
+
         ArrayNode servers = mapper.createArrayNode();
         ObjectNode server = mapper.createObjectNode();
 
-        server.put("url", serverUrl);
+        server.put("url", serverUrl); // ex) http://localhost:8080 or https://ddib.store
         servers.add(server);
 
         merged.set("servers", servers);
     }
+    private void applyGatewaySwaggerMeta(ObjectNode merged) {
+
+        ObjectNode info = mapper.createObjectNode();
+        info.put("title", "DDIB API");
+        info.put("description", "DDIB API 명세서");
+        info.put("version", "1.0.0");
+        merged.set("info", info);
+
+        ObjectNode securitySchemes = merged
+                .with("components")
+                .with("securitySchemes");
+
+        ObjectNode jwt = mapper.createObjectNode();
+        jwt.put("type", "http");
+        jwt.put("scheme", "bearer");
+        jwt.put("bearerFormat", "JWT");
+
+        securitySchemes.set("userJWT", jwt);
+
+        // 3️⃣ 전역 Security 적용
+        ArrayNode security = mapper.createArrayNode();
+        ObjectNode secItem = mapper.createObjectNode();
+        secItem.set("userJWT", mapper.createArrayNode());
+        security.add(secItem);
+
+        merged.set("security", security);
+    }
+
 }
