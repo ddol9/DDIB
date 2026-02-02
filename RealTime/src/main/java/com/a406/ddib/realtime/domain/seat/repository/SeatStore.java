@@ -48,6 +48,12 @@ public interface SeatStore {
 
     boolean isSeatLocked(Long performanceId, Long optionId, Long seatId);
 
+    /**
+     * 좌석 Lock TTL 연장 (결제 페이지 이동 시 사용)
+     * @return 연장된 좌석 수
+     */
+    int extendSeatLockTtl(Long performanceId, Long optionId, Long seatId, Long userId, long ttlSeconds);
+
     // ==================== Occupied Seats Operations ====================
 
     void addOccupiedSeat(Long performanceId, Long optionId, Long seatId);
@@ -84,4 +90,17 @@ public interface SeatStore {
      * @return 해제된 좌석 ID 목록
      */
     Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId);
+
+    // ==================== Payment Flag Operations ====================
+
+    /**
+     * 결제 페이지 이동 플래그 설정 (30초 TTL)
+     */
+    void setGoingToPayment(Long userId, Long performanceId, Long optionId);
+
+    /**
+     * 결제 페이지 이동 플래그 확인 및 삭제
+     * @return true면 결제 중, false면 아님
+     */
+    boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId);
 }

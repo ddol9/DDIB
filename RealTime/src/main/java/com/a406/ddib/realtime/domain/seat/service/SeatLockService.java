@@ -68,6 +68,15 @@ public class SeatLockService {
         return TimeUtils.nowEpochSeconds();
     }
 
+    /**
+     * 유효한 QueueToken이 존재하는지 확인
+     * @return true면 토큰이 살아있음 (결제 중일 수 있음), false면 토큰 없음/만료
+     */
+    public boolean hasValidQueueToken(Long userId, Long performanceId, Long optionId) {
+        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
+        return ttl > 0;
+    }
+
     public SeatReleaseResult releaseSeats(Long userId, Long performanceId, Long optionId, List<Long> seatIds) {
         List<Long> releasedSeats = new ArrayList<>();
 
@@ -138,13 +147,19 @@ public class SeatLockService {
         Long expiresAt = null;
 
         // queueToken TTL로 만료 시간 계산
-        if (!myLockedSeats.isEmpty()) {
-            long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
-            if (ttl > 0) {
-                expiresAt = TimeUtils.nowEpochSeconds() + ttl;
-            }
+        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
+        if (ttl > 0) {
+            expiresAt = TimeUtils.nowEpochSeconds() + ttl;
         }
 
         return InitialStateMessage.of(performanceId, optionId, occupiedSeats, soldSeats, myLockedSeats, expiresAt, timestamp);
+    }
+
+    public void setGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        seatStore.setGoingToPayment(userId, performanceId, optionId);
+    }
+
+    public boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        return seatStore.checkAndClearGoingToPayment(userId, performanceId, optionId);
     }
 }

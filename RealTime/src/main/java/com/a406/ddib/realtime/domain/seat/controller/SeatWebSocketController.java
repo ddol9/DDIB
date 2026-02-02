@@ -84,7 +84,10 @@ public class SeatWebSocketController {
         Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
         Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
 
-        return seatLockService.getInitialState(userId, performanceId, optionId);
+        InitialStateMessage state = seatLockService.getInitialState(userId, performanceId, optionId);
+        log.info("Init state for userId={}: myLockedSeats={}, expiresAt={}",
+                userId, state.getMyLockedSeats(), state.getExpiresAt());
+        return state;
     }
 
     @MessageMapping("/token/invalidate")
@@ -102,5 +105,28 @@ public class SeatWebSocketController {
         if (tokenId != null && performanceId != null && optionId != null) {
             tokenValidationService.invalidateToken(performanceId, optionId, tokenId);
         }
+    }
+
+    /**
+     * 결제 페이지로 이동 시 호출 - 세션에 플래그 저장
+     * disconnect 시 이 플래그가 있으면 선점 유지
+     */
+    @MessageMapping("/seats/going-to-payment")
+    public void goingToPayment(SimpMessageHeaderAccessor headerAccessor) {
+        Map<String, Object> attributes = headerAccessor.getSessionAttributes();
+        if (attributes == null) {
+            log.warn("Going to payment request with no session attributes");
+            return;
+        }
+
+        attributes.put("goingToPayment", true);
+        Long userId = (Long) attributes.get(TokenAuthInterceptor.ATTR_USER_ID);
+        Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
+        Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
+
+        if (userId != null && performanceId != null && optionId != null) {
+            seatLockService.setGoingToPayment(userId, performanceId, optionId);
+        }
+        log.info("User going to payment - seats will be kept on disconnect: userId={}", userId);
     }
 }

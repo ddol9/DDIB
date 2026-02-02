@@ -1,6 +1,6 @@
 import { Navigation } from '@/domains/common/components/Navigation';
 import { Button } from '@/shared/ui/Button';
-import { Calendar, Star, Ticket, ChevronRight, MapPin, ArrowRight } from 'lucide-react';
+import { Star, ChevronRight } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -8,184 +8,69 @@ import Flicking from '@egjs/react-flicking';
 import '@egjs/flicking/dist/flicking.css';
 import { usePerformanceList } from '@/domains/performance/hooks/usePerformanceList';
 
+const MIN_CAROUSEL_ITEMS = 8;
+const AUTO_PLAY_DELAY = 3000;
+
 export function HomePage() {
     const navigate = useNavigate();
     const [activeBannerIndex, setActiveBannerIndex] = useState(0);
-    const [isRestoring, setIsRestoring] = useState(false);
-    const [minCarouselItems, setMinCarouselItems] = useState(6);
-    const [carouselAlign, setCarouselAlign] = useState({ panel: "prev", camera: "center" });
     const flickingRef = useRef(null);
-    const nextTimerRef = useRef(null);
-    const isRestoringRef = useRef(false);
-    const pendingIndexRef = useRef(0);
-    const EXPAND_DURATION = 850;
-    const HOLD_DURATION = 2000;
-    const BASE_PANEL_WIDTH = 300;
-    const PANEL_EXPAND = 140;
+    const timerRef = useRef(null);
 
     const { performances } = usePerformanceList();
 
-    // 종료 여부 판단 함수
-    const getLocalDateEnd = (dateString) => {
-        if (!dateString || typeof dateString !== 'string') {
-            return null;
-        }
-        const [year, month, day] = dateString.split('-').map((value) => Number(value));
-        if (!year || !month || !day) {
-            return null;
-        }
-        return new Date(year, month - 1, day, 23, 59, 59, 999);
-    };
-
-    const isEnded = (item) => {
-        if (!item) return true;
-        if (item.status === 'ENDED') return true;
-        const bookingEnd = item.bookingEndAt ? new Date(item.bookingEndAt) : null;
-        if (bookingEnd && !Number.isNaN(bookingEnd.getTime()) && Date.now() > bookingEnd.getTime()) {
-            return true;
-        }
-        const endOfPerformance = getLocalDateEnd(item.endDate);
-        if (endOfPerformance && Date.now() > endOfPerformance.getTime()) {
-            return true;
-        }
-        return false;
-    };
-
-    // 종료되지 않은 공연만 필터링하여 사용
+    // 종료되지 않은 공연만 필터링
     const featuredShows = useMemo(() => {
-        if (!Array.isArray(performances) || performances.length === 0) {
-            return [];
-        }
+        if (!Array.isArray(performances) || performances.length === 0) return [];
+
+        const now = Date.now();
         return performances
-            .filter((item) => !isEnded(item))
-            .map((item, index) => ({
-                id: item.id || item.performanceId || index,
+            .filter((item) => {
+                if (!item || item.status === 'ENDED') return false;
+                if (item.bookingEndAt && now > new Date(item.bookingEndAt).getTime()) return false;
+                if (item.endDate) {
+                    const [y, m, d] = item.endDate.split('-').map(Number);
+                    if (y && m && d && now > new Date(y, m - 1, d, 23, 59, 59).getTime()) return false;
+                }
+                return true;
+            })
+            .map((item, i) => ({
+                id: item.id || item.performanceId || i,
                 title: item.title || item.name || '공연명',
                 image: item.performanceImg || 'https://images.unsplash.com/photo-1767468889316-a0739e14297b',
                 date: item.dateRange || `${item.startDate || ''} - ${item.endDate || ''}`,
                 venue: item.venue || item.venueName || '공연장',
-                rating: item.rating || 4.5
             }));
     }, [performances]);
 
-    const clearTimers = () => {
-        if (nextTimerRef.current) {
-            window.clearTimeout(nextTimerRef.current);
-            nextTimerRef.current = null;
+    // 캐러셀용 데이터 (최소 개수 보장)
+    const carouselShows = useMemo(() => {
+        if (featuredShows.length === 0) return [];
+        if (featuredShows.length >= MIN_CAROUSEL_ITEMS) {
+            return featuredShows.map((s) => ({ ...s, key: s.id }));
         }
-    };
+        return Array.from({ length: MIN_CAROUSEL_ITEMS }, (_, i) => {
+            const show = featuredShows[i % featuredShows.length];
+            return { ...show, key: `${show.id}-${i}` };
+        });
+    }, [featuredShows]);
 
+    // 자동 재생
     const scheduleNext = () => {
-        if (!flickingRef.current) {
-            return;
-        }
-        if (isRestoringRef.current) {
-            return;
-        }
-        clearTimers();
-        nextTimerRef.current = window.setTimeout(() => {
-            flickingRef.current?.next();
-        }, EXPAND_DURATION + HOLD_DURATION);
-    };
-
-    const updateLayout = () => {
-        // Calculate alignment to match max-w-[1200px] px-6
-        // Use clientWidth to exclude scrollbar width, matching CSS margin: 0 auto behavior
-        const viewportWidth = document.body.clientWidth;
-        // Align the active (wide) card as the second visible item from the viewport's left edge.
-        const shell = document.querySelector('.home-carousel-shell');
-        const inactivePanel = shell?.querySelector('.home-carousel-panel:not(.is-active)');
-        const paddingSource = inactivePanel ?? shell?.querySelector('.home-carousel-panel');
-        const cssPanelWidth = shell
-            ? parseFloat(getComputedStyle(shell).getPropertyValue('--carousel-panel-width'))
-            : Number.NaN;
-        const measuredPanelWidth = inactivePanel?.getBoundingClientRect().width ?? Number.NaN;
-        const panelPadding = paddingSource
-            ? (parseFloat(getComputedStyle(paddingSource).paddingLeft) + parseFloat(getComputedStyle(paddingSource).paddingRight))
-            : 24;
-        const fallbackPanelWidth = Number.isFinite(cssPanelWidth) && cssPanelWidth > 0
-            ? cssPanelWidth + panelPadding
-            : BASE_PANEL_WIDTH;
-        const panelWidth = Number.isFinite(measuredPanelWidth) && measuredPanelWidth > 0
-            ? measuredPanelWidth
-            : fallbackPanelWidth;
-
-        const alignPosition = panelWidth;
-
-        setCarouselAlign({ panel: "prev", camera: alignPosition });
-
-        // Update min panels logic
-        const effectiveWidth = panelWidth;
-        const needed = Math.ceil((viewportWidth + PANEL_EXPAND) / effectiveWidth) + 3;
-        setMinCarouselItems(Math.max(8, needed));
+        if (timerRef.current) clearTimeout(timerRef.current);
+        timerRef.current = setTimeout(() => {
+            flickingRef.current?.next().catch(() => {});
+        }, AUTO_PLAY_DELAY);
     };
 
     useEffect(() => {
-        updateLayout();
-        window.addEventListener('resize', updateLayout);
-        return () => {
-            window.removeEventListener('resize', updateLayout);
-            clearTimers();
-        };
+        return () => { if (timerRef.current) clearTimeout(timerRef.current); };
     }, []);
 
-    useEffect(() => {
-        if (activeBannerIndex >= minCarouselItems) {
-            setActiveBannerIndex(0);
-        }
-    }, [activeBannerIndex, minCarouselItems]);
-
     const handleChanged = (e) => {
-        pendingIndexRef.current = e.index;
-        if (isRestoringRef.current) {
-            return;
-        }
         setActiveBannerIndex(e.index);
         scheduleNext();
     };
-
-    const handleWillRestore = () => {
-        isRestoringRef.current = true;
-        setIsRestoring(true);
-        clearTimers();
-    };
-
-    const handleRestored = () => {
-        isRestoringRef.current = false;
-        setIsRestoring(false);
-        setActiveBannerIndex(pendingIndexRef.current);
-        scheduleNext();
-    };
-
-    const handleHoldStart = () => {
-        clearTimers();
-    };
-
-    const handlePanelClick = (index, isActive) => (event) => {
-        if (isActive) {
-            return;
-        }
-        const target = event.target;
-        if (target instanceof HTMLElement && target.closest('button')) {
-            return;
-        }
-        clearTimers();
-        flickingRef.current?.moveTo(index).catch(() => void 0);
-    };
-
-    // TODO: 캐러셀 항목이 부족하면 중복 로직 개선
-    const carouselShows = useMemo(() => {
-        if (featuredShows.length === 0) {
-            return [];
-        }
-        if (featuredShows.length >= minCarouselItems) {
-            return featuredShows.map((show) => ({ ...show, carouselKey: show.id }));
-        }
-        return Array.from({ length: minCarouselItems }, (_, index) => {
-            const baseShow = featuredShows[index % featuredShows.length];
-            return { ...baseShow, carouselKey: `${baseShow.id}-dup-${index}` };
-        });
-    }, [featuredShows, minCarouselItems]);
 
     return (
         <div className="min-h-screen bg-gray-50/50">
@@ -210,40 +95,33 @@ export function HomePage() {
                     </div>
 
                 </div>
-                <div className={`relative mb-12 w-full home-carousel-shell ${isRestoring ? 'is-restoring' : ''}`}>
+                <div className="relative mb-12 w-full home-carousel-shell">
                     <Flicking
                         ref={flickingRef}
                         className="w-full h-full home-carousel-flicking"
                         circular={true}
-                        align={carouselAlign}
+                        align={{ panel: "prev", camera: 324 }}
                         duration={500}
-                        observePanelResize={true}
-                        renderOnlyVisible={false}
                         onReady={scheduleNext}
                         onChanged={handleChanged}
-                        onWillRestore={handleWillRestore}
-                        onRestored={handleRestored}
-                        onHoldStart={handleHoldStart}
+                        onHoldStart={() => { if (timerRef.current) clearTimeout(timerRef.current); }}
                     >
                         {carouselShows.map((show, index) => {
                             const isActive = index === activeBannerIndex;
-                            const wideImage = show.heroImage || show.image;
-                            const thumbImage = show.thumbnailImage || show.image;
-
                             return (
                                 <div
-                                    key={show.carouselKey ?? show.id}
+                                    key={show.key}
                                     className={`home-carousel-panel ${isActive ? 'is-active' : ''}`}
-                                    onClick={handlePanelClick(index, isActive)}
+                                    onClick={() => !isActive && flickingRef.current?.moveTo(index).catch(() => {})}
                                 >
                                     <div className={`home-carousel-card ${isActive ? 'is-active' : ''}`}>
                                         <img
-                                            src={thumbImage}
+                                            src={show.image}
                                             alt={show.title}
                                             className="home-carousel-card__bg home-carousel-card__bg--thumb"
                                         />
                                         <img
-                                            src={wideImage}
+                                            src={show.image}
                                             alt={show.title}
                                             className="home-carousel-card__bg home-carousel-card__bg--wide"
                                         />

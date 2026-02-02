@@ -143,6 +143,32 @@ export const createSeatWebSocket = ({
       });
     },
 
+    /**
+     * 결제 페이지로 이동 전 호출 - 선점 유지를 위해 서버에 알림
+     * @returns {Promise<void>} 메시지가 서버에 처리되면 resolve
+     */
+    goingToPayment: () => {
+      return new Promise((resolve) => {
+        if (!stompClient?.connected) {
+          console.log('[Seats] goingToPayment - not connected, resolving immediately');
+          resolve();
+          return;
+        }
+
+        stompClient.publish({
+          destination: '/app/seats/going-to-payment',
+          body: '',
+        });
+        console.log('[Seats] goingToPayment - message sent, waiting for server processing');
+
+        // 서버가 메시지를 처리할 시간을 줌 (300ms)
+        setTimeout(() => {
+          console.log('[Seats] goingToPayment - done');
+          resolve();
+        }, 300);
+      });
+    },
+
     disconnect: () => {
       if (roomSubscription) roomSubscription.unsubscribe();
       if (userSubscription) userSubscription.unsubscribe();

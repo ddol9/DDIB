@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useParams } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
@@ -7,10 +7,16 @@ import { Button } from '@/shared/ui/Button';
 import { Clock, X, ChevronRight, Loader2 } from 'lucide-react';
 import { getSeats } from '../api/performance.api';
 import { createSeatWebSocket } from '../api/seats.api';
+import { removeStorageItem } from '@/shared/storage/localStorage';
+
+const QUEUE_TOKEN_KEY = 'queue_token';
+const SEAT_PAGE_VALID_KEY = 'seat_page_valid';
+const NAVIGATING_TO_PAYMENT_KEY = 'navigating_to_payment';
 
 export function SeatSelectionPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { id: urlPerformanceId } = useParams();
   const ticket = location.state || {};
   const { performanceId, optionId, queueToken } = ticket;
 
@@ -20,13 +26,86 @@ export function SeatSelectionPage() {
   const [occupiedSeats, setOccupiedSeats] = useState(new Set());
   const [soldSeats, setSoldSeats] = useState(new Set());
   const [myLockedSeats, setMyLockedSeats] = useState(new Set());
-  const [timeLeft, setTimeLeft] = useState(300);
+  const [timeLeft, setTimeLeft] = useState(null); // null = 로딩 중
   const [expiresAt, setExpiresAt] = useState(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isConnected, setIsConnected] = useState(false);
   const [error, setError] = useState(null);
 
   const wsRef = useRef(null);
+  const isLeavingRef = useRef(false);
+  const goingToPaymentRef = useRef(false); // 결제 페이지로 이동 중인지
+
+  // 새로고침 또는 직접 URL 접근 감지
+  // sessionStorage의 플래그를 확인하여 정상 진입인지 판단
+  useEffect(() => {
+    const isValidAccess = sessionStorage.getItem(SEAT_PAGE_VALID_KEY);
+    const fromPayment = sessionStorage.getItem(NAVIGATING_TO_PAYMENT_KEY);
+
+    // 결제 페이지에서 뒤로가기로 돌아온 경우 플래그만 삭제하고 정상 진입 처리
+    if (fromPayment) {
+      sessionStorage.removeItem(NAVIGATING_TO_PAYMENT_KEY);
+      return;
+    }
+
+    // 정상 진입이 아니거나 필수 데이터가 없으면 리다이렉트
+    if (!isValidAccess || !queueToken || !performanceId || !optionId) {
+      // 큐 토큰 삭제
+      removeStorageItem(QUEUE_TOKEN_KEY);
+      sessionStorage.removeItem(SEAT_PAGE_VALID_KEY);
+
+      const targetId = performanceId || urlPerformanceId;
+      if (targetId) {
+        navigate(paths.performanceDetail(targetId), { replace: true });
+      } else {
+        navigate(paths.performances, { replace: true });
+      }
+    }
+  }, []);
+
+  // 뒤로가기 감지 - 결제 페이지에서 돌아온 경우가 아니면 큐 토큰 삭제 후 공연 상세로 이동
+  useEffect(() => {
+    const handlePopState = () => {
+      // 결제 페이지에서 돌아온 경우는 무시 (토큰 유지)
+      const fromPayment = sessionStorage.getItem(NAVIGATING_TO_PAYMENT_KEY);
+      if (fromPayment) {
+        sessionStorage.removeItem(NAVIGATING_TO_PAYMENT_KEY);
+        return;
+      }
+
+      if (!isLeavingRef.current) {
+        isLeavingRef.current = true;
+        // 웹소켓 연결 해제
+        if (wsRef.current) {
+          wsRef.current.disconnect();
+        }
+        // 큐 토큰 및 플래그 삭제
+        removeStorageItem(QUEUE_TOKEN_KEY);
+        sessionStorage.removeItem(SEAT_PAGE_VALID_KEY);
+        // 공연 상세 페이지로 이동 (replace로 queue 페이지 스킵)
+        const targetId = performanceId || urlPerformanceId;
+        navigate(paths.performanceDetail(targetId), { replace: true });
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
+    return () => {
+      window.removeEventListener('popstate', handlePopState);
+    };
+  }, [navigate, performanceId, urlPerformanceId]);
+
+  // 페이지 떠날 때 (새로고침/탭 닫기) 큐 토큰 및 플래그 삭제
+  useEffect(() => {
+    const handleBeforeUnload = () => {
+      removeStorageItem(QUEUE_TOKEN_KEY);
+      sessionStorage.removeItem(SEAT_PAGE_VALID_KEY);
+    };
+
+    window.addEventListener('beforeunload', handleBeforeUnload);
+    return () => {
+      window.removeEventListener('beforeunload', handleBeforeUnload);
+    };
+  }, []);
 
   // Fetch seat configuration from Ticketing API
   useEffect(() => {
@@ -130,30 +209,38 @@ export function SeatSelectionPage() {
     });
 
     return () => {
-      if (wsRef.current) {
+      // 결제 페이지로 이동 중이면 disconnect 하지 않음 (서버에서 선점 유지)
+      if (wsRef.current && !goingToPaymentRef.current) {
         wsRef.current.disconnect();
       }
     };
   }, [performanceId, optionId, queueToken, seats]);
 
-  // Timer countdown
+  // Timer countdown - expiresAt 기준으로 계산 (서버 QueueToken TTL과 동기화)
   useEffect(() => {
+    if (!expiresAt) return;
+
     const timer = setInterval(() => {
-      setTimeLeft((prev) => {
-        if (prev <= 1) {
-          alert('선택 시간이 만료되었습니다. 다시 예매를 진행해주세요.');
-          // 공연 상세 페이지로 이동
-          navigate(paths.performanceDetail(performanceId));
-          return 0;
-        }
-        return prev - 1;
-      });
+      const now = Math.floor(Date.now() / 1000);
+      const remaining = Math.max(0, expiresAt - now);
+      setTimeLeft(remaining);
+
+      if (remaining <= 0) {
+        clearInterval(timer);
+        alert('선택 시간이 만료되었습니다. 다시 예매를 진행해주세요.');
+        // 큐 토큰 및 플래그 삭제
+        removeStorageItem(QUEUE_TOKEN_KEY);
+        sessionStorage.removeItem(SEAT_PAGE_VALID_KEY);
+        // 공연 상세 페이지로 이동
+        navigate(paths.performanceDetail(performanceId), { replace: true });
+      }
     }, 1000);
 
     return () => clearInterval(timer);
-  }, [navigate, performanceId]);
+  }, [expiresAt, navigate, performanceId]);
 
   const formatTime = (seconds) => {
+    if (seconds === null) return '--:--'; // 로딩 중
     const minutes = Math.floor(seconds / 60);
     const secs = seconds % 60;
     return `${String(minutes).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
@@ -276,11 +363,20 @@ export function SeatSelectionPage() {
 
   const totalPrice = selectedSeats.reduce((sum, seat) => sum + (seat.price || 0), 0);
 
-  const handleProceedToPayment = () => {
+  const handleProceedToPayment = async () => {
     if (selectedSeats.length === 0) {
       alert('좌석을 선택해주세요.');
       return;
     }
+    // 결제 페이지로 이동 플래그 설정 (뒤로가기 시 토큰 유지용)
+    sessionStorage.setItem(NAVIGATING_TO_PAYMENT_KEY, 'true');
+    goingToPaymentRef.current = true; // cleanup에서 disconnect 방지
+
+    // 서버에 결제 페이지 이동 알림 (선점 유지) - 메시지 도달 후 navigate
+    if (wsRef.current) {
+      await wsRef.current.goingToPayment();
+    }
+
     navigate(paths.payment, {
       state: {
         ...ticket,
@@ -357,12 +453,12 @@ export function SeatSelectionPage() {
             </p>
           </div>
 
-          <Card className={`border-2 ${timeLeft < 60 ? 'border-destructive bg-destructive/5' : 'border-primary bg-accent/50'}`} padding="sm">
+          <Card className={`border-2 ${timeLeft !== null && timeLeft < 60 ? 'border-destructive bg-destructive/5' : 'border-primary bg-accent/50'}`} padding="sm">
             <div className="flex items-center gap-3">
-              <Clock className={`w-5 h-5 ${timeLeft < 60 ? 'text-destructive' : 'text-primary'}`} />
+              <Clock className={`w-5 h-5 ${timeLeft !== null && timeLeft < 60 ? 'text-destructive' : 'text-primary'}`} />
               <div>
                 <p className="text-sm text-muted-foreground">남은 시간</p>
-                <p className={`text-2xl font-bold ${timeLeft < 60 ? 'text-destructive' : ''}`}>
+                <p className={`text-2xl font-bold ${timeLeft !== null && timeLeft < 60 ? 'text-destructive' : ''}`}>
                   {formatTime(timeLeft)}
                 </p>
               </div>

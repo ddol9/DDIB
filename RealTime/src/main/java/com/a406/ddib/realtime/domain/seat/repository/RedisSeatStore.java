@@ -40,10 +40,10 @@ public class RedisSeatStore implements SeatStore {
     }
 
     /**
-     * Lua Script: 원자적 좌석 Lock
+     * Lua Script: 원자적 좌석 Lock (TTL 포함)
      * 1. sold:seats에 있으면 실패 (-1)
      * 2. lock 키가 이미 있으면 실패 (0)
-     * 3. lock 키 설정 + occupied:seats에 추가 (1)
+     * 3. lock 키 설정 (TTL 포함) + occupied:seats에 추가 (1)
      */
     private DefaultRedisScript<Long> createLockSeatScript() {
         String script = """
@@ -52,14 +52,20 @@ public class RedisSeatStore implements SeatStore {
             local soldKey = KEYS[3]
             local userId = ARGV[1]
             local seatId = ARGV[2]
+            local ttl = tonumber(ARGV[3])
 
             -- 판매 완료 체크
             if redis.call('SISMEMBER', soldKey, seatId) == 1 then
                 return -1
             end
 
-            -- Lock 시도 (SET NX)
-            local success = redis.call('SET', lockKey, userId, 'NX')
+            -- Lock 시도 (SET NX EX ttl)
+            local success
+            if ttl and ttl > 0 then
+                success = redis.call('SET', lockKey, userId, 'NX', 'EX', ttl)
+            else
+                success = redis.call('SET', lockKey, userId, 'NX', 'EX', 300)
+            end
             if not success then
                 return 0
             end
@@ -148,8 +154,24 @@ public class RedisSeatStore implements SeatStore {
 
     // ==================== Seat Lock Operations (Lua Script) ====================
 
+    private static final long DEFAULT_LOCK_TTL_SECONDS = 300; // 5분
+
     @Override
     public boolean lockSeat(Long performanceId, Long optionId, Long seatId, Long userId) {
+        long ttl = getQueueTokenTtl(userId, performanceId, optionId);
+        if (ttl > 0) {
+            return lockSeatWithTtl(performanceId, optionId, seatId, userId, ttl);
+        }
+
+        log.warn("QueueToken TTL not found. Using default lock TTL: userId={}, performanceId={}, optionId={}",
+                userId, performanceId, optionId);
+        return lockSeatWithTtl(performanceId, optionId, seatId, userId, DEFAULT_LOCK_TTL_SECONDS);
+    }
+
+    /**
+     * TTL을 지정하여 좌석 Lock
+     */
+    public boolean lockSeatWithTtl(Long performanceId, Long optionId, Long seatId, Long userId, long ttlSeconds) {
         String lockKey = SeatRedisKey.seatLock(performanceId, optionId, seatId);
         String occupiedKey = SeatRedisKey.occupiedSeats(performanceId, optionId);
         String soldKey = SeatRedisKey.soldSeats(performanceId, optionId);
@@ -158,7 +180,8 @@ public class RedisSeatStore implements SeatStore {
                 lockSeatScript,
                 Arrays.asList(lockKey, occupiedKey, soldKey),
                 String.valueOf(userId),
-                String.valueOf(seatId)
+                String.valueOf(seatId),
+                String.valueOf(ttlSeconds)
         );
 
         if (result == null) {
@@ -168,6 +191,10 @@ public class RedisSeatStore implements SeatStore {
         if (result == -1) {
             log.debug("Lock failed - seat already sold: seatId={}", seatId);
             return false;
+        }
+
+        if (result == 1) {
+            log.debug("Lock seat with TTL: seatId={}, ttl={}s", seatId, ttlSeconds);
         }
 
         return result == 1;
@@ -208,6 +235,22 @@ public class RedisSeatStore implements SeatStore {
     public boolean isSeatLocked(Long performanceId, Long optionId, Long seatId) {
         String key = SeatRedisKey.seatLock(performanceId, optionId, seatId);
         return Boolean.TRUE.equals(redisTemplate.hasKey(key));
+    }
+
+    @Override
+    public int extendSeatLockTtl(Long performanceId, Long optionId, Long seatId, Long userId, long ttlSeconds) {
+        String lockKey = SeatRedisKey.seatLock(performanceId, optionId, seatId);
+
+        // 소유자 확인 후 TTL 연장
+        String currentHolder = redisTemplate.opsForValue().get(lockKey);
+        if (currentHolder != null && currentHolder.equals(String.valueOf(userId))) {
+            Boolean result = redisTemplate.expire(lockKey, java.time.Duration.ofSeconds(ttlSeconds));
+            if (Boolean.TRUE.equals(result)) {
+                log.debug("Extended seat lock TTL: seatId={}, ttl={}s", seatId, ttlSeconds);
+                return 1;
+            }
+        }
+        return 0;
     }
 
     // ==================== Occupied Seats Operations ====================
@@ -329,5 +372,30 @@ public class RedisSeatStore implements SeatStore {
                 userId, performanceId, optionId, releasedSeats);
 
         return releasedSeats;
+    }
+
+    // ==================== Payment Flag Operations ====================
+
+    private static final long GOING_TO_PAYMENT_TTL_SECONDS = 30; // 30초
+
+    @Override
+    public void setGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        long ttl = getQueueTokenTtl(userId, performanceId, optionId);
+        long effectiveTtl = ttl > 0 ? ttl : GOING_TO_PAYMENT_TTL_SECONDS;
+        redisTemplate.opsForValue().set(key, "true", java.time.Duration.ofSeconds(effectiveTtl));
+        log.info("Set goingToPayment flag: userId={}, performanceId={}, optionId={}, ttl={}s",
+                userId, performanceId, optionId, effectiveTtl);
+    }
+
+    @Override
+    public boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        String value = redisTemplate.opsForValue().getAndDelete(key);
+        boolean isGoingToPayment = "true".equals(value);
+        if (isGoingToPayment) {
+            log.info("Cleared goingToPayment flag: userId={}, performanceId={}, optionId={}", userId, performanceId, optionId);
+        }
+        return isGoingToPayment;
     }
 }

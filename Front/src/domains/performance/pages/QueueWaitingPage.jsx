@@ -40,12 +40,18 @@ export function QueueWaitingPage() {
               setTotalWaiting(prev => Math.max(prev, data.rank)); // just an approximation or omit
             } else if (data.status === 'ISSUED') {
               // Token is already saved in API layer, just navigate
+              // replace: true로 history에서 queue 페이지 제거 (뒤로가기 시 queue 페이지 스킵)
+              // sessionStorage에 플래그 설정하여 정상 진입임을 표시
+              sessionStorage.setItem('seat_page_valid', 'true');
               setTimeout(() => {
-                navigate(paths.performanceSeats(id), { state: { ...ticket, queueToken: data.queueToken } });
+                navigate(paths.performanceSeats(id), {
+                  state: { ...ticket, queueToken: data.queueToken },
+                  replace: true
+                });
               }, 500);
             } else if (data.status === 'REJECT') {
               alert('대기열 진입이 거절되었습니다.');
-              navigate(paths.performanceDetail(id));
+              navigate(paths.performanceDetail(id), { replace: true });
             }
           },
           onError: (err) => {
