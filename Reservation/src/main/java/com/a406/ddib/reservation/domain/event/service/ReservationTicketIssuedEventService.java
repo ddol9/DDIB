@@ -9,8 +9,9 @@ import com.a406.ddib.reservation.domain.reservation.util.ReservationNoGenerator;
 import jakarta.persistence.EntityExistsException;
 import java.time.LocalDateTime;
 import java.time.OffsetDateTime;
-import java.time.ZoneOffset;
+import java.time.ZoneId;
 import java.util.Optional;
+import java.util.regex.Pattern;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -25,6 +26,8 @@ public class ReservationTicketIssuedEventService {
     private static final String EVENT_TYPE_TICKET_ISSUED = "TICKET_ISSUED";
     private static final String STATUS_ISSUED = "ISSUED";
     private static final int RESERVATION_NO_RETRY_MAX = 3;
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final Pattern OFFSET_PATTERN = Pattern.compile(".*([+-]\\d{2}:\\d{2}|Z)$");
 
     private final ReservationRepository reservationRepository;
     private final ProcessedEventRepository processedEventRepository;
@@ -52,9 +55,8 @@ public class ReservationTicketIssuedEventService {
             return;
         }
 
-        // 시간 데이터 UTC 변환 (Ticketing 이벤트에 맞게)
-        LocalDateTime startAt = parseUtcOrNull(event.performanceStartAt(), "performanceStartAt", eventId);
-        LocalDateTime endAt = parseUtcOrNull(event.performanceEndAt(), "performanceEndAt", eventId);
+        LocalDateTime startAt = parseKstOrNull(event.performanceStartAt(), "performanceStartAt", eventId);
+        LocalDateTime endAt = parseKstOrNull(event.performanceEndAt(), "performanceEndAt", eventId);
         if (startAt == null || endAt == null) {
             return;
         }
@@ -125,12 +127,17 @@ public class ReservationTicketIssuedEventService {
         return value == null || value.isBlank();
     }
 
-    // ISO-8601 형식의 시간 문자열을 읽어 시스템 표준인 UTC LocalDateTime으로 변환
-    private LocalDateTime parseUtcOrNull(String value, String fieldName, String eventId) {
+    private LocalDateTime parseKstOrNull(String value, String fieldName, String eventId) {
         try {
-            return OffsetDateTime.parse(value)
-                    .withOffsetSameInstant(ZoneOffset.UTC)
-                    .toLocalDateTime();
+            if (value == null || value.isBlank()) {
+                return null;
+            }
+            if (OFFSET_PATTERN.matcher(value).matches()) {
+                return OffsetDateTime.parse(value)
+                        .atZoneSameInstant(KST)
+                        .toLocalDateTime();
+            }
+            return LocalDateTime.parse(value);
         } catch (Exception ex) {
             log.warn("ticket issued invalid time field. eventId={}, field={}, value={}", eventId, fieldName, value);
             return null;
