@@ -62,6 +62,21 @@ class RedisTokenValidationTests {
 		}
 
 		@Test
+		@DisplayName("Redis 값이 JSON이어도 userId payload를 반환한다")
+		void should_returnPayload_when_valueIsJson() {
+			String tokenId = "valid_json_token";
+			String key = key(10L, 1L, tokenId);
+			setupTtl(key, Duration.ofMinutes(5));
+			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
+			when(valueOperations.get(key)).thenReturn(Mono.just("{\"userId\":100,\"createdAt\":1770123153568}"));
+
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
+			PaymentTokenPayload result = tokenValidator.validateForPrepare(request);
+
+			assertThat(result.userId()).isEqualTo(100L);
+		}
+
+		@Test
 		@DisplayName("TTL이 없으면 TOKEN_EXPIRED")
 		void should_throwTokenExpired_when_ttlMissing() {
 			String tokenId = "nonexistent";

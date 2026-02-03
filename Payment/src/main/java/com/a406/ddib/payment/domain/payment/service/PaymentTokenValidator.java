@@ -3,6 +3,7 @@ package com.a406.ddib.payment.domain.payment.service;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -20,9 +21,10 @@ public class PaymentTokenValidator {
 
 	/**
 	 * REDIS_KEYS.md 기준
-	 * performance:{performanceId}:option:{optionId}:queueToken:{queueToken} -> userId
+	 * performance:{performanceId}:option:{optionId}:queueToken:{queueToken} -> {"userId":1,"createdAt":...}
 	 */
 	private static final String TOKEN_KEY_TEMPLATE = "performance:%d:option:%d:queueToken:%s";
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	private final ReactiveStringRedisTemplate redisTemplate;
 
@@ -69,9 +71,16 @@ public class PaymentTokenValidator {
 		}
 
 		try {
-			Long userId = Long.parseLong(value);
+			String trimmedValue = value.trim();
+			if (trimmedValue.startsWith("{")) {
+				PaymentTokenPayload payload = OBJECT_MAPPER.readValue(trimmedValue, PaymentTokenPayload.class);
+				validateTokenPayload(payload);
+				return payload;
+			}
+
+			Long userId = Long.parseLong(trimmedValue);
 			return new PaymentTokenPayload(userId);
-		} catch (NumberFormatException exception) {
+		} catch (Exception exception) {
 			log.warn("queueToken 값 파싱 실패: tokenKey={}, value={}", tokenKey, value);
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
