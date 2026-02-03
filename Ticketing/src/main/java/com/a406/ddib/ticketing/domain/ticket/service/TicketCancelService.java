@@ -7,8 +7,8 @@ import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedSwapEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
-import com.a406.ddib.ticketing.domain.ticket.outbox.TicketingOutboxEventPublisher;
-import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketEventType;
+import com.a406.ddib.ticketing.domain.ticket.outbox.TicketOutboxEventPublisher;
 import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -44,7 +44,7 @@ public class TicketCancelService {
 	private final RedisTemplate<String, String> redisTemplate;
 	private final QueueKeyManager queueKeyManager;
 	private final ObjectMapper objectMapper;
-	private final TicketingOutboxEventPublisher ticketingOutboxEventPublisher;
+	private final TicketOutboxEventPublisher ticketOutboxEventPublisher;
 	private final Clock clock;
 
 	@Transactional
@@ -203,25 +203,25 @@ public class TicketCancelService {
 
 			TicketRefundedReservationEvent reservationEvent = new TicketRefundedReservationEvent(
 				eventId,
-				TicketingEventType.TICKET_REFUNDED.code(),
+				TicketEventType.REFUNDED.code(),
 				occurredAt,
 				traceId,
 				ticket.getId()
 			);
-			ticketingOutboxEventPublisher.publishReservationTicketRefunded(
+			ticketOutboxEventPublisher.publishRefundedToReservation(
 				String.valueOf(ticket.getId()),
 				reservationEvent
 			);
 
 			TicketRefundedSwapEvent swapEvent = new TicketRefundedSwapEvent(
 				eventId,
-				TicketingEventType.TICKET_REFUNDED.code(),
+				TicketEventType.REFUNDED.code(),
 				occurredAt,
 				traceId,
 				ticket.getId(),
 				ticket.getOwnerUserId()
 			);
-			ticketingOutboxEventPublisher.publishSwapTicketRefunded(
+			ticketOutboxEventPublisher.publishRefundedToSwap(
 				String.valueOf(ticket.getId()),
 				swapEvent
 			);

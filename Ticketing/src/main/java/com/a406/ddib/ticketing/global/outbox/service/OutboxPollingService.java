@@ -4,6 +4,8 @@ import com.a406.ddib.ticketing.global.outbox.OutboxStatus;
 import com.a406.ddib.ticketing.global.outbox.config.OutboxProperties;
 import com.a406.ddib.ticketing.global.outbox.entity.Outbox;
 import com.a406.ddib.ticketing.global.outbox.repository.OutboxRepository;
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -38,6 +40,7 @@ public class OutboxPollingService {
 	private final OutboxRepository outboxRepository;
 	private final KafkaTemplate<String, String> kafkaTemplate;
 	private final MeterRegistry meterRegistry;
+	private final ObjectMapper objectMapper;
 	private final OutboxProperties properties;
 	private final Clock clock;
 	private final String instanceId;
@@ -48,6 +51,7 @@ public class OutboxPollingService {
 		OutboxRepository outboxRepository,
 		KafkaTemplate<String, String> kafkaTemplate,
 		MeterRegistry meterRegistry,
+		ObjectMapper objectMapper,
 		OutboxProperties properties,
 		PlatformTransactionManager transactionManager,
 		Clock clock
@@ -55,6 +59,7 @@ public class OutboxPollingService {
 		this.outboxRepository = outboxRepository;
 		this.kafkaTemplate = kafkaTemplate;
 		this.meterRegistry = meterRegistry;
+		this.objectMapper = objectMapper;
 		this.properties = properties;
 		this.clock = clock;
 		this.instanceId = UUID.randomUUID().toString();
@@ -143,10 +148,11 @@ public class OutboxPollingService {
 
 	private ProducerRecord<String, String> createProducerRecord(Outbox outbox) {
 		Headers headers = new RecordHeaders();
-		addHeader(headers, "eventId", outbox.getEventId());
+		EventHeaders resolved = resolveEventHeaders(outbox);
+		addHeader(headers, "eventId", resolved.eventId());
 		addHeader(headers, "eventType", outbox.getEventType().code());
-		addHeader(headers, "traceId", outbox.getTraceId());
-		addHeader(headers, "occurredAt", outbox.getCreatedAt().toString());
+		addHeader(headers, "traceId", resolved.traceId());
+		addHeader(headers, "occurredAt", resolved.occurredAt());
 
 		return new ProducerRecord<>(
 			outbox.getTopic(),
@@ -161,6 +167,45 @@ public class OutboxPollingService {
 		if (value != null) {
 			headers.add(key, value.getBytes(StandardCharsets.UTF_8));
 		}
+	}
+
+	private EventHeaders resolveEventHeaders(Outbox outbox) {
+		String eventId = null;
+		String occurredAt = null;
+		String traceId = null;
+
+		String payload = outbox.getPayload();
+		if (payload != null && !payload.isBlank()) {
+			try {
+				JsonNode node = objectMapper.readTree(payload);
+				if (node.hasNonNull("eventId")) {
+					eventId = node.get("eventId").asText();
+				}
+				if (node.hasNonNull("occurredAt")) {
+					occurredAt = node.get("occurredAt").asText();
+				}
+				if (node.hasNonNull("traceId")) {
+					traceId = node.get("traceId").asText();
+				}
+			} catch (Exception e) {
+				log.warn("Outbox payload header 파싱 실패: outboxId={}, error={}", outbox.getId(), e.getMessage());
+			}
+		}
+
+		if (eventId == null) {
+			eventId = outbox.getEventId();
+		}
+		if (traceId == null) {
+			traceId = outbox.getTraceId();
+		}
+		if (occurredAt == null && outbox.getCreatedAt() != null) {
+			occurredAt = outbox.getCreatedAt().toString();
+		}
+
+		return new EventHeaders(eventId, occurredAt, traceId);
+	}
+
+	private record EventHeaders(String eventId, String occurredAt, String traceId) {
 	}
 
 	private void handleSendFailure(Outbox outbox, Exception e) {

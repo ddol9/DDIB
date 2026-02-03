@@ -12,8 +12,8 @@ import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketHistory;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketHistoryRepository;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
-import com.a406.ddib.ticketing.domain.ticket.outbox.TicketingOutboxEventPublisher;
-import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketEventType;
+import com.a406.ddib.ticketing.domain.ticket.outbox.TicketOutboxEventPublisher;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.LockTimeoutException;
@@ -48,7 +48,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
     private final TicketHistoryRepository ticketHistoryRepository;
     private final SeatRepository seatRepository;
     private final ObjectMapper objectMapper;
-    private final TicketingOutboxEventPublisher ticketingOutboxEventPublisher;
+    private final TicketOutboxEventPublisher ticketOutboxEventPublisher;
 
     @Override
     @Transactional
@@ -197,7 +197,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             );
 
             // 이벤트를 Outbox 테이블에 저장
-            ticketingOutboxEventPublisher.publishTicketSwapped(String.valueOf(ticketA.getId()), ticketSwappedEvent);
+            ticketOutboxEventPublisher.publishSwappedToPayment(String.valueOf(ticketA.getId()), ticketSwappedEvent);
 
             // Reservation 이벤트 payload 생성
             TicketSwappedReservationEvent reservationEvent = createReservationTicketSwappedEvent(
@@ -209,7 +209,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                     ownerB
             );
 
-            ticketingOutboxEventPublisher.publishReservationTicketSwapped(
+            ticketOutboxEventPublisher.publishSwappedToReservation(
                     String.valueOf(ticketA.getId()),
                     reservationEvent
             );
@@ -265,7 +265,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
 
         return new TicketSwappedEvent(
                 eventId,
-                TicketingEventType.TICKET_SWAPPED.code(),
+                TicketEventType.SWAPPED.code(),
                 occurredAt,
                 correlationId,
                 swapId,
@@ -302,7 +302,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
         // 공연 정보와 함께 좌석 매핑 리스트(2건)를 담은 이벤트 객체 생성
         return new TicketSwappedReservationEvent(
                 eventId,
-                TicketingEventType.TICKET_SWAPPED.code(),
+                TicketEventType.SWAPPED.code(),
                 occurredAt,
                 correlationId,
                 ticketA.getPerformanceId(),
