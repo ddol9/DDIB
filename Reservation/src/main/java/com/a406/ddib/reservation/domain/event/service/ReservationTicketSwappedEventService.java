@@ -4,7 +4,7 @@ import com.a406.ddib.reservation.domain.event.dto.TicketSwappedReservationEvent;
 import com.a406.ddib.reservation.domain.event.entity.ProcessedEvent;
 import com.a406.ddib.reservation.domain.event.repository.ProcessedEventRepository;
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
-import com.a406.ddib.reservation.domain.reservation.entity.ReservationStatus;
+import com.a406.ddib.reservation.domain.reservation.enums.ReservationStatus;
 import com.a406.ddib.reservation.domain.reservation.repository.ReservationRepository;
 import jakarta.persistence.EntityExistsException;
 import java.util.List;

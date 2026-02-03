@@ -1,5 +1,6 @@
 package com.a406.ddib.reservation.domain.reservation.entity;
 
+import com.a406.ddib.reservation.domain.reservation.enums.ReservationStatus;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Builder;

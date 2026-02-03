@@ -1,7 +1,7 @@
 package com.a406.ddib.reservation.domain.reservation.dto;
 
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
-import com.a406.ddib.reservation.domain.reservation.entity.ReservationStatus;
+import com.a406.ddib.reservation.domain.reservation.enums.ReservationStatus;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -32,6 +32,13 @@ public class MyTicketDetailResponse {
 
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
+    
+    // QR Token (Not persisted in DB)
+    private String qrToken;
+
+    public void setQrToken(String qrToken) {
+        this.qrToken = qrToken;
+    }
 
     public static MyTicketDetailResponse from(Reservation reservation) {
         return new MyTicketDetailResponse(
@@ -46,7 +53,8 @@ public class MyTicketDetailResponse {
                 reservation.getSeatType(),
                 reservation.getPrice(),
                 reservation.getCreatedAt(),
-                reservation.getUpdatedAt()
+                reservation.getUpdatedAt(),
+                null // qrToken is generated in Controller
         );
     }
 }
