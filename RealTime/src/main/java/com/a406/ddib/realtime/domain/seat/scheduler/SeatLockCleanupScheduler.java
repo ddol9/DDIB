@@ -92,7 +92,8 @@ public class SeatLockCleanupScheduler {
 
     /**
      * occupied:seats 키 처리
-     * - holder의 queueToken이 만료된 좌석을 정리
+     * 1단계: Lua로 유령 좌석(lock 키 없는데 occupied에 남은) 원자적 정리
+     * 2단계: queueToken 만료된 사용자의 좌석 정리
      * @return 정리된 좌석 수
      */
     private int processOccupiedKey(String occupiedKey) {
@@ -106,12 +107,16 @@ public class SeatLockCleanupScheduler {
             Long performanceId = Long.parseLong(parts[1]);
             Long optionId = Long.parseLong(parts[3]);
 
+            // 1단계: Lua 원자적 정합성 체크 - lock 키 없는 유령 좌석 제거
+            Set<Long> cleanedOrphans = seatStore.cleanupOrphanedOccupiedSeats(performanceId, optionId);
+
+            // 2단계: queueToken 만료된 사용자의 좌석 정리
             Set<Long> occupiedSeats = seatStore.getOccupiedSeats(performanceId, optionId);
-            if (occupiedSeats.isEmpty()) {
+            if (occupiedSeats.isEmpty() && cleanedOrphans.isEmpty()) {
                 return 0;
             }
 
-            List<Long> orphanSeats = new ArrayList<>();
+            List<Long> expiredSeats = new ArrayList<>();
 
             for (Long seatId : occupiedSeats) {
                 // 판매 완료된 좌석은 스킵
@@ -122,8 +127,7 @@ public class SeatLockCleanupScheduler {
                 // holder(userId) 확인
                 var holderOpt = seatStore.getSeatLockHolder(performanceId, optionId, seatId);
                 if (holderOpt.isEmpty()) {
-                    // lock 키가 없는 경우 (이론적으로 발생하지 않아야 함)
-                    orphanSeats.add(seatId);
+                    // 1단계에서 정리했는데도 남아있으면 (경합 상태) 다음 주기에서 처리
                     continue;
                 }
 
@@ -132,28 +136,33 @@ public class SeatLockCleanupScheduler {
                 long ttl = seatStore.getQueueTokenTtl(holderId, performanceId, optionId);
                 if (ttl <= 0) {
                     // queueToken 만료 → 좌석 정리 대상
-                    orphanSeats.add(seatId);
+                    expiredSeats.add(seatId);
                     // lock 키도 삭제
                     seatStore.forceReleaseSeat(performanceId, optionId, seatId);
                 }
             }
 
-            if (!orphanSeats.isEmpty()) {
+            if (!expiredSeats.isEmpty()) {
                 // occupied에서 제거
-                seatStore.removeOccupiedSeats(performanceId, optionId, orphanSeats);
+                seatStore.removeOccupiedSeats(performanceId, optionId, expiredSeats);
+            }
 
-                // 만료 이벤트 브로드캐스트 (분산 환경 지원)
+            // 정리된 모든 좌석 브로드캐스트 (유령 + 만료)
+            List<Long> allCleaned = new ArrayList<>(cleanedOrphans);
+            allCleaned.addAll(expiredSeats);
+
+            if (!allCleaned.isEmpty()) {
                 String timestamp = TimeUtils.nowIsoString();
-                SeatExpiredMessage message = SeatExpiredMessage.of(orphanSeats, timestamp);
+                SeatExpiredMessage message = SeatExpiredMessage.of(allCleaned, timestamp);
                 redisEventPublisher.publishToRoom(
                         SeatBroadcastEvent.EventType.SEAT_EXPIRED,
                         performanceId, optionId, message);
 
-                log.debug("Cleanup scheduler cleaned orphan seats: performanceId={}, optionId={}, seats={}",
-                        performanceId, optionId, orphanSeats);
+                log.info("Cleanup scheduler: performanceId={}, optionId={}, orphans={}, expired={}",
+                        performanceId, optionId, cleanedOrphans, expiredSeats);
             }
 
-            return orphanSeats.size();
+            return allCleaned.size();
 
         } catch (NumberFormatException e) {
             log.warn("Failed to parse occupied key: {}", occupiedKey);
