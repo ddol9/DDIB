@@ -15,6 +15,7 @@ public final class QueueKeyManager {
     private static final String WAITING_QUEUE_PATTERN = "queue:waiting:performance:*:option:*";
     private static final String OPTION_PART = ":option:";
     private static final String QUEUE_TOKEN_PART = ":queueToken";
+    private static final String INITIAL_RANK_PART = ":initialRank";
     private static final String QUEUE_TOKEN_PATTERN_SUFFIX = ":queueToken:*";
 
     private QueueKeyManager() {
@@ -58,6 +59,14 @@ public final class QueueKeyManager {
      */
     public static String getUserTokenKey(Long userId, Long performanceId, Long optionId) {
         return USER_TOKEN_PREFIX + userId + ":" + ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId + QUEUE_TOKEN_PART;
+    }
+
+    /**
+     * 사용자별 최초 진입 순서를 저장하는 키를 생성합니다. (Value)
+     * "user:{userId}:performance:{performanceId}:option:{optionId}:initialRank"
+     */
+    public static String getInitialRankKey(Long userId, Long performanceId, Long optionId) {
+        return USER_TOKEN_PREFIX + userId + ":" + ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId + INITIAL_RANK_PART;
     }
 
     /**

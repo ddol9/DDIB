@@ -36,6 +36,11 @@ public class QueueRepository {
         return reactiveRedisTemplate.opsForZSet().rank(key, value);
     }
 
+    // 대기열 전체 인원 수 조회
+    public Mono<Long> countWaitQueue(String key) {
+        return reactiveRedisTemplate.opsForZSet().size(key);
+    }
+
     // ZSet에서 최소값 범위 꺼내기 (제거 및 반환)
     public Flux<ZSetOperations.TypedTuple<String>> popMin(String key, long count) {
         return reactiveRedisTemplate.opsForZSet().popMin(key, count);
@@ -78,6 +83,26 @@ public class QueueRepository {
     public Mono<String> getUserQueueToken(Long userId, Long performanceId, Long optionId) {
         String key = QueueKeyManager.getUserTokenKey(userId, performanceId, optionId);
         return reactiveRedisTemplate.opsForValue().get(key);
+    }
+
+    // 최초 진입 순서 저장
+    public Mono<Boolean> saveInitialRank(Long userId, Long performanceId, Long optionId, Long rank) {
+        String key = QueueKeyManager.getInitialRankKey(userId, performanceId, optionId);
+        // 대기열에 있는 동안만 유지되면 되므로 넉넉하게 하루 정도 TTL 설정
+        return reactiveRedisTemplate.opsForValue().set(key, String.valueOf(rank), Duration.ofDays(1));
+    }
+
+    // 최초 진입 순서 조회
+    public Mono<Long> getInitialRank(Long userId, Long performanceId, Long optionId) {
+        String key = QueueKeyManager.getInitialRankKey(userId, performanceId, optionId);
+        return reactiveRedisTemplate.opsForValue().get(key)
+                .map(Long::parseLong);
+    }
+
+    // 최초 진입 순서 삭제
+    public Mono<Boolean> deleteInitialRank(Long userId, Long performanceId, Long optionId) {
+        String key = QueueKeyManager.getInitialRankKey(userId, performanceId, optionId);
+        return reactiveRedisTemplate.opsForValue().delete(key);
     }
 
     // 대기열 키 스캔 (스케줄러용)

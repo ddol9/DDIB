@@ -45,7 +45,15 @@ public class QueueService {
         }
         String key = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
         long score = System.currentTimeMillis();
-        return queueRepository.registerWaitQueue(key, String.valueOf(userId), score);
+        return queueRepository.registerWaitQueue(key, String.valueOf(userId), score)
+                .flatMap(success -> {
+                    if (Boolean.TRUE.equals(success)) {
+                        return queueRepository.getRank(key, String.valueOf(userId))
+                                .flatMap(rank -> queueRepository.saveInitialRank(userId, performanceId, optionId, rank + 1))
+                                .thenReturn(true);
+                    }
+                    return Mono.just(false);
+                });
     }
 
     /**
@@ -85,10 +93,12 @@ public class QueueService {
                 .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거 로직 (필요 시 유지)
                     log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
                     queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                    queueRepository.deleteInitialRank(userId, performanceId, optionId).subscribe();
                 })
                 .doOnError(e -> {
                     log.error("SSE Error for User {}: {}", userId, e.getMessage());
                     queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                    queueRepository.deleteInitialRank(userId, performanceId, optionId).subscribe();
                 })
                 .onErrorResume(e -> Flux.empty());
     }
@@ -112,10 +122,18 @@ public class QueueService {
                         .build())
                 .switchIfEmpty(
                         queueRepository.getRank(waitingKey, String.valueOf(userId))
-                                .map(rank -> QueueStatusResponse.builder()
-                                        .rank(rank + 1)
-                                        .status(QueueRequestStatus.WAITING)
-                                        .build())
+                                .flatMap(rank -> {
+                                    long currentRank = rank + 1;
+                                    return Mono.zip(
+                                            queueRepository.countWaitQueue(waitingKey),
+                                            queueRepository.getInitialRank(userId, performanceId, optionId).defaultIfEmpty(currentRank)
+                                    ).map(tuple -> QueueStatusResponse.builder()
+                                            .rank(currentRank)
+                                            .totalWaiting(tuple.getT1())
+                                            .initialOrder(tuple.getT2())
+                                            .status(QueueRequestStatus.WAITING)
+                                            .build());
+                                })
                                 .switchIfEmpty(Mono.just(QueueStatusResponse.builder()
                                         .rank(-1L)
                                         .status(QueueRequestStatus.REJECT)
