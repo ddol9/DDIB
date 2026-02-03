@@ -86,4 +86,8 @@ public class Ticket extends BaseTimeEntity {
     public void updatePaymentId(Long paymentId) {
         this.paymentId = paymentId;
     }
+
+    public void cancel() {
+        this.status = TicketStatus.CANCELLED;
+    }
 }
