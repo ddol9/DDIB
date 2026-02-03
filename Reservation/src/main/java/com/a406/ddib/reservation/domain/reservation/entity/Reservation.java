@@ -42,6 +42,15 @@ public class Reservation {
     private Long performanceOptionId;
 
     @Column(nullable = false)
+    private String performanceTitle;
+
+    @Column(nullable = false)
+    private String performanceImg;
+
+    @Column(nullable = false)
+    private String venueName;
+
+    @Column(nullable = false)
     private Long ownerUserId;
 
     @Column(nullable = false)
@@ -87,7 +96,8 @@ public class Reservation {
 
     @Builder(access = AccessLevel.PRIVATE)
     private Reservation(Long reservationId, String reservationNo, Long ticketId, Long seatId, Long performanceId,
-                        Long performanceOptionId, Long ownerUserId,
+                        Long performanceOptionId, String performanceTitle, String performanceImg, String venueName,
+                        Long ownerUserId,
                         LocalDateTime performanceStartAt, LocalDateTime performanceEndAt,
                         ReservationStatus reservationStatus, String seatLabel, String seatType,
                         Integer seatNumber, Integer price) {
@@ -97,6 +107,9 @@ public class Reservation {
         this.seatId = seatId;
         this.performanceId = performanceId;
         this.performanceOptionId = performanceOptionId;
+        this.performanceTitle = performanceTitle;
+        this.performanceImg = performanceImg;
+        this.venueName = venueName;
         this.ownerUserId = ownerUserId;
         this.performanceStartAt = performanceStartAt;
         this.performanceEndAt = performanceEndAt;
@@ -108,7 +121,8 @@ public class Reservation {
     }
 
     public static Reservation create(String reservationNo, Long ticketId, Long performanceId,
-                                      Long performanceOptionId, Long ownerUserId,
+                                      Long performanceOptionId, String performanceTitle, String performanceImg,
+                                      String venueName, Long ownerUserId,
                                       LocalDateTime performanceStartAt, LocalDateTime performanceEndAt,
                                       Long seatId, String seatLabel, String seatType,
                                       Integer seatNumber, Integer price) {
@@ -119,6 +133,9 @@ public class Reservation {
                 .seatId(seatId)
                 .performanceId(performanceId)
                 .performanceOptionId(performanceOptionId)
+                .performanceTitle(performanceTitle)
+                .performanceImg(performanceImg)
+                .venueName(venueName)
                 .ownerUserId(ownerUserId)
                 .performanceStartAt(performanceStartAt)
                 .performanceEndAt(performanceEndAt)
