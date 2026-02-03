@@ -66,7 +66,6 @@ deploy-auth:
       --from-literal=AUTH_DB_USERNAME="$AUTH_DB_USERNAME" \
       --from-literal=AUTH_DB_PASSWORD="$AUTH_DB_PASSWORD" \
       --from-literal=AUTH_REDIS_HOST="$AUTH_REDIS_HOST" \
-      --from-literal=AUTH_REDIS_PORT="$AUTH_REDIS_PORT" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
     sudo kubectl create secret docker-registry regcred \
       -n auth \
@@ -190,7 +189,6 @@ deploy-payment:
       --from-literal=PAYMENT_DB_USERNAME="$PAYMENT_DB_USERNAME" \
       --from-literal=PAYMENT_DB_PASSWORD="$PAYMENT_DB_PASSWORD" \
       --from-literal=PAYMENT_REDIS_HOST="$PAYMENT_REDIS_HOST" \
-      --from-literal=PAYMENT_REDIS_PORT="$PAYMENT_REDIS_PORT" \
       --from-literal=PAYMENT_KAFKA_BOOTSTRAP_SERVERS="$PAYMENT_KAFKA_BOOTSTRAP_SERVERS" \
       --from-literal=TOSS_SECRET_KEY="$TOSS_SECRET_KEY" \
       --from-literal=VITE_TOSS_CLIENT_KEY="$VITE_TOSS_CLIENT_KEY" \
@@ -311,7 +309,6 @@ deploy-swap:
       --from-literal=SWAP_DB_USERNAME="$SWAP_DB_USERNAME" \
       --from-literal=SWAP_DB_PASSWORD="$SWAP_DB_PASSWORD" \
       --from-literal=SWAP_REDIS_HOST="$SWAP_REDIS_HOST" \
-      --from-literal=SWAP_REDIS_PORT="$SWAP_REDIS_PORT" \
       --from-literal=SWAP_KAFKA_BOOTSTRAP_SERVERS="$SWAP_KAFKA_BOOTSTRAP_SERVERS" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
@@ -435,7 +432,6 @@ deploy-reservation:
       --from-literal=RESERVATION_DB_USERNAME="$RESERVATION_DB_USERNAME" \
       --from-literal=RESERVATION_DB_PASSWORD="$RESERVATION_DB_PASSWORD" \
       --from-literal=RESERVATION_REDIS_HOST="$RESERVATION_REDIS_HOST" \
-      --from-literal=RESERVATION_REDIS_PORT="$RESERVATION_REDIS_PORT" \
       --from-literal=RESERVATION_KAFKA_BOOTSTRAP_SERVERS="$RESERVATION_KAFKA_BOOTSTRAP_SERVERS" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
