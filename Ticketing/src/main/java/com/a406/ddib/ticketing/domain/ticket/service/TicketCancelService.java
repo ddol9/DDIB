@@ -2,20 +2,28 @@ package com.a406.ddib.ticketing.domain.ticket.service;
 
 import com.a406.ddib.ticketing.domain.payment.dto.PaymentCanceledEvent;
 import com.a406.ddib.ticketing.domain.payment.dto.SeatReleasedEvent;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedReservationEvent;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedSwapEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
+import com.a406.ddib.ticketing.domain.ticket.outbox.TicketingOutboxEventPublisher;
+import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
 import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.time.Clock;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.time.ZoneId;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -29,11 +37,15 @@ public class TicketCancelService {
 
 	private static final String SEAT_BROADCAST_CHANNEL = "seat:broadcast";
 	private static final String SEAT_RELEASED = "SEAT_RELEASED";
+	private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+	private static final DateTimeFormatter ISO_OFFSET_FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
 	private final TicketRepository ticketRepository;
 	private final RedisTemplate<String, String> redisTemplate;
 	private final QueueKeyManager queueKeyManager;
 	private final ObjectMapper objectMapper;
+	private final TicketingOutboxEventPublisher ticketingOutboxEventPublisher;
+	private final Clock clock;
 
 	@Transactional
 	public void cancelTickets(PaymentCanceledEvent event) {
@@ -44,7 +56,7 @@ public class TicketCancelService {
 		List<Ticket> tickets = event.getPaymentId() != null
 			? ticketRepository.findAllByPaymentId(event.getPaymentId())
 			: List.of();
-		List<Long> canceledTicketIds = new ArrayList<>();
+		List<Ticket> canceledTickets = new ArrayList<>();
 		List<Long> releasedSeatIds = new ArrayList<>();
 
 		for (Ticket ticket : tickets) {
@@ -56,15 +68,16 @@ public class TicketCancelService {
 				continue;
 			}
 			ticket.cancel();
-			canceledTicketIds.add(ticket.getId());
+			canceledTickets.add(ticket);
 			releasedSeatIds.add(ticket.getSeatId());
 		}
 
 		releaseSeatRedis(event, tickets, releasedSeatIds);
+		publishRefundedEvents(event, canceledTickets);
 
 		if (tickets.isEmpty()) {
 			log.warn("paymentId로 티켓을 찾을 수 없습니다. paymentId={}", event.getPaymentId());
-		} else if (canceledTicketIds.isEmpty()) {
+		} else if (canceledTickets.isEmpty()) {
 			log.warn("취소 대상 티켓이 없습니다. paymentId={}", event.getPaymentId());
 		}
 	}
@@ -176,6 +189,47 @@ public class TicketCancelService {
 		} catch (JsonProcessingException ex) {
 			log.error("SeatReleasedEvent 직렬화 실패", ex);
 		}
+	}
+
+	private void publishRefundedEvents(PaymentCanceledEvent event, List<Ticket> canceledTickets) {
+		if (canceledTickets.isEmpty()) {
+			return;
+		}
+		String traceId = event.getTraceId();
+		String occurredAt = nowKst();
+
+		for (Ticket ticket : canceledTickets) {
+			String eventId = UUID.randomUUID().toString();
+
+			TicketRefundedReservationEvent reservationEvent = new TicketRefundedReservationEvent(
+				eventId,
+				TicketingEventType.TICKET_REFUNDED.code(),
+				occurredAt,
+				traceId,
+				ticket.getId()
+			);
+			ticketingOutboxEventPublisher.publishReservationTicketRefunded(
+				String.valueOf(ticket.getId()),
+				reservationEvent
+			);
+
+			TicketRefundedSwapEvent swapEvent = new TicketRefundedSwapEvent(
+				eventId,
+				TicketingEventType.TICKET_REFUNDED.code(),
+				occurredAt,
+				traceId,
+				ticket.getId(),
+				ticket.getOwnerUserId()
+			);
+			ticketingOutboxEventPublisher.publishSwapTicketRefunded(
+				String.valueOf(ticket.getId()),
+				swapEvent
+			);
+		}
+	}
+
+	private String nowKst() {
+		return ZonedDateTime.now(clock.withZone(KST)).format(ISO_OFFSET_FORMATTER);
 	}
 
 	private record SeatGroupKey(Long performanceId, Long optionId) {

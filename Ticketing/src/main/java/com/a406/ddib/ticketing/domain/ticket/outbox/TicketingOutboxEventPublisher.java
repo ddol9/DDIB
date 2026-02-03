@@ -1,5 +1,7 @@
 package com.a406.ddib.ticketing.domain.ticket.outbox;
 
+import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedReservationEvent;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedSwapEvent;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedEvent;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedReservationEvent;
 import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
@@ -43,6 +45,24 @@ public class TicketingOutboxEventPublisher extends AbstractOutboxEventPublisher 
             aggregateId,
             event,
             topicConfig.getReservationTicketSwappedTopic()
+        );
+    }
+
+    public void publishReservationTicketRefunded(String aggregateId, TicketRefundedReservationEvent event) {
+        saveOutbox(
+            TicketingEventType.TICKET_REFUNDED,
+            aggregateId,
+            event,
+            topicConfig.getReservationTicketRefundedTopic()
+        );
+    }
+
+    public void publishSwapTicketRefunded(String aggregateId, TicketRefundedSwapEvent event) {
+        saveOutbox(
+            TicketingEventType.TICKET_REFUNDED,
+            aggregateId,
+            event,
+            topicConfig.getSwapTicketRefundedTopic()
         );
     }
 }

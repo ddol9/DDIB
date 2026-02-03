@@ -16,4 +16,12 @@ public class TicketingTopicConfig {
     // Reservation 이벤트
     @Value("${ticketing.events.reservation-ticket-swapped-topic:reservation.ticket-swapped}")
     private String reservationTicketSwappedTopic;
+
+    // Reservation 환불 이벤트
+    @Value("${ticketing.events.reservation-ticket-refunded-topic:reservation.ticket-refunded}")
+    private String reservationTicketRefundedTopic;
+
+    // Swap 환불 이벤트
+    @Value("${ticketing.events.swap-ticket-refunded-topic:swap.ticket-refunded}")
+    private String swapTicketRefundedTopic;
 }

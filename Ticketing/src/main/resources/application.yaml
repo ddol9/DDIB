@@ -53,6 +53,8 @@ ticketing:
   events:
     ticket-swapped-topic: ${TICKETING_TICKET_SWAPPED_TOPIC:ticket.swapped}
     reservation-ticket-swapped-topic: ${TICKETING_RESERVATION_TICKET_SWAPPED_TOPIC:reservation.ticket-swapped}
+    reservation-ticket-refunded-topic: ${TICKETING_RESERVATION_TICKET_REFUNDED_TOPIC:reservation.ticket-refunded}
+    swap-ticket-refunded-topic: ${TICKETING_SWAP_TICKET_REFUNDED_TOPIC:swap.ticket-refunded}
     ticket-swapped-group: ${TICKETING_TICKET_SWAPPED_GROUP:ticketing}
     payment-succeeded-topic: ${TICKETING_PAYMENT_SUCCEEDED_TOPIC:payment.succeeded}
     payment-succeeded-group: ${TICKETING_PAYMENT_SUCCEEDED_GROUP:ticketing}
