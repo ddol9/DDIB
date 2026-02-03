@@ -45,6 +45,7 @@ public class AuthController implements AuthApiDocs {
     }
 
     @Override
+    @PostMapping("/refresh")
     public TokenResponse refresh(@Validated @RequestBody TokenRefreshRequest request) {
         return authService.refresh(request.refreshToken());
     }
