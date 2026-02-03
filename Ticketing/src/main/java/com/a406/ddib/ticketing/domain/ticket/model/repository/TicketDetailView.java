@@ -29,6 +29,8 @@ public interface TicketDetailView {
 
     String getPerformanceTitle();
 
+    String getPerformanceImg();
+
     LocalDate getPerformanceStartDate();
 
     LocalDate getPerformanceEndDate();
