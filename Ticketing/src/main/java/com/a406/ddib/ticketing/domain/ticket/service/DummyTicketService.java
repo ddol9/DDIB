@@ -18,6 +18,7 @@ import com.a406.ddib.ticketing.global.exception.CommonErrorCode;
 import com.a406.ddib.ticketing.global.exception.CustomException;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Optional;
 import lombok.RequiredArgsConstructor;
@@ -31,6 +32,11 @@ public class DummyTicketService {
 
 	private static final Long DEFAULT_USER_ID = 1L;
 	private static final int DEFAULT_COUNT = 1;
+	private static final EnumSet<TicketStatus> ACTIVE_STATUSES = EnumSet.of(
+		TicketStatus.ISSUED,
+		TicketStatus.USED,
+		TicketStatus.EXPIRED
+	);
 
 	private final PerformanceRepository performanceRepository;
 	private final PerformanceOptionRepository performanceOptionRepository;
@@ -63,7 +69,11 @@ public class DummyTicketService {
 			if (ticketIds.size() >= count) {
 				break;
 			}
-			if (ticketRepository.existsByPerformanceIdAndSeatId(performance.getId(), seat.getId())) {
+			if (ticketRepository.existsByPerformanceIdAndSeatIdAndStatusIn(
+				performance.getId(),
+				seat.getId(),
+				ACTIVE_STATUSES
+			)) {
 				continue;
 			}
 			Optional<SeatTypePrice> seatTypePrice = seatTypePriceRepository
