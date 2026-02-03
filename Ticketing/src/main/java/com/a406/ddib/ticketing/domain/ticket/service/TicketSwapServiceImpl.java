@@ -18,9 +18,10 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.LockTimeoutException;
 import jakarta.persistence.PessimisticLockException;
-import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.time.ZonedDateTime;
+import java.time.format.DateTimeFormatter;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -39,6 +40,9 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 // 두 장의 티켓을 동시에 잠그고, 검증한 뒤, 주인을 맞바꾸는 원자적 작업
 public class TicketSwapServiceImpl implements TicketSwapService {
+
+    private static final ZoneId KST = ZoneId.of("Asia/Seoul");
+    private static final DateTimeFormatter ISO_OFFSET_FORMATTER = DateTimeFormatter.ISO_OFFSET_DATE_TIME;
 
     private final TicketRepository ticketRepository;
     private final TicketHistoryRepository ticketHistoryRepository;
@@ -153,7 +157,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             );
 
             // TicketHistory 엔티티 생성 및 저장
-            LocalDateTime swappedAt = LocalDateTime.now();
+            LocalDateTime swappedAt = LocalDateTime.now(KST);
             TicketHistory historyA = TicketHistory.createSwap(
                     request.getCorrelationId(),
                     ticketA.getId(),
@@ -247,9 +251,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
         }
 
         // LocalDateTime을 ISO-8601 형식의 문자열로 변환하여 Paylaod 시간 규격 통일
-        String occurredAt = swappedAt != null
-                ? swappedAt.atZone(ZoneId.systemDefault()).toInstant().toString()
-                : Instant.now().toString();
+        String occurredAt = formatKst(swappedAt);
 
         // Payment 서비스가 처리할 수 있도록 소유권 이동(From -> To) 정보를 매핑
         TicketSwappedEvent.Mapping mapping = new TicketSwappedEvent.Mapping(
@@ -281,9 +283,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                                                                               Long beforeOwnerB) {
         String eventId = UUID.randomUUID().toString();
 
-        String occurredAt = swappedAt != null
-                ? swappedAt.atZone(ZoneId.systemDefault()).toInstant().toString()
-                : Instant.now().toString();
+        String occurredAt = formatKst(swappedAt);
 
         // 교환된 두 좌석(A, B)의 소유자 변경 정보를 각각 매핑
         TicketSwappedReservationEvent.Mapping mappingA = new TicketSwappedReservationEvent.Mapping(
@@ -313,6 +313,13 @@ public class TicketSwapServiceImpl implements TicketSwapService {
 
     private void logSwapStarted(TicketSwapRequest request) {
         logSwapResult(request, "STARTED", null, null);
+    }
+
+    private String formatKst(LocalDateTime dateTime) {
+        if (dateTime == null) {
+            return ZonedDateTime.now(KST).format(ISO_OFFSET_FORMATTER);
+        }
+        return dateTime.atZone(KST).format(ISO_OFFSET_FORMATTER);
     }
 
     // 실패 응답 생성 및 로깅 헬퍼

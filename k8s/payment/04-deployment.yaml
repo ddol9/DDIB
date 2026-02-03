@@ -63,6 +63,11 @@ spec:
                 secretKeyRef:
                   name: payment-secret
                   key: TOSS_SECRET_KEY
+            - name: VITE_TOSS_CLIENT_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: payment-secret
+                  key: VITE_TOSS_CLIENT_KEY
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

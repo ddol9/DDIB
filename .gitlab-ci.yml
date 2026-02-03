@@ -191,6 +191,7 @@ deploy-payment:
       --from-literal=PAYMENT_REDIS_PORT="$PAYMENT_REDIS_PORT" \
       --from-literal=PAYMENT_KAFKA_BOOTSTRAP_SERVERS="$PAYMENT_KAFKA_BOOTSTRAP_SERVERS" \
       --from-literal=TOSS_SECRET_KEY="$TOSS_SECRET_KEY" \
+      --from-literal=VITE_TOSS_CLIENT_KEY="$VITE_TOSS_CLIENT_KEY" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
     sudo kubectl create secret docker-registry regcred \

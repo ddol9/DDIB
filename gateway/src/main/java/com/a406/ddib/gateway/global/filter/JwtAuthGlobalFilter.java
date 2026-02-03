@@ -49,6 +49,10 @@ public class JwtAuthGlobalFilter implements GlobalFilter {
             "/api/users/v3/api-docs",
             "/api/payments/v3/api-docs",
             "/api/swap/v3/api-docs",
+            "/api/queue/v3/api-docs",
+            "/api/ticketing/v3/api-docs",
+            "/api/reservations/v3/api-docs",
+            "/api/realtime/v3/api-docs",
 
             // ===== Actuator =====
             "/actuator/**",
