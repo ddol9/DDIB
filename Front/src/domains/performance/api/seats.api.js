@@ -150,7 +150,6 @@ export const createSeatWebSocket = ({
     goingToPayment: () => {
       return new Promise((resolve) => {
         if (!stompClient?.connected) {
-          console.log('[Seats] goingToPayment - not connected, resolving immediately');
           resolve();
           return;
         }
@@ -159,11 +158,9 @@ export const createSeatWebSocket = ({
           destination: '/app/seats/going-to-payment',
           body: '',
         });
-        console.log('[Seats] goingToPayment - message sent, waiting for server processing');
 
         // 서버가 메시지를 처리할 시간을 줌 (300ms)
         setTimeout(() => {
-          console.log('[Seats] goingToPayment - done');
           resolve();
         }, 300);
       });

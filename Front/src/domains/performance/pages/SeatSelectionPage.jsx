@@ -151,7 +151,6 @@ export function SeatSelectionPage() {
         // cleanup 중 에러는 무시 (StrictMode 대응)
       },
       onInitialState: ({ occupiedSeats: occupied, soldSeats: sold, myLockedSeats: myLocked, expiresAt: expires }) => {
-        console.log('[Seats] Initial state - occupied:', occupied, 'sold:', sold, 'myLocked:', myLocked);
         setOccupiedSeats(new Set(occupied || []));
         setSoldSeats(new Set(sold || []));
         setMyLockedSeats(new Set(myLocked || []));
@@ -304,11 +303,8 @@ export function SeatSelectionPage() {
     const seat = getSeatWithStatus(seatId);
     if (!seat) return;
 
-    console.log('[Seats] Click seat:', seatId, 'status:', seat.status, 'occupiedSeats:', [...occupiedSeats]);
-
     // Cannot select sold or occupied seats
     if (seat.status === 'sold' || seat.status === 'occupied') {
-      console.log('[Seats] Seat is unavailable, ignoring click');
       return;
     }
 

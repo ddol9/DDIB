@@ -31,19 +31,17 @@ public class SeatLockService {
 
         for (Long seatId : seatIds) {
             // Lua 스크립트가 sold 체크 + lock + occupied 추가를 원자적으로 처리
+            // 좌석 lock은 TTL 없음 - queueToken 만료 이벤트로 해제
             if (seatStore.lockSeat(performanceId, optionId, seatId, userId)) {
                 lockedSeats.add(seatId);
-                log.info("Seat locked: userId={}, performanceId={}, optionId={}, seatId={}",
-                        userId, performanceId, optionId, seatId);
             } else {
                 failedSeats.add(seatId);
-                log.info("Seat lock failed: performanceId={}, optionId={}, seatId={}",
-                        performanceId, optionId, seatId);
             }
         }
 
-        // queueToken TTL 기반으로 expiresAt 계산
-        long expiresAt = calculateExpiresAt(userId, performanceId, optionId);
+        // expiresAt 계산 (queueToken TTL 기반)
+        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
+        long expiresAt = ttl > 0 ? TimeUtils.nowEpochSeconds() + ttl : TimeUtils.nowEpochSeconds();
 
         return SeatLockResult.builder()
                 .performanceId(performanceId)
@@ -52,20 +50,6 @@ public class SeatLockService {
                 .failedSeats(failedSeats)
                 .expiresAt(expiresAt)
                 .build();
-    }
-
-    /**
-     * queueToken TTL 기반으로 expiresAt 계산
-     */
-    private long calculateExpiresAt(Long userId, Long performanceId, Long optionId) {
-        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
-        if (ttl > 0) {
-            return TimeUtils.nowEpochSeconds() + ttl;
-        }
-        // 토큰이 없거나 만료된 경우 (이론적으로 발생하지 않아야 함)
-        log.warn("QueueToken not found for expiresAt calculation: userId={}, performanceId={}, optionId={}",
-                userId, performanceId, optionId);
-        return TimeUtils.nowEpochSeconds();
     }
 
     /**
@@ -86,15 +70,10 @@ public class SeatLockService {
 
             if (released) {
                 releasedSeats.add(seatId);
-                log.info("Seat released: userId={}, performanceId={}, optionId={}, seatId={}",
-                        userId, performanceId, optionId, seatId);
             } else {
                 // lock이 이미 만료된 경우에도 성공으로 처리
-                // (프론트에서 "내 좌석"으로 보이지만 실제로는 만료된 경우)
                 if (!seatStore.isSeatLocked(performanceId, optionId, seatId)) {
                     releasedSeats.add(seatId);
-                    log.info("Seat already expired: userId={}, performanceId={}, optionId={}, seatId={}",
-                            userId, performanceId, optionId, seatId);
                 }
             }
         }

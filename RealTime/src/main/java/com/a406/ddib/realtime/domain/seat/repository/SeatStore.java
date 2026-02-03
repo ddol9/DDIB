@@ -38,6 +38,9 @@ public interface SeatStore {
 
     // ==================== Seat Lock Operations ====================
 
+    /**
+     * 좌석 Lock (TTL 없음 - queueToken 만료 이벤트로 해제)
+     */
     boolean lockSeat(Long performanceId, Long optionId, Long seatId, Long userId);
 
     boolean releaseSeat(Long performanceId, Long optionId, Long seatId, Long userId);
@@ -47,12 +50,6 @@ public interface SeatStore {
     Optional<Long> getSeatLockHolder(Long performanceId, Long optionId, Long seatId);
 
     boolean isSeatLocked(Long performanceId, Long optionId, Long seatId);
-
-    /**
-     * 좌석 Lock TTL 연장 (결제 페이지 이동 시 사용)
-     * @return 연장된 좌석 수
-     */
-    int extendSeatLockTtl(Long performanceId, Long optionId, Long seatId, Long userId, long ttlSeconds);
 
     // ==================== Occupied Seats Operations ====================
 

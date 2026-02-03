@@ -21,10 +21,12 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * 만료된 Lock을 정리하는 백업 스케줄러
- * - Redis Keyspace Notification이 실패한 경우 대비
- * - 서버 재시작 시 기존에 만료된 Lock 정리
+ * 고아(orphan) 좌석을 정리하는 백업 스케줄러
+ * - queueToken 만료 이벤트가 누락된 경우 대비
+ * - 서버 재시작 시 기존에 정리되지 않은 좌석 정리
  * - SCAN 명령어로 블로킹 방지
+ *
+ * 정리 대상: holder(userId)의 queueToken이 만료된 좌석
  */
 @Slf4j
 @Component
@@ -39,13 +41,13 @@ public class SeatLockCleanupScheduler {
     private static final String OCCUPIED_SEATS_SCAN_PATTERN = "performance:*:option:*:occupied:seats";
 
     /**
-     * Lock이 만료된 좌석을 occupied:seats Set에서 제거
-     * 30초마다 실행 (Listener 백업용)
+     * queueToken이 만료된 사용자의 좌석을 정리
+     * 30초마다 실행 (queueToken 만료 이벤트 누락 대비)
      * @SchedulerLock으로 분산 환경에서 중복 실행 방지
      */
     @Scheduled(fixedDelay = 30000, initialDelay = 5000)
     @SchedulerLock(name = "seatLockCleanup", lockAtMostFor = "25s", lockAtLeastFor = "10s")
-    public void cleanupExpiredLocks() {
+    public void cleanupOrphanSeats() {
         try {
             // SCAN으로 occupied:seats 키 찾기 (KEYS 대신 - 블로킹 방지)
             Set<String> occupiedKeys = scanKeys(OCCUPIED_SEATS_SCAN_PATTERN);
@@ -90,10 +92,10 @@ public class SeatLockCleanupScheduler {
 
     /**
      * occupied:seats 키 처리
+     * - holder의 queueToken이 만료된 좌석을 정리
      * @return 정리된 좌석 수
      */
     private int processOccupiedKey(String occupiedKey) {
-        // SeatRedisKey로 키 파싱
         // 형식: performance:{id}:option:{id}:occupied:seats
         String[] parts = occupiedKey.split(":");
         if (parts.length != 6) {
@@ -109,33 +111,49 @@ public class SeatLockCleanupScheduler {
                 return 0;
             }
 
-            List<Long> expiredSeats = new ArrayList<>();
+            List<Long> orphanSeats = new ArrayList<>();
 
             for (Long seatId : occupiedSeats) {
-                // Lock이 없고 판매 완료도 아니면 만료된 것
-                if (!seatStore.isSeatLocked(performanceId, optionId, seatId)
-                        && !seatStore.isSold(performanceId, optionId, seatId)) {
-                    expiredSeats.add(seatId);
+                // 판매 완료된 좌석은 스킵
+                if (seatStore.isSold(performanceId, optionId, seatId)) {
+                    continue;
+                }
+
+                // holder(userId) 확인
+                var holderOpt = seatStore.getSeatLockHolder(performanceId, optionId, seatId);
+                if (holderOpt.isEmpty()) {
+                    // lock 키가 없는 경우 (이론적으로 발생하지 않아야 함)
+                    orphanSeats.add(seatId);
+                    continue;
+                }
+
+                Long holderId = holderOpt.get();
+                // holder의 queueToken이 만료되었는지 확인
+                long ttl = seatStore.getQueueTokenTtl(holderId, performanceId, optionId);
+                if (ttl <= 0) {
+                    // queueToken 만료 → 좌석 정리 대상
+                    orphanSeats.add(seatId);
+                    // lock 키도 삭제
+                    seatStore.forceReleaseSeat(performanceId, optionId, seatId);
                 }
             }
 
-            if (!expiredSeats.isEmpty()) {
+            if (!orphanSeats.isEmpty()) {
                 // occupied에서 제거
-                seatStore.removeOccupiedSeats(performanceId, optionId, expiredSeats);
+                seatStore.removeOccupiedSeats(performanceId, optionId, orphanSeats);
 
                 // 만료 이벤트 브로드캐스트 (분산 환경 지원)
                 String timestamp = TimeUtils.nowIsoString();
-                SeatExpiredMessage message = SeatExpiredMessage.of(
-                        expiredSeats, timestamp);
+                SeatExpiredMessage message = SeatExpiredMessage.of(orphanSeats, timestamp);
                 redisEventPublisher.publishToRoom(
                         SeatBroadcastEvent.EventType.SEAT_EXPIRED,
                         performanceId, optionId, message);
 
-                log.info("Cleanup scheduler cleaned: performanceId={}, optionId={}, seats={}",
-                        performanceId, optionId, expiredSeats);
+                log.debug("Cleanup scheduler cleaned orphan seats: performanceId={}, optionId={}, seats={}",
+                        performanceId, optionId, orphanSeats);
             }
 
-            return expiredSeats.size();
+            return orphanSeats.size();
 
         } catch (NumberFormatException e) {
             log.warn("Failed to parse occupied key: {}", occupiedKey);
