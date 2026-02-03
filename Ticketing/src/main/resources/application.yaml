@@ -56,6 +56,8 @@ ticketing:
     ticket-swapped-group: ${TICKETING_TICKET_SWAPPED_GROUP:ticketing}
     payment-succeeded-topic: ${TICKETING_PAYMENT_SUCCEEDED_TOPIC:payment.succeeded}
     payment-succeeded-group: ${TICKETING_PAYMENT_SUCCEEDED_GROUP:ticketing}
+    payment-canceled-topic: ${TICKETING_PAYMENT_CANCELED_TOPIC:payment.canceled}
+    payment-canceled-group: ${TICKETING_PAYMENT_CANCELED_GROUP:ticketing}
     ticket-issued-topic: ${TICKETING_TICKET_ISSUED_TOPIC:ticket.issued}
 
 server:
