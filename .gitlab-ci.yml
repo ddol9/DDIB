@@ -542,6 +542,13 @@ deploy-react:
   stage: deploy
   tags: [k3s, docker]
   needs: [build-react]
+  rules:
+    - changes:
+        - Front/**/*
+        - k8s/frontend/**/*
+        - .gitlab-ci.yml
+      when: on_success
+    - when: never  
   script: |
     set -e
 
