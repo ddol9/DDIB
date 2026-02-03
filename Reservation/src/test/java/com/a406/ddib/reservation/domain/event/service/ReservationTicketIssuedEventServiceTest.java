@@ -49,6 +49,9 @@ class ReservationTicketIssuedEventServiceTest {
         assertEquals(1L, saved.getOwnerUserId());
         assertEquals(10L, saved.getPerformanceId());
         assertEquals(100L, saved.getPerformanceOptionId());
+        assertEquals("Concert-A", saved.getPerformanceTitle());
+        assertEquals("https://img.test/1", saved.getPerformanceImg());
+        assertEquals("Olympic-Hall", saved.getVenueName());
         assertEquals(1001L, saved.getSeatId());
         assertEquals("A", saved.getSeatLabel());
         assertEquals("VIP", saved.getSeatType());
@@ -79,6 +82,9 @@ class ReservationTicketIssuedEventServiceTest {
                 33L,
                 10L,
                 100L,
+                "Concert-A",
+                "https://img.test/1",
+                "Olympic-Hall",
                 1L,
                 LocalDateTime.of(2026, 2, 10, 19, 0),
                 LocalDateTime.of(2026, 2, 10, 21, 0),
@@ -121,6 +127,9 @@ class ReservationTicketIssuedEventServiceTest {
                 "ISSUED",
                 10L,
                 100L,
+                "Concert-A",
+                "https://img.test/1",
+                "Olympic-Hall",
                 1001L,
                 "A",
                 "VIP",

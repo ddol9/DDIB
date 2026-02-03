@@ -79,6 +79,9 @@ public class ReservationTicketIssuedEventService {
                 event.ticketId(),
                 event.performanceId(),
                 event.performanceOptionId(),
+                event.performanceTitle(),
+                event.performanceImg(),
+                event.venueName(),
                 event.ownerUserId(),
                 startAt,
                 endAt,
@@ -114,6 +117,8 @@ public class ReservationTicketIssuedEventService {
             return true;
         }
         if (isBlank(event.seatLabel()) || isBlank(event.seatType())
+                || isBlank(event.performanceTitle()) || isBlank(event.performanceImg())
+                || isBlank(event.venueName())
                 || isBlank(event.performanceStartAt()) || isBlank(event.performanceEndAt())) {
             return true;
         }
