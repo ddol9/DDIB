@@ -60,7 +60,7 @@ deploy-auth:
       --from-literal=KAKAO_REDIRECT_URI="$KAKAO_REDIRECT_URI" \
       --from-literal=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
       --from-literal=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
-      --from-literal=GOOGLE_REDIRECT_URI="$GOOGLE_REDIRECT_URI" \
+      --from-literal=GOOGLE_REDIRECT_URL="$GOOGLE_REDIRECT_URL" \
       --from-literal=JWT_SECRET="$JWT_SECRET" \
       --from-literal=AUTH_DB_URL="$AUTH_DB_URL" \
       --from-literal=AUTH_DB_USERNAME="$AUTH_DB_USERNAME" \
