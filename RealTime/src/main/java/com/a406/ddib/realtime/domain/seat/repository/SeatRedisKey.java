@@ -67,14 +67,6 @@ public final class SeatRedisKey {
         return USER + ":" + userId + ":" + performanceOption(performanceId, optionId) + ":" + QUEUE_TOKEN;
     }
 
-    /**
-     * 사용자 점유 좌석 역인덱스 키: user:{userId}:performance:{id}:option:{id}:locked:seats
-     * 재접속 시 해당 유저가 점유한 좌석 목록을 빠르게 조회
-     */
-    public static String userLockedSeats(Long userId, Long performanceId, Long optionId) {
-        return USER + ":" + userId + ":" + performanceOption(performanceId, optionId) + ":locked:seats";
-    }
-
     // ==================== Key Parsing ====================
 
     /**
@@ -240,58 +232,4 @@ public final class SeatRedisKey {
         }
     }
 
-    // ==================== User Locked Seats Key Parsing ====================
-
-    /**
-     * user:locked:seats 키인지 확인
-     * 형식: user:{userId}:performance:{id}:option:{id}:locked:seats
-     */
-    public static boolean isUserLockedSeatsKey(String key) {
-        return key != null && key.startsWith(USER + ":") && key.endsWith(":locked:seats");
-    }
-
-    /**
-     * user:locked:seats 키에서 정보 추출
-     * 형식: user:{userId}:performance:{id}:option:{id}:locked:seats
-     */
-    public static Optional<ParsedUserLockedSeatsKey> parseUserLockedSeatsKey(String key) {
-        if (key == null) {
-            return Optional.empty();
-        }
-
-        String[] parts = key.split(":");
-        // user:123:performance:1:option:2:locked:seats = 8 parts
-        if (parts.length != 8) {
-            return Optional.empty();
-        }
-
-        if (!USER.equals(parts[0]) || !PERFORMANCE.equals(parts[2]) || !OPTION.equals(parts[4])) {
-            return Optional.empty();
-        }
-
-        try {
-            Long userId = Long.parseLong(parts[1]);
-            Long performanceId = Long.parseLong(parts[3]);
-            Long optionId = Long.parseLong(parts[5]);
-            return Optional.of(new ParsedUserLockedSeatsKey(userId, performanceId, optionId));
-        } catch (NumberFormatException e) {
-            return Optional.empty();
-        }
-    }
-
-    /**
-     * 파싱된 user:locked:seats 키 정보
-     */
-    @Getter
-    public static class ParsedUserLockedSeatsKey {
-        private final Long userId;
-        private final Long performanceId;
-        private final Long optionId;
-
-        public ParsedUserLockedSeatsKey(Long userId, Long performanceId, Long optionId) {
-            this.userId = userId;
-            this.performanceId = performanceId;
-            this.optionId = optionId;
-        }
-    }
 }

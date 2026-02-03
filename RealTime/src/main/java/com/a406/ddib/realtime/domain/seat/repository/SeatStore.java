@@ -38,6 +38,9 @@ public interface SeatStore {
 
     // ==================== Seat Lock Operations ====================
 
+    /**
+     * 좌석 Lock (TTL 없음 - queueToken 만료 이벤트로 해제)
+     */
     boolean lockSeat(Long performanceId, Long optionId, Long seatId, Long userId);
 
     boolean releaseSeat(Long performanceId, Long optionId, Long seatId, Long userId);
@@ -84,4 +87,17 @@ public interface SeatStore {
      * @return 해제된 좌석 ID 목록
      */
     Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId);
+
+    // ==================== Payment Flag Operations ====================
+
+    /**
+     * 결제 페이지 이동 플래그 설정 (30초 TTL)
+     */
+    void setGoingToPayment(Long userId, Long performanceId, Long optionId);
+
+    /**
+     * 결제 페이지 이동 플래그 확인 및 삭제
+     * @return true면 결제 중, false면 아님
+     */
+    boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId);
 }

@@ -40,7 +40,7 @@ public class RedisSeatStore implements SeatStore {
     }
 
     /**
-     * Lua Script: 원자적 좌석 Lock
+     * Lua Script: 원자적 좌석 Lock (TTL 없음 - queueToken 만료로 해제)
      * 1. sold:seats에 있으면 실패 (-1)
      * 2. lock 키가 이미 있으면 실패 (0)
      * 3. lock 키 설정 + occupied:seats에 추가 (1)
@@ -58,7 +58,7 @@ public class RedisSeatStore implements SeatStore {
                 return -1
             end
 
-            -- Lock 시도 (SET NX)
+            -- Lock 시도 (SET NX - TTL 없음, queueToken 만료 이벤트로 해제)
             local success = redis.call('SET', lockKey, userId, 'NX')
             if not success then
                 return 0
@@ -168,6 +168,10 @@ public class RedisSeatStore implements SeatStore {
         if (result == -1) {
             log.debug("Lock failed - seat already sold: seatId={}", seatId);
             return false;
+        }
+
+        if (result == 1) {
+            log.debug("Seat locked: seatId={}, userId={}", seatId, userId);
         }
 
         return result == 1;
@@ -325,9 +329,28 @@ public class RedisSeatStore implements SeatStore {
             releasedSeats.add(seatId);
         }
 
-        log.info("Force released all seats for user: userId={}, performanceId={}, optionId={}, seats={}",
+        log.debug("Force released all seats for user: userId={}, performanceId={}, optionId={}, seats={}",
                 userId, performanceId, optionId, releasedSeats);
 
         return releasedSeats;
+    }
+
+    // ==================== Payment Flag Operations ====================
+
+    private static final long GOING_TO_PAYMENT_TTL_SECONDS = 30; // 30초
+
+    @Override
+    public void setGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        long ttl = getQueueTokenTtl(userId, performanceId, optionId);
+        long effectiveTtl = ttl > 0 ? ttl : GOING_TO_PAYMENT_TTL_SECONDS;
+        redisTemplate.opsForValue().set(key, "true", java.time.Duration.ofSeconds(effectiveTtl));
+    }
+
+    @Override
+    public boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        String value = redisTemplate.opsForValue().getAndDelete(key);
+        return "true".equals(value);
     }
 }
