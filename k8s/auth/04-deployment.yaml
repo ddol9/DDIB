@@ -41,11 +41,11 @@ spec:
                 secretKeyRef:
                   name: auth-secret
                   key: KAKAO_CLIENT_SECRET
-            - name: KAKAO_REDIRECT_URI
+            - name: KAKAO_REDIRECT_URL
               valueFrom:
                 secretKeyRef:
                   name: auth-secret
-                  key: KAKAO_REDIRECT_URI
+                  key: KAKAO_REDIRECT_URL
             - name: GOOGLE_CLIENT_ID
               valueFrom:
                 secretKeyRef:
@@ -56,11 +56,11 @@ spec:
                 secretKeyRef:
                   name: auth-secret
                   key: GOOGLE_CLIENT_SECRET
-            - name: GOOGLE_REDIRECT_URI
+            - name: GOOGLE_REDIRECT_URL
               valueFrom:
                 secretKeyRef:
                   name: auth-secret
-                  key: GOOGLE_REDIRECT_URI
+                  key: GOOGLE_REDIRECT_URL
             - name: JWT_SECRET
               valueFrom:
                 secretKeyRef:
