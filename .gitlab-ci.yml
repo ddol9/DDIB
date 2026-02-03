@@ -57,8 +57,10 @@ deploy-auth:
       --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=KAKAO_CLIENT_ID="$KAKAO_CLIENT_ID" \
       --from-literal=KAKAO_CLIENT_SECRET="$KAKAO_CLIENT_SECRET" \
+      --from-literal=KAKAO_REDIRECT_URI="$KAKAO_REDIRECT_URI" \
       --from-literal=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
       --from-literal=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
+      --from-literal=GOOGLE_REDIRECT_URI="$GOOGLE_REDIRECT_URI" \
       --from-literal=JWT_SECRET="$JWT_SECRET" \
       --from-literal=AUTH_DB_URL="$AUTH_DB_URL" \
       --from-literal=AUTH_DB_USERNAME="$AUTH_DB_USERNAME" \
