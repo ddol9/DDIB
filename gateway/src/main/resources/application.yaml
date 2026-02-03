@@ -92,4 +92,4 @@ management:
         http.server.requests: true
 
 swagger:
-  server-url: https://ddib.store
+  server-url: ${DDIB_HOST_NAME:https://api.ddib.store}
