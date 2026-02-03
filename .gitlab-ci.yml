@@ -535,7 +535,6 @@ build-react:
 
     - docker buildx build --platform linux/arm64 --build-arg VITE_API_BASE_URL=$VITE_API_BASE_URL -t $DOCKERHUB_USERNAME/react:$IMAGE_TAG -t $DOCKERHUB_USERNAME/react:latest --push Front
 
-
 # =========================
 # DEPLOY REACT
 # =========================
@@ -543,9 +542,12 @@ deploy-react:
   stage: deploy
   tags: [k3s, docker]
   needs: [build-react]
-  script:
-    - set -e
-    - echo "Deploying React"
+  script: |
+    set -e
 
-    - sudo kubectl -n react set image deployment/react \
-        react=$DOCKERHUB_USERNAME/react:$IMAGE_TAG
+    echo "Deploy React"
+
+    sed -i "s|image:.*|image: $DOCKERHUB_USERNAME/react:$IMAGE_TAG|" k8s/frontend/04-deployment.yaml
+
+    sudo kubectl apply -f k8s/frontend/
+    sudo kubectl rollout status deployment/react -n react
