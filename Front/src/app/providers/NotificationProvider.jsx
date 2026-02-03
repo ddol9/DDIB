@@ -1,36 +1,75 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { createContext, useContext, useEffect, useMemo, useState } from 'react';
+import { getNotifications } from '@/domains/common/api/notification.api';
 
 const NotificationContext = createContext(null);
 
-const initialNotifications = [
-  {
-    id: 1,
-    type: 'exchange_request',
-    title: '좌석 교환 요청',
-    message: '박**님이 R석 C12 좌석 교환을 요청했습니다.',
-    time: '5분 전',
-    isRead: false,
-  },
-  {
-    id: 2,
-    type: 'exchange_accepted',
-    title: '교환 수락',
-    message: '김**님이 교환 요청을 수락했습니다.',
-    time: '1시간 전',
-    isRead: false,
-  },
-  {
-    id: 3,
-    type: 'booking_reminder',
-    title: '공연 알림',
-    message: '뮤지컬 공연이 3시간 남았습니다.',
-    time: '2시간 전',
-    isRead: true,
-  },
-];
+const formatEventTime = (value) => {
+  if (!value) {
+    return '알 수 없음';
+  }
+  const parsed = new Date(value);
+  if (Number.isNaN(parsed.getTime())) {
+    return '알 수 없음';
+  }
+  return parsed.toLocaleString('ko-KR', {
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
+};
+
+const buildNotificationMessage = (item) => {
+  if (item.type === 'SWAP_REQUEST_RECEIVED') {
+    return `${item.offerSeatLabel || '좌석'} → ${item.targetSeatLabel || '좌석'} 교환 요청이 도착했습니다.`;
+  }
+  return '새로운 알림이 도착했습니다.';
+};
+
+const buildNotificationTitle = (item) => {
+  if (item.type === 'SWAP_REQUEST_RECEIVED') {
+    return '좌석 교환 요청';
+  }
+  return '알림';
+};
 
 export function NotificationProvider({ children }) {
-  const [notifications, setNotifications] = useState(initialNotifications);
+  const [notifications, setNotifications] = useState([]);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasNext, setHasNext] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
+  const [loadError, setLoadError] = useState('');
+
+  const loadNotifications = async ({ cursor } = {}) => {
+    setIsLoading(true);
+    setLoadError('');
+    try {
+      const response = await getNotifications({ cursor });
+      const items = Array.isArray(response?.items) ? response.items : [];
+      const mapped = items.map((item) => ({
+        id: `${item.type}-${item.sourceId || item.requestId || item.swapId}-${item.eventAt}`,
+        type: item.type,
+        title: buildNotificationTitle(item),
+        message: buildNotificationMessage(item),
+        time: formatEventTime(item.eventAt),
+        isRead: false,
+        raw: item,
+      }));
+      setNotifications(prev => (cursor ? [...prev, ...mapped] : mapped));
+      setNextCursor(response?.nextCursor || null);
+      setHasNext(Boolean(response?.hasNext));
+    } catch (error) {
+      setLoadError('알림을 불러오지 못했습니다.');
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadNotifications();
+  }, []);
 
   const markNotificationAsRead = (notificationId) => {
     setNotifications(prev =>
@@ -50,7 +89,12 @@ export function NotificationProvider({ children }) {
     notifications,
     markNotificationAsRead,
     markAllNotificationsAsRead,
-  }), [notifications]);
+    loadNotifications,
+    nextCursor,
+    hasNext,
+    isLoading,
+    loadError,
+  }), [notifications, nextCursor, hasNext, isLoading, loadError]);
 
   return (
     <NotificationContext.Provider value={value}>
