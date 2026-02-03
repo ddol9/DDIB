@@ -88,6 +88,13 @@ public interface SeatStore {
      */
     Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId);
 
+    /**
+     * occupied:seats 정합성 체크 - seat:lock 키가 없는 유령 좌석 제거
+     * init 시점에 호출하여 깨끗한 상태 보장
+     * @return 정리된 좌석 ID 목록
+     */
+    Set<Long> cleanupOrphanedOccupiedSeats(Long performanceId, Long optionId);
+
     // ==================== Payment Flag Operations ====================
 
     /**

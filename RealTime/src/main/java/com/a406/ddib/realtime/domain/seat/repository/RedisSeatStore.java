@@ -30,12 +30,16 @@ public class RedisSeatStore implements SeatStore {
     // Lua Scripts
     private final DefaultRedisScript<Long> lockSeatScript;
     private final DefaultRedisScript<Long> releaseSeatScript;
+    private final DefaultRedisScript<List> forceReleaseAllScript;
+    private final DefaultRedisScript<List> cleanupOccupiedScript;
 
     public RedisSeatStore(StringRedisTemplate redisTemplate, ObjectMapper objectMapper) {
         this.redisTemplate = redisTemplate;
         this.objectMapper = objectMapper;
         this.lockSeatScript = createLockSeatScript();
         this.releaseSeatScript = createReleaseSeatScript();
+        this.forceReleaseAllScript = createForceReleaseAllScript();
+        this.cleanupOccupiedScript = createCleanupOccupiedScript();
         log.info("RedisSeatStore initialized");
     }
 
@@ -103,6 +107,76 @@ public class RedisSeatStore implements SeatStore {
         DefaultRedisScript<Long> redisScript = new DefaultRedisScript<>();
         redisScript.setScriptText(script);
         redisScript.setResultType(Long.class);
+        return redisScript;
+    }
+
+    /**
+     * Lua Script: 특정 유저의 모든 좌석을 원자적으로 강제 해제
+     * occupied:seats를 순회하며 seat:lock의 소유자가 userId인 좌석을 찾아
+     * Lock 삭제 + occupied:seats에서 제거를 한 번에 처리
+     * 반환: 해제된 seatId 목록
+     */
+    private DefaultRedisScript<List> createForceReleaseAllScript() {
+        String script = """
+            local occupiedKey = KEYS[1]
+            local soldKey = KEYS[2]
+            local lockKeyPrefix = ARGV[1]
+            local userId = ARGV[2]
+
+            local released = {}
+            local members = redis.call('SMEMBERS', occupiedKey)
+
+            for _, seatId in ipairs(members) do
+                -- 판매 완료된 좌석은 스킵
+                if redis.call('SISMEMBER', soldKey, seatId) == 0 then
+                    local lockKey = lockKeyPrefix .. seatId
+                    local holder = redis.call('GET', lockKey)
+                    if holder == userId then
+                        redis.call('DEL', lockKey)
+                        redis.call('SREM', occupiedKey, seatId)
+                        table.insert(released, seatId)
+                    end
+                end
+            end
+
+            return released
+            """;
+
+        DefaultRedisScript<List> redisScript = new DefaultRedisScript<>();
+        redisScript.setScriptText(script);
+        redisScript.setResultType(List.class);
+        return redisScript;
+    }
+
+    /**
+     * Lua Script: occupied:seats 정합성 체크
+     * occupied에 있지만 seat:lock 키가 없는 유령 좌석을 제거
+     * init 시점에 호출하여 깨끗한 상태 보장
+     * 반환: 정리된 seatId 목록
+     */
+    private DefaultRedisScript<List> createCleanupOccupiedScript() {
+        String script = """
+            local occupiedKey = KEYS[1]
+            local lockKeyPrefix = ARGV[1]
+
+            local cleaned = {}
+            local members = redis.call('SMEMBERS', occupiedKey)
+
+            for _, seatId in ipairs(members) do
+                local lockKey = lockKeyPrefix .. seatId
+                local exists = redis.call('EXISTS', lockKey)
+                if exists == 0 then
+                    redis.call('SREM', occupiedKey, seatId)
+                    table.insert(cleaned, seatId)
+                end
+            end
+
+            return cleaned
+            """;
+
+        DefaultRedisScript<List> redisScript = new DefaultRedisScript<>();
+        redisScript.setScriptText(script);
+        redisScript.setResultType(List.class);
         return redisScript;
     }
 
@@ -309,30 +383,63 @@ public class RedisSeatStore implements SeatStore {
 
     @Override
     public Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId) {
-        // occupied:seats에서 해당 유저가 점유한 좌석 찾기
-        Set<Long> mySeats = getMyLockedSeats(userId, performanceId, optionId);
+        String occupiedKey = SeatRedisKey.occupiedSeats(performanceId, optionId);
+        String soldKey = SeatRedisKey.soldSeats(performanceId, optionId);
+        // Lock 키 prefix: performance:{id}:option:{id}:seat:lock:
+        String lockKeyPrefix = SeatRedisKey.performanceOption(performanceId, optionId) + ":seat:lock:";
+
+        @SuppressWarnings("unchecked")
+        List<Object> result = redisTemplate.execute(
+                forceReleaseAllScript,
+                Arrays.asList(occupiedKey, soldKey),
+                lockKeyPrefix,
+                String.valueOf(userId)
+        );
+
         Set<Long> releasedSeats = new java.util.HashSet<>();
-
-        for (Long seatId : mySeats) {
-            // 판매 완료된 좌석은 해제하지 않음
-            if (isSold(performanceId, optionId, seatId)) {
-                continue;
+        if (result != null) {
+            for (Object seatId : result) {
+                releasedSeats.add(Long.parseLong(seatId.toString()));
             }
-
-            // Lock 키 삭제
-            String lockKey = SeatRedisKey.seatLock(performanceId, optionId, seatId);
-            redisTemplate.delete(lockKey);
-
-            // occupied:seats에서 제거
-            removeOccupiedSeat(performanceId, optionId, seatId);
-
-            releasedSeats.add(seatId);
         }
 
-        log.debug("Force released all seats for user: userId={}, performanceId={}, optionId={}, seats={}",
+        log.debug("Force released all seats for user (Lua): userId={}, performanceId={}, optionId={}, seats={}",
                 userId, performanceId, optionId, releasedSeats);
 
         return releasedSeats;
+    }
+
+    // ==================== Occupied Seats Cleanup ====================
+
+    /**
+     * occupied:seats 정합성 체크 (Lua 원자적 처리)
+     * seat:lock 키가 없는데 occupied에 남아있는 유령 좌석 제거
+     */
+    @Override
+    public Set<Long> cleanupOrphanedOccupiedSeats(Long performanceId, Long optionId) {
+        String occupiedKey = SeatRedisKey.occupiedSeats(performanceId, optionId);
+        String lockKeyPrefix = SeatRedisKey.performanceOption(performanceId, optionId) + ":seat:lock:";
+
+        @SuppressWarnings("unchecked")
+        List<Object> result = redisTemplate.execute(
+                cleanupOccupiedScript,
+                List.of(occupiedKey),
+                lockKeyPrefix
+        );
+
+        Set<Long> cleanedSeats = new java.util.HashSet<>();
+        if (result != null) {
+            for (Object seatId : result) {
+                cleanedSeats.add(Long.parseLong(seatId.toString()));
+            }
+        }
+
+        if (!cleanedSeats.isEmpty()) {
+            log.warn("Cleaned up orphaned occupied seats: performanceId={}, optionId={}, seats={}",
+                    performanceId, optionId, cleanedSeats);
+        }
+
+        return cleanedSeats;
     }
 
     // ==================== Payment Flag Operations ====================

@@ -1,0 +1,230 @@
+{
+  "root_group": {
+    "path": "",
+    "id": "d41d8cd98f00b204e9800998ecf8427e",
+    "groups": [],
+    "checks": [
+        {
+          "name": "WebSocket 연결 성공",
+          "path": "::WebSocket 연결 성공",
+          "id": "31c7d71cea49d6b521a5051868649766",
+          "passes": 50,
+          "fails": 0
+        }
+      ],
+    "name": ""
+  },
+  "options": {
+    "summaryTrendStats": [
+      "avg",
+      "min",
+      "med",
+      "max",
+      "p(90)",
+      "p(95)"
+    ],
+    "summaryTimeUnit": "",
+    "noColor": false
+  },
+  "state": {
+    "isStdOutTTY": true,
+    "isStdErrTTY": true,
+    "testRunDurationMs": 15021.8311
+  },
+  "metrics": {
+    "lock_success_rate": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "rate": 0.1,
+        "passes": 5,
+        "fails": 45
+      }
+    },
+    "double_booking": {
+      "values": {
+        "rate": 0,
+        "count": 0
+      },
+      "thresholds": {
+        "count==0": {
+          "ok": true
+        }
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "lock_latency_ms": {
+      "values": {
+        "min": 5,
+        "med": 15,
+        "max": 46,
+        "p(90)": 28.30000000000002,
+        "p(95)": 43.55,
+        "avg": 16.84
+      },
+      "thresholds": {
+        "p(95)<1000": {
+          "ok": true
+        }
+      },
+      "type": "trend",
+      "contains": "default"
+    },
+    "ws_sessions": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 50,
+        "rate": 3.328489028211747
+      }
+    },
+    "ws_session_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 15012.389157999994,
+        "min": 15006.4245,
+        "med": 15011.3169,
+        "max": 15020.9863,
+        "p(90)": 15019.51818,
+        "p(95)": 15020.4701
+      }
+    },
+    "iterations": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 50,
+        "rate": 3.328489028211747
+      }
+    },
+    "data_received": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 385603,
+        "rate": 25669.507094910685
+      }
+    },
+    "iteration_duration": {
+      "type": "trend",
+      "contains": "time",
+      "values": {
+        "avg": 15012.673885999993,
+        "min": 15006.9444,
+        "med": 15011.4777,
+        "max": 15020.989,
+        "p(90)": 15020.45354,
+        "p(95)": 15020.9863
+      }
+    },
+    "ws_msgs_received": {
+      "values": {
+        "count": 1610,
+        "rate": 107.17734670841826
+      },
+      "type": "counter",
+      "contains": "default"
+    },
+    "release_success": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 5,
+        "rate": 0.3328489028211747
+      }
+    },
+    "ws_connecting": {
+      "contains": "time",
+      "values": {
+        "p(90)": 18.4887,
+        "p(95)": 18.795325,
+        "avg": 11.465204000000002,
+        "min": 5.0617,
+        "med": 10.5917,
+        "max": 20.338
+      },
+      "type": "trend"
+    },
+    "lock_success": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 5,
+        "rate": 0.3328489028211747
+      }
+    },
+    "vus_max": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "min": 50,
+        "max": 50,
+        "value": 50
+      }
+    },
+    "lock_failed_occupied": {
+      "contains": "default",
+      "values": {
+        "count": 45,
+        "rate": 2.9956401253905725
+      },
+      "type": "counter"
+    },
+    "checks": {
+      "type": "rate",
+      "contains": "default",
+      "values": {
+        "fails": 0,
+        "rate": 1,
+        "passes": 50
+      }
+    },
+    "vus": {
+      "type": "gauge",
+      "contains": "default",
+      "values": {
+        "value": 50,
+        "min": 50,
+        "max": 50
+      }
+    },
+    "ws_msgs_sent": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 305,
+        "rate": 20.303783072091658
+      }
+    },
+    "lock_attempts": {
+      "type": "counter",
+      "contains": "default",
+      "values": {
+        "count": 50,
+        "rate": 3.328489028211747
+      }
+    },
+    "data_sent": {
+      "type": "counter",
+      "contains": "data",
+      "values": {
+        "count": 36540,
+        "rate": 2432.4597818171446
+      }
+    },
+    "init_latency_ms": {
+      "type": "trend",
+      "contains": "default",
+      "values": {
+        "max": 66,
+        "p(90)": 58,
+        "p(95)": 59.55,
+        "avg": 44.72,
+        "min": 17,
+        "med": 51
+      }
+    }
+  }
+}

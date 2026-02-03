@@ -2,8 +2,10 @@ package com.a406.ddib.queue.domain.queue.repository;
 
 import com.a406.ddib.queue.domain.queue.model.constant.QueueKeyManager;
 import java.time.Duration;
+import java.util.List;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
 import org.springframework.data.redis.core.ZSetOperations;
+import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
 
 import lombok.RequiredArgsConstructor;
@@ -17,6 +19,28 @@ import reactor.core.publisher.Mono;
 public class QueueRepository {
 
     private final ReactiveRedisTemplate<String, String> reactiveRedisTemplate;
+    private static final RedisScript<Long> DELETE_QUEUE_TOKEN_SCRIPT = RedisScript.of("""
+        local tokenKey = KEYS[1]
+        local performanceId = ARGV[1]
+        local optionId = ARGV[2]
+
+        local tokenJson = redis.call('GET', tokenKey)
+        if not tokenJson then
+            return 0
+        end
+
+        local ok, data = pcall(cjson.decode, tokenJson)
+        if ok and data and data["userId"] ~= nil then
+            local userKey = "user:" .. tostring(data["userId"]) ..
+                ":performance:" .. performanceId ..
+                ":option:" .. optionId ..
+                ":queueToken"
+            redis.call('DEL', userKey)
+        end
+
+        redis.call('DEL', tokenKey)
+        return 1
+        """, Long.class);
 
     // ZSet에 추가 (대기열)
     public Mono<Boolean> registerWaitQueue(String key, String value, double score) {
@@ -63,8 +87,13 @@ public class QueueRepository {
     // 토큰 삭제 (수동 삭제용)
     public Mono<Boolean> deleteQueueToken(Long performanceId, Long optionId, String queueToken) {
         String key = QueueKeyManager.getActiveTokenKey(performanceId, optionId, queueToken);
-        log.info("Redis Delete QueueToken: key={}", key);
-        return reactiveRedisTemplate.opsForValue().delete(key);
+        log.info("Redis Delete QueueToken (Lua): key={}", key);
+        return reactiveRedisTemplate
+                .execute(DELETE_QUEUE_TOKEN_SCRIPT, List.of(key),
+                        String.valueOf(performanceId), String.valueOf(optionId))
+                .next()
+                .map(result -> result != null && result > 0)
+                .defaultIfEmpty(false);
     }
 
     // 사용자 ID로 토큰 ID 매핑 저장
