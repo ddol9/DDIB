@@ -43,7 +43,14 @@ public class QueueService {
         }
         String key = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
         long score = System.currentTimeMillis();
-        return queueRepository.registerWaitQueue(key, String.valueOf(userId), score);
+        // If user already has a token, remove it so a fresh token can be issued.
+        return queueRepository.getUserQueueToken(userId, performanceId, optionId)
+                .flatMap(existingToken -> queueRepository.deleteQueueToken(performanceId, optionId, existingToken))
+                .onErrorResume(e -> {
+                    log.warn("Failed to clear existing queue token: userId={}, performanceId={}, optionId={}", userId, performanceId, optionId, e);
+                    return Mono.empty();
+                })
+                .then(queueRepository.registerWaitQueue(key, String.valueOf(userId), score));
     }
 
     /**
@@ -62,34 +69,28 @@ public class QueueService {
 
         // 스트림 A: 3초마다 대기열 순번 확인
         Flux<QueueStatusResponse> intervalStream = Flux.interval(Duration.ofSeconds(3))
+                .startWith(0L)
                 .flatMap(tick -> checkRankOrQueueToken(waitingKey, userId));
-
-        // 스트림 B: 토큰 발급 이벤트 구독
-        // Sink에서 발생하는 이벤트 중, '내 userId'에 해당하는 것만 필터링
+        // Stream B: token issuance events
         Flux<QueueStatusResponse> eventStream = tokenIssuanceSink.asFlux()
                 .filter(issuedUserId -> issuedUserId.equals(String.valueOf(userId)))
-                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), performanceId, optionId)) // 토큰 조회
+                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), performanceId, optionId)) // ?? ??
                 .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
                         .queueToken(queueToken)
                         .status(QueueRequestStatus.ISSUED)
                         .build());
-
-        // 두 스트림을 합침 (Merge) -> 둘 중 하나라도 데이터가 오면 즉시 전송
+        // Merge status streams and stop when issued/rejected
+        // intervalStream이 3초마다 이벤트를 보내므로 별도 keep-alive 불필요
+        // ISSUED(rank=0) 또는 REJECT(rank=-1) 수신 시 takeUntil로 스트림 완료 → SSE 연결 종료
         return Flux.merge(intervalStream, eventStream)
                 .map(status -> ServerSentEvent.<QueueStatusResponse>builder()
                         .data(status)
                         .event(QueueConstants.SSE_EVENT_NAME)
                         .build())
                 .takeUntil(sse -> sse.data() != null && (sse.data().getRank() == -1L || sse.data().getRank() == 0L))
-                .doOnCancel(() -> { // 연결 끊길 경우 대기열에서 제거
-                    log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
-                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
-                })
-                .doOnError(e -> {
-                    log.info("SSE Error for User: {}: {}. Removing from waiting queue.", userId, e.getMessage());
-                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
-                })
+                .doOnCancel(() -> log.info("SSE Connection Cancelled for User: {}.", userId))
+                .doOnError(e -> log.info("SSE Error for User: {}: {}", userId, e.getMessage()))
                 .onErrorResume(e -> Flux.empty());
     }
 
@@ -199,6 +200,8 @@ public class QueueService {
                 .flatMap(currentActiveCount -> {
                     long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
+                    log.info("Queue issue check: performanceId={}, optionId={}, active={}, availableSlots={}, countToIssue={}",
+                            performanceId, optionId, currentActiveCount, availableSlots, countToIssue);
 
                     if (availableSlots <= 0) {
                         log.warn("여유 슬롯이 없어 발급을 건너뜁니다.");
