@@ -9,7 +9,7 @@ spec:
     kind: Deployment
     name: ticketing
   minReplicas: 3
-  maxReplicas: 6
+  maxReplicas: 3
   metrics:
     - type: Resource
       resource:
