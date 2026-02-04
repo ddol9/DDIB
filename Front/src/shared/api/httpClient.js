@@ -1,4 +1,6 @@
-export const buildApiUrl = (path) => `/api${path}`;
+const API_BASE_URL = isProd ? import.meta.env.VITE_API_BASE_URL : '';
+
+export const buildApiUrl = (path) => `${API_BASE_URL}/api${path}`;
 
 export const httpClient = {
   get: (path, options = {}) => fetch(buildApiUrl(path), options),
