@@ -1,4 +1,4 @@
-export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'TESTTESTTEST.com';
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://api.ddib.store';
 
 export const buildApiUrl = (path) => `${API_BASE_URL}/api${path}`;
 
