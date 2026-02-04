@@ -5,7 +5,6 @@ import react from '@vitejs/plugin-react'
 
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd())
-  const apiBaseUrl = env.VITE_API_BASE_URL
 
   return {
     plugins: [
@@ -23,8 +22,9 @@ export default defineConfig(({ mode }) => {
     server: {
       proxy: {
         '/api': {
-          target: apiBaseUrl,
+          target: 'http://localhost:8080',
           changeOrigin: true,
+          secure: false
         },
         // '/api/users': { target: apiBaseUrl, changeOrigin: true },
         // '/api/auth': { target: apiBaseUrl, changeOrigin: true },

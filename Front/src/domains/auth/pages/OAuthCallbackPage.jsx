@@ -22,6 +22,8 @@ export function OAuthCallbackPage() {
     const exchangeCode = async () => {
       try {
         const data = await exchangeOAuthCode(provider, code);
+
+        console.log(data);
         setAuth({
           accessToken: data?.accessToken,
           refreshToken: data?.refreshToken,
