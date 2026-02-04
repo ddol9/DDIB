@@ -31,6 +31,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class SwapRequestQueryServiceTest {
 
+    private static final Long DEFAULT_PERFORMANCE_ID = 3001L;
+    private static final Long DEFAULT_PERFORMANCE_OPTION_ID = 4001L;
+    private static final Integer DEFAULT_SEAT_NUMBER = 1;
+    private static final Integer DEFAULT_SEAT_PRICE = 100000;
+    private static final String DEFAULT_SEAT_LABEL = "A-1";
+    private static final String DEFAULT_SEAT_TYPE = "R";
+
     @Autowired
     private SwapRequestService swapRequestService;
 
@@ -45,21 +52,21 @@ class SwapRequestQueryServiceTest {
 
     @Test
     void should_return_received_summary_for_owner() {
-        Swap ownerSwap = swapRepository.save(Swap.create(101L, 10L, SwapStatus.OPEN));
-        Swap otherSwap = swapRepository.save(Swap.create(202L, 99L, SwapStatus.OPEN));
+        Swap ownerSwap = swapRepository.save(createSwap(101L, 10L, SwapStatus.OPEN));
+        Swap otherSwap = swapRepository.save(createSwap(202L, 99L, SwapStatus.OPEN));
 
-        swapRequestRepository.save(SwapRequest.create(
+        swapRequestRepository.save(createRequest(
                 ownerSwap,
                 101L,
                 1L,
                 1001L,
                 20L,
-                "A-1",
-                "R",
-                100000,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_PRICE,
                 null
         ));
-        swapRequestRepository.save(SwapRequest.create(
+        swapRequestRepository.save(createRequest(
                 otherSwap,
                 202L,
                 1L,
@@ -80,9 +87,9 @@ class SwapRequestQueryServiceTest {
 
     @Test
     void should_return_received_summary_only_pending() {
-        Swap ownerSwap = swapRepository.save(Swap.create(103L, 10L, SwapStatus.OPEN));
+        Swap ownerSwap = swapRepository.save(createSwap(103L, 10L, SwapStatus.OPEN));
 
-        SwapRequest pending = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest pending = swapRequestRepository.save(createRequest(
                 ownerSwap,
                 103L,
                 1L,
@@ -93,7 +100,7 @@ class SwapRequestQueryServiceTest {
                 100000,
                 null
         ));
-        SwapRequest rejected = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest rejected = swapRequestRepository.save(createRequest(
                 ownerSwap,
                 103L,
                 1L,
@@ -116,10 +123,10 @@ class SwapRequestQueryServiceTest {
 
     @Test
     void should_return_sent_requests_for_owner() {
-        Swap targetSwap = swapRepository.save(Swap.create(104L, 10L, SwapStatus.OPEN));
-        Swap otherSwap = swapRepository.save(Swap.create(105L, 11L, SwapStatus.OPEN));
+        Swap targetSwap = swapRepository.save(createSwap(104L, 10L, SwapStatus.OPEN));
+        Swap otherSwap = swapRepository.save(createSwap(105L, 11L, SwapStatus.OPEN));
 
-        SwapRequest sent = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest sent = swapRequestRepository.save(createRequest(
                 targetSwap,
                 104L,
                 1L,
@@ -130,7 +137,7 @@ class SwapRequestQueryServiceTest {
                 120000,
                 "offer"
         ));
-        swapRequestRepository.save(SwapRequest.create(
+        swapRequestRepository.save(createRequest(
                 otherSwap,
                 105L,
                 1L,
@@ -151,9 +158,9 @@ class SwapRequestQueryServiceTest {
 
     @Test
     void should_not_include_canceled_in_sent_list() {
-        Swap targetSwap = swapRepository.save(Swap.create(106L, 10L, SwapStatus.OPEN));
+        Swap targetSwap = swapRepository.save(createSwap(106L, 10L, SwapStatus.OPEN));
 
-        SwapRequest canceled = swapRequestRepository.save(SwapRequest.create(
+        SwapRequest canceled = swapRequestRepository.save(createRequest(
                 targetSwap,
                 106L,
                 1L,
@@ -173,8 +180,8 @@ class SwapRequestQueryServiceTest {
 
     @Test
     void should_return_received_detail_for_swap() {
-        Swap ownerSwap = swapRepository.save(Swap.create(107L, 10L, SwapStatus.OPEN));
-        SwapRequest first = swapRequestRepository.save(SwapRequest.create(
+        Swap ownerSwap = swapRepository.save(createSwap(107L, 10L, SwapStatus.OPEN));
+        SwapRequest first = swapRequestRepository.save(createRequest(
                 ownerSwap,
                 107L,
                 1L,
@@ -185,7 +192,7 @@ class SwapRequestQueryServiceTest {
                 130000,
                 "message"
         ));
-        swapRequestRepository.save(SwapRequest.create(
+        swapRequestRepository.save(createRequest(
                 ownerSwap,
                 107L,
                 1L,
@@ -217,5 +224,45 @@ class SwapRequestQueryServiceTest {
                 .executeUpdate();
         entityManager.flush();
         entityManager.clear();
+    }
+
+    private Swap createSwap(Long ticketId, Long ownerUserId, SwapStatus status) {
+        return Swap.create(
+                ticketId,
+                ownerUserId,
+                DEFAULT_PERFORMANCE_ID,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_NUMBER,
+                DEFAULT_SEAT_PRICE,
+                status
+        );
+    }
+
+    private SwapRequest createRequest(
+            Swap swap,
+            Long targetTicketId,
+            Long offerPerformanceId,
+            Long offerTicketId,
+            Long offerOwnerUserId,
+            String offerSeatLabel,
+            String offerSeatType,
+            Integer offerSeatPrice,
+            String offerMessage
+    ) {
+        return SwapRequest.create(
+                swap,
+                targetTicketId,
+                offerPerformanceId,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                offerTicketId,
+                offerOwnerUserId,
+                offerSeatLabel,
+                offerSeatType,
+                DEFAULT_SEAT_NUMBER,
+                offerSeatPrice,
+                offerMessage
+        );
     }
 }

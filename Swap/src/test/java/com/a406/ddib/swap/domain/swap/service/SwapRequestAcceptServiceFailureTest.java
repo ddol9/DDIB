@@ -31,6 +31,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 class SwapRequestAcceptServiceFailureTest {
 
+    private static final Long DEFAULT_PERFORMANCE_ID = 3001L;
+    private static final Long DEFAULT_PERFORMANCE_OPTION_ID = 4001L;
+    private static final Integer DEFAULT_SEAT_NUMBER = 1;
+    private static final Integer DEFAULT_SEAT_PRICE = 100000;
+    private static final String DEFAULT_SEAT_LABEL = "A-1";
+    private static final String DEFAULT_SEAT_TYPE = "R";
+
     @Autowired
     private SwapRequestActionService swapRequestActionService;
 
@@ -42,8 +49,8 @@ class SwapRequestAcceptServiceFailureTest {
 
     @Test
     void should_not_update_when_ticketing_fails() {
-        Swap swap = swapRepository.save(Swap.create(301L, 10L, SwapStatus.OPEN));
-        SwapRequest request = swapRequestRepository.save(SwapRequest.create(
+        Swap swap = swapRepository.save(createSwap(301L, 10L, SwapStatus.OPEN));
+        SwapRequest request = swapRequestRepository.save(createRequest(
                 swap,
                 301L,
                 1L,
@@ -68,5 +75,45 @@ class SwapRequestAcceptServiceFailureTest {
         assertThat(reloaded.getAcceptedRequestId()).isNull();
         assertThat(reloaded.getCompletedAt()).isNull();
         assertThat(reloadedRequest.getRequestStatus()).isEqualTo(SwapRequestStatus.PENDING);
+    }
+
+    private Swap createSwap(Long ticketId, Long ownerUserId, SwapStatus status) {
+        return Swap.create(
+                ticketId,
+                ownerUserId,
+                DEFAULT_PERFORMANCE_ID,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_NUMBER,
+                DEFAULT_SEAT_PRICE,
+                status
+        );
+    }
+
+    private SwapRequest createRequest(
+            Swap swap,
+            Long targetTicketId,
+            Long offerPerformanceId,
+            Long offerTicketId,
+            Long offerOwnerUserId,
+            String offerSeatLabel,
+            String offerSeatType,
+            Integer offerSeatPrice,
+            String offerMessage
+    ) {
+        return SwapRequest.create(
+                swap,
+                targetTicketId,
+                offerPerformanceId,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                offerTicketId,
+                offerOwnerUserId,
+                offerSeatLabel,
+                offerSeatType,
+                DEFAULT_SEAT_NUMBER,
+                offerSeatPrice,
+                offerMessage
+        );
     }
 }
