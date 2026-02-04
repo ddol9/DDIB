@@ -6,6 +6,7 @@ import lombok.AccessLevel;
 import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.LocalDateTime;
 
@@ -169,4 +170,8 @@ public class Reservation {
     public void swapReservationNo(String newReservationNo) {
         this.reservationNo = newReservationNo;
     }
+
+    @Transient
+    @Setter
+    private String qrToken;
 }

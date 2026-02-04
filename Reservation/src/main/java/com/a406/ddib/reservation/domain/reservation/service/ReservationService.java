@@ -1,20 +1,21 @@
 package com.a406.ddib.reservation.domain.reservation.service;
 
+import java.util.List;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
 import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
-import com.a406.ddib.reservation.domain.reservation.dto.MyTicketListResponse;
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
 import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import com.a406.ddib.reservation.domain.reservation.exception.ReservationErrorCode;
 import com.a406.ddib.reservation.domain.reservation.repository.ReservationRepository;
 import com.a406.ddib.reservation.global.dto.CursorPageResponse;
 import com.a406.ddib.reservation.global.exception.CustomException;
-import lombok.RequiredArgsConstructor;
-import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Pageable;
-import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import java.util.List;
+import lombok.RequiredArgsConstructor;
 
 @Service
 @RequiredArgsConstructor
@@ -33,16 +34,11 @@ public class ReservationService {
      * @param cursor 마지막으로 조회한 reservationId (null이면 첫 페이지)
      * @param size   페이지 크기
      */
-    public CursorPageResponse<MyTicketListResponse> getMyTickets(Long userId, TicketType type, Long cursor, int size) {
+    public CursorPageResponse<Reservation> getMyTickets(Long userId, TicketType type, Long cursor, int size) {
         Pageable pageable = PageRequest.of(0, size + 1);
         List<Reservation> reservations = reservationRepository.findMyTickets(userId, type, cursor, pageable);
 
-        // DTO 변환 후 CursorPageResponse 생성
-        List<MyTicketListResponse> content = reservations.stream()
-                .map(MyTicketListResponse::from)
-                .toList();
-
-        return CursorPageResponse.of(content, size, MyTicketListResponse::getReservationId);
+        return CursorPageResponse.of(reservations, size, Reservation::getReservationId);
     }
 
     /**

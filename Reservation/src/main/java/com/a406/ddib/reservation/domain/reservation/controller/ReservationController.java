@@ -1,14 +1,20 @@
 package com.a406.ddib.reservation.domain.reservation.controller;
 
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
 import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
-import com.a406.ddib.reservation.domain.reservation.dto.MyTicketListResponse;
+import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
 import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import com.a406.ddib.reservation.domain.reservation.service.ReservationService;
-import com.a406.ddib.reservation.global.dto.CursorPageResponse;
 import com.a406.ddib.reservation.global.annotation.UserId;
+import com.a406.ddib.reservation.global.dto.CursorPageResponse;
+
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/reservations")
@@ -27,12 +33,12 @@ public class ReservationController {
      * @param size   페이지 크기 (기본값: 10)
      */
     @GetMapping("/my")
-    public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyTickets(
+    public ResponseEntity<CursorPageResponse<Reservation>> getMyTickets(
             @UserId Long userId,
             @RequestParam(defaultValue = "ALL", required = false) TicketType type,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
-        CursorPageResponse<MyTicketListResponse> response = reservationService.getMyTickets(userId, type, cursor, size);
+        CursorPageResponse<Reservation> response = reservationService.getMyTickets(userId, type, cursor, size);
         return ResponseEntity.ok(response);
     }
 
@@ -45,8 +51,8 @@ public class ReservationController {
             @UserId Long userId,
             @PathVariable Long reservationId) {
         MyTicketDetailResponse ticket = reservationService.getMyTicketDetail(userId, reservationId);
-        
-        // QR Token 생성 (RDB 저장 X)
+
+        // QR Token 생성 (RDB 저장 X, DTO에 설정)
         String qrToken = java.util.UUID.randomUUID().toString();
         ticket.setQrToken(qrToken);
 
