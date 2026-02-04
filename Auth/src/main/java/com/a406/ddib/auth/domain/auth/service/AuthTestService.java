@@ -40,8 +40,11 @@ public class AuthTestService {
     @Transactional
     public List<Long> createDummyUsers() {
         List<Long> createdUserIds = new ArrayList<>();
+        long startIndex = userRepository.findTopByOrderByUserIdDesc()
+                .map(User::getUserId)
+                .orElse(0L) + 1L;
 
-        for (int i = 1; i <= 10; i++) {
+        for (long i = startIndex; i < startIndex + 10; i++) {
             String phoneNumber = String.format("010-0000-%04d", i);
             String providerUid = "test_uid_" + i;
 

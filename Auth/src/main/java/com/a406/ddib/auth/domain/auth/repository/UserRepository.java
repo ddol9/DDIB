@@ -11,6 +11,8 @@ import java.util.Optional;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 
+    Optional<User> findTopByOrderByUserIdDesc();
+
     default Optional<UserVO> findByUserId(Long userId) {
         return findById(userId).map(UserVO::from);
     }
