@@ -1,6 +1,6 @@
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
-import { API_BASE_URL } from '@/shared/api/httpClient ';
+import { API_BASE_URL } from '@/shared/api/httpClient';
 /**
  * RealTime WebSocket connection for seat management
  * Uses STOMP over SockJS
