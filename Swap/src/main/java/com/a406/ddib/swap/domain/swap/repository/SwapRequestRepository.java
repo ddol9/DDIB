@@ -3,6 +3,7 @@ package com.a406.ddib.swap.domain.swap.repository;
 import com.a406.ddib.swap.domain.swap.entity.SwapRequest;
 import com.a406.ddib.swap.domain.swap.entity.SwapRequestStatus;
 import jakarta.persistence.LockModeType;
+import java.util.List;
 import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
@@ -18,6 +19,20 @@ public interface SwapRequestRepository extends JpaRepository<SwapRequest, Long>,
             Long offerTicketId,
             Long targetTicketId,
             SwapRequestStatus requestStatus
+    );
+
+    List<SwapRequest> findAllBySwap_SwapIdAndRequestStatus(Long swapId, SwapRequestStatus requestStatus);
+
+    List<SwapRequest> findAllByOfferOwnerUserIdAndRequestStatusAndSwap_PerformanceOptionId(
+            Long offerOwnerUserId,
+            SwapRequestStatus requestStatus,
+            Long performanceOptionId
+    );
+
+    List<SwapRequest> findAllByOfferTicketIdAndRequestStatusAndSwap_PerformanceOptionId(
+            Long offerTicketId,
+            SwapRequestStatus requestStatus,
+            Long performanceOptionId
     );
 
     // 비관적 락 조회
