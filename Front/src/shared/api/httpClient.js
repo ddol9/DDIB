@@ -1,4 +1,4 @@
-const API_BASE_URL = isProd ? import.meta.env.VITE_API_BASE_URL : '';
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 export const buildApiUrl = (path) => `${API_BASE_URL}/api${path}`;
 
