@@ -1,6 +1,6 @@
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
-
+import { API_BASE_URL } from '@/shared/api/httpClient ';
 /**
  * RealTime WebSocket connection for seat management
  * Uses STOMP over SockJS
@@ -23,7 +23,7 @@ export const createSeatWebSocket = ({
   let roomSubscription = null;
   let userSubscription = null;
 
-  const wsUrl = `http://localhost:8087/ws?queueToken=${encodeURIComponent(queueToken)}&performanceId=${performanceId}&optionId=${optionId}`;
+  const wsUrl = `${API_BASE_URL}/ws?queueToken=${encodeURIComponent(queueToken)}&performanceId=${performanceId}&optionId=${optionId}`;
 
   stompClient = new Client({
     webSocketFactory: () => new SockJS(wsUrl),
