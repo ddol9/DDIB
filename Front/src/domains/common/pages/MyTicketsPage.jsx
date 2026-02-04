@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button';
 import { Calendar, MapPin, Ticket, QrCode, X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { ImageWithFallback } from '@/shared/ui/ImageWithFallback';
 import { getMyReservations, getTicketDetail } from '@/domains/common/api/ticket.api';
+import { QRCodeCanvas } from 'qrcode.react';
 
 // 같은 공연(title + date)으로 티켓 그룹화
 const groupTicketsByPerformance = (tickets) => {
@@ -380,18 +381,8 @@ export function MyTicketsPage() {
                 <div className="bg-gradient-to-br from-primary/10 to-[#9BB9FF]/10 rounded-2xl p-8">
                   <div className="w-48 h-48 mx-auto bg-white rounded-xl flex items-center justify-center border-4 border-white shadow-lg overflow-hidden">
                     {currentQrToken ? (
-                      // QR Token이 있으면 이미지나 QR 코드 라이브러리를 사용해 표시해야 함.
-                      // 현재는 텍스트만 표시하거나 기존 Mock 유지
-                      <div className="flex flex-col items-center justify-center h-full w-full">
-                        <div className="grid grid-cols-6 gap-1 opacity-50">
-                          {Array.from({ length: 36 }).map((_, i) => (
-                            <div
-                              key={`${currentTicketIndex}-${i}`}
-                              className={`w-2 h-2 ${((i + currentTicketIndex) % 3 === 0 || (i * (currentTicketIndex + 1)) % 5 === 0) ? 'bg-black' : 'bg-white'}`}
-                            />
-                          ))}
-                        </div>
-                        <p className="text-[10px] text-muted-foreground mt-2 break-all px-2 hidden">{currentQrToken}</p>
+                      <div className="flex flex-col items-center justify-center h-full w-full p-2">
+                        <QRCodeCanvas value={currentQrToken} size={160} />
                       </div>
                     ) : (
                       <div className="flex items-center justify-center h-full text-muted-foreground">

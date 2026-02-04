@@ -30,7 +30,7 @@ export const getMyReservations = async ({ type = 'ALL', cursor = null, size = 10
 };
 
 export const getTicketDetail = async (reservationId) => {
-    const response = await httpClient.get(`/reservations/${reservationId}`, {
+    const response = await httpClient.get(`/reservations/my/${reservationId}`, {
         headers: buildAuthHeaders(),
     });
 
