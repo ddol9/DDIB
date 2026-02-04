@@ -1,66 +1,20 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
-import { Calendar, MapPin, Ticket, QrCode, X, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Calendar, MapPin, Ticket, QrCode, X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { ImageWithFallback } from '@/shared/ui/ImageWithFallback';
-
-// 원본 예매 데이터 (좌석이 여러 개인 경우 있음)
-const mockBookings = [
-  {
-    id: 1,
-    title: '레미제라블',
-    venue: '블루스퀘어 신한카드홀',
-    date: '2024.02.15 (목) 19:00',
-    image: 'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
-    seats: ['VIP A-5', 'VIP A-6'],
-    bookingNumber: 'BK12345678',
-    status: 'upcoming',
-  },
-  {
-    id: 2,
-    title: '백조의 호수',
-    venue: 'LG아트센터',
-    date: '2024.02.20 (화) 14:00',
-    image: 'https://images.unsplash.com/photo-1508807526345-15e9b5f4eaff?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxiYWxsZXQlMjBwZXJmb3JtYW5jZXxlbnwxfHx8fDE3NjgzNTEwMjh8MA&ixlib=rb-4.1.0&q=80&w=1080',
-    seats: ['R C-12'],
-    bookingNumber: 'BK87654321',
-    status: 'upcoming',
-  },
-  {
-    id: 3,
-    title: '오페라의 유령',
-    venue: '샤롯데씨어터',
-    date: '2023.12.10 (일) 19:00',
-    image: 'https://images.unsplash.com/photo-1566735355837-2269c24e644e?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjb25jZXJ0JTIwcGVyZm9ybWFuY2V8ZW58MXx8fHwxNzY4Mjc5MzA2fDA&ixlib=rb-4.1.0&q=80&w=1080',
-    seats: ['S F-8', 'S F-9'],
-    bookingNumber: 'BK11223344',
-    status: 'past',
-  },
-];
-
-// 좌석별로 개별 티켓으로 변환
-const mockMyTickets = mockBookings.flatMap((booking) =>
-  booking.seats.map((seat, index) => ({
-    id: `${booking.id}-${index}`,
-    title: booking.title,
-    venue: booking.venue,
-    date: booking.date,
-    image: booking.image,
-    seat: seat,
-    bookingNumber: `${booking.bookingNumber}-${index + 1}`,
-    status: booking.status,
-    originalBookingId: booking.id,
-  }))
-);
+import { getMyReservations, getTicketDetail } from '@/domains/common/api/ticket.api';
 
 // 같은 공연(title + date)으로 티켓 그룹화
 const groupTicketsByPerformance = (tickets) => {
   const groups = {};
   tickets.forEach((ticket) => {
-    const key = `${ticket.title}-${ticket.date}`;
+    // Group by performanceId instead of title-date to be safer
+    const key = `${ticket.performanceId}-${ticket.date}`;
+
     if (!groups[key]) {
       groups[key] = {
         key,
@@ -68,6 +22,7 @@ const groupTicketsByPerformance = (tickets) => {
         venue: ticket.venue,
         date: ticket.date,
         image: ticket.image,
+        performanceId: ticket.performanceId,
         status: ticket.status,
         tickets: [],
       };
@@ -77,14 +32,105 @@ const groupTicketsByPerformance = (tickets) => {
   return Object.values(groups);
 };
 
+const formatDate = (dateString) => {
+  if (!dateString) return '';
+  const date = new Date(dateString);
+  const days = ['일', '월', '화', '수', '목', '금', '토'];
+
+  const yyyy = date.getFullYear();
+  const mm = String(date.getMonth() + 1).padStart(2, '0');
+  const dd = String(date.getDate()).padStart(2, '0');
+  const day = days[date.getDay()];
+  const hh = String(date.getHours()).padStart(2, '0');
+  const min = String(date.getMinutes()).padStart(2, '0');
+
+  return `${yyyy}.${mm}.${dd} (${day}) ${hh}:${min}`;
+};
+
 export function MyTicketsPage() {
   const navigate = useNavigate();
-  const [filter, setFilter] = useState('upcoming');
+  const [filter, setFilter] = useState('upcoming'); // 'upcoming' | 'past'
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [currentTicketIndex, setCurrentTicketIndex] = useState(0);
+  const [currentQrToken, setCurrentQrToken] = useState(null);
 
-  const filteredTickets = mockMyTickets.filter((t) => t.status === filter);
-  const groupedTickets = groupTicketsByPerformance(filteredTickets);
+  const [tickets, setTickets] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [nextCursor, setNextCursor] = useState(null);
+  const [hasNext, setHasNext] = useState(false);
+
+  // Fetch tickets whenever filter changes
+  useEffect(() => {
+    setTickets([]);
+    setNextCursor(null);
+    setHasNext(false);
+    loadTickets(null, filter);
+  }, [filter]);
+
+  // Fetch QR Token when ticket is selected or changed
+  useEffect(() => {
+    const fetchQrToken = async () => {
+      if (!selectedGroup) return;
+
+      const ticket = selectedGroup.tickets[currentTicketIndex];
+      if (!ticket) return;
+
+      try {
+        const detail = await getTicketDetail(ticket.id); // ticket.id is reservationId
+        setCurrentQrToken(detail.qrToken);
+      } catch (error) {
+        console.error('Failed to fetch ticket detail:', error);
+        setCurrentQrToken(null);
+      }
+    };
+
+    setCurrentQrToken(null); // Reset while fetching
+    fetchQrToken();
+  }, [selectedGroup, currentTicketIndex]);
+
+  const loadTickets = async (cursor, typeFilter) => {
+    if (isLoading) return;
+    setIsLoading(true);
+    try {
+      const type = typeFilter === 'upcoming' ? 'UPCOMING' : 'PAST';
+      const response = await getMyReservations({ type, cursor, size: 10 });
+
+      const { content, nextCursor: newCursor, hasNext: newHasNext } = response;
+
+      const newTickets = content.map(r => {
+        return {
+          id: r.reservationId,
+          performanceId: r.performanceId,
+          title: r.performanceTitle || '공연 정보 없음',
+          venue: r.venueName || '공연장 정보 없음',
+          date: formatDate(r.performanceStartAt),
+          image: r.performanceImg || '',
+          seat: r.seatLabel,
+          bookingNumber: r.reservationNo,
+          status: typeFilter,
+          price: r.price,
+          seatType: r.seatType
+        };
+      });
+
+      setTickets(prev => cursor ? [...prev, ...newTickets] : newTickets);
+      setNextCursor(newCursor);
+      setHasNext(newHasNext);
+
+    } catch (error) {
+      console.error('Failed to load tickets:', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleLoadMore = () => {
+    if (hasNext && !isLoading) {
+      loadTickets(nextCursor, filter);
+    }
+  };
+
+  const groupedTickets = groupTicketsByPerformance(tickets);
 
   const handleOpenTicketModal = (group, index = 0) => {
     setSelectedGroup(group);
@@ -123,7 +169,7 @@ export function MyTicketsPage() {
               : 'bg-secondary text-foreground hover:bg-muted'
               }`}
           >
-            예정된 공연 ({mockMyTickets.filter((t) => t.status === 'upcoming').length})
+            예정된 공연
           </button>
           <button
             onClick={() => setFilter('past')}
@@ -132,7 +178,7 @@ export function MyTicketsPage() {
               : 'bg-secondary text-foreground hover:bg-muted'
               }`}
           >
-            지난 공연 ({mockMyTickets.filter((t) => t.status === 'past').length})
+            지난 공연
           </button>
         </div>
 
@@ -140,7 +186,7 @@ export function MyTicketsPage() {
         <div className="space-y-4">
           {groupedTickets.map((group) => (
             <div key={group.key} className="relative">
-               {/* 스택 효과 - 티켓이 여러 장일 때 뒤에 겹쳐 보이는 카드들 */}
+              {/* 스택 효과 - 티켓이 여러 장일 때 뒤에 겹쳐 보이는 카드들 */}
               {group.tickets.length > 1 && (
                 <>
                   <div className="absolute top-2 left-2 right-2 h-full bg-white rounded-2xl border border-border shadow-sm -z-10" />
@@ -237,7 +283,13 @@ export function MyTicketsPage() {
             </div>
           ))}
 
-          {groupedTickets.length === 0 && (
+          {isLoading && (
+            <div className="flex justify-center py-8">
+              <RefreshCw className="w-8 h-8 animate-spin text-primary" />
+            </div>
+          )}
+
+          {!isLoading && groupedTickets.length === 0 && (
             <Card className="text-center py-16">
               <Ticket className="w-16 h-16 mx-auto mb-4 text-muted-foreground opacity-50" />
               <p className="text-lg font-medium mb-2">
@@ -251,6 +303,13 @@ export function MyTicketsPage() {
               </Button>
             </Card>
           )}
+
+          {/* Load More Button */}
+          {hasNext && !isLoading && (
+            <div className="text-center pt-4">
+              <Button variant="outline" onClick={handleLoadMore}>더 보기</Button>
+            </div>
+          )}
         </div>
       </div>
 
@@ -262,6 +321,7 @@ export function MyTicketsPage() {
               onClick={() => {
                 setSelectedGroup(null);
                 setCurrentTicketIndex(0);
+                setCurrentQrToken(null);
               }}
               className="absolute top-4 right-4 p-2 hover:bg-secondary rounded-full transition-colors z-10"
             >
@@ -275,11 +335,10 @@ export function MyTicketsPage() {
                   <button
                     key={idx}
                     onClick={() => setCurrentTicketIndex(idx)}
-                    className={`w-2 h-2 rounded-full transition-all ${
-                      idx === currentTicketIndex
-                        ? 'bg-primary w-4'
-                        : 'bg-muted-foreground/30'
-                    }`}
+                    className={`w-2 h-2 rounded-full transition-all ${idx === currentTicketIndex
+                      ? 'bg-primary w-4'
+                      : 'bg-muted-foreground/30'
+                      }`}
                   />
                 ))}
               </div>
@@ -319,15 +378,26 @@ export function MyTicketsPage() {
                 )}
 
                 <div className="bg-gradient-to-br from-primary/10 to-[#9BB9FF]/10 rounded-2xl p-8">
-                  <div className="w-48 h-48 mx-auto bg-white rounded-xl flex items-center justify-center border-4 border-white shadow-lg">
-                    <div className="grid grid-cols-6 gap-1">
-                      {Array.from({ length: 36 }).map((_, i) => (
-                        <div
-                          key={`${currentTicketIndex}-${i}`}
-                          className={`w-2 h-2 ${((i + currentTicketIndex) % 3 === 0 || (i * (currentTicketIndex + 1)) % 5 === 0) ? 'bg-black' : 'bg-white'}`}
-                        />
-                      ))}
-                    </div>
+                  <div className="w-48 h-48 mx-auto bg-white rounded-xl flex items-center justify-center border-4 border-white shadow-lg overflow-hidden">
+                    {currentQrToken ? (
+                      // QR Token이 있으면 이미지나 QR 코드 라이브러리를 사용해 표시해야 함.
+                      // 현재는 텍스트만 표시하거나 기존 Mock 유지
+                      <div className="flex flex-col items-center justify-center h-full w-full">
+                        <div className="grid grid-cols-6 gap-1 opacity-50">
+                          {Array.from({ length: 36 }).map((_, i) => (
+                            <div
+                              key={`${currentTicketIndex}-${i}`}
+                              className={`w-2 h-2 ${((i + currentTicketIndex) % 3 === 0 || (i * (currentTicketIndex + 1)) % 5 === 0) ? 'bg-black' : 'bg-white'}`}
+                            />
+                          ))}
+                        </div>
+                        <p className="text-[10px] text-muted-foreground mt-2 break-all px-2 hidden">{currentQrToken}</p>
+                      </div>
+                    ) : (
+                      <div className="flex items-center justify-center h-full text-muted-foreground">
+                        <RefreshCw className="w-8 h-8 animate-spin" />
+                      </div>
+                    )}
                   </div>
                   <p className="text-sm text-muted-foreground mt-4">
                     입장 시 QR 코드를 스캔해주세요
@@ -343,9 +413,14 @@ export function MyTicketsPage() {
                 </div>
                 <div className="flex justify-between py-2 border-b border-border">
                   <span className="text-muted-foreground">좌석</span>
-                  <span className="font-medium text-primary font-bold">
-                    {selectedGroup.tickets[currentTicketIndex].seat}
-                  </span>
+                  <div className="text-right">
+                    <span className="font-medium text-primary font-bold block">
+                      {selectedGroup.tickets[currentTicketIndex].seat}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {selectedGroup.tickets[currentTicketIndex].seatType}
+                    </span>
+                  </div>
                 </div>
                 <div className="flex justify-between py-2">
                   <span className="text-muted-foreground">예매번호</span>
@@ -370,4 +445,3 @@ export function MyTicketsPage() {
     </Layout>
   );
 }
-
