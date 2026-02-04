@@ -1,6 +1,7 @@
 package com.a406.ddib.reservation.global.config;
 
 import com.a406.ddib.reservation.domain.event.dto.TicketIssuedEvent;
+import com.a406.ddib.reservation.domain.event.dto.TicketRefundedEvent;
 import com.a406.ddib.reservation.domain.event.dto.TicketSwappedReservationEvent;
 import java.util.HashMap;
 import java.util.Map;
@@ -68,6 +69,29 @@ public class KafkaConsumerConfig {
         ConcurrentKafkaListenerContainerFactory<String, TicketIssuedEvent> factory =
                 new ConcurrentKafkaListenerContainerFactory<>();
         factory.setConsumerFactory(ticketIssuedConsumerFactory());
+        factory.setAutoStartup(autoStartup);
+        return factory;
+    }
+
+    @Bean
+    public ConsumerFactory<String, TicketRefundedEvent> ticketRefundedConsumerFactory() {
+        Map<String, Object> props = baseConsumerProps();
+        JsonDeserializer<TicketRefundedEvent> jsonDeserializer =
+                new JsonDeserializer<>(TicketRefundedEvent.class, false);
+        jsonDeserializer.addTrustedPackages("com.a406.ddib.reservation.domain.event.dto");
+        return new DefaultKafkaConsumerFactory<>(
+                props,
+                new StringDeserializer(),
+                new ErrorHandlingDeserializer<>(jsonDeserializer)
+        );
+    }
+
+    @Bean
+    public ConcurrentKafkaListenerContainerFactory<String, TicketRefundedEvent>
+            ticketRefundedKafkaListenerContainerFactory() {
+        ConcurrentKafkaListenerContainerFactory<String, TicketRefundedEvent> factory =
+                new ConcurrentKafkaListenerContainerFactory<>();
+        factory.setConsumerFactory(ticketRefundedConsumerFactory());
         factory.setAutoStartup(autoStartup);
         return factory;
     }
