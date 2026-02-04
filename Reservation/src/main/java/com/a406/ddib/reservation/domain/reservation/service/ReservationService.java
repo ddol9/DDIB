@@ -7,6 +7,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
 import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import com.a406.ddib.reservation.domain.reservation.exception.ReservationErrorCode;
@@ -43,9 +44,11 @@ public class ReservationService {
     /**
      * 내 티켓 상세 조회
      */
-    public Reservation getMyTicketDetail(Long userId, Long reservationId) {
-        return reservationRepository
+    public MyTicketDetailResponse getMyTicketDetail(Long userId, Long reservationId) {
+        Reservation reservation = reservationRepository
                 .findByReservationIdAndOwnerUserId(reservationId, userId)
                 .orElseThrow(() -> new CustomException(ReservationErrorCode.TICKET_NOT_FOUND));
+
+        return MyTicketDetailResponse.from(reservation);
     }
 }

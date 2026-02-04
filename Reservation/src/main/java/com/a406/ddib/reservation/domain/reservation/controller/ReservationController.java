@@ -7,6 +7,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
 import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import com.a406.ddib.reservation.domain.reservation.service.ReservationService;
@@ -46,15 +47,15 @@ public class ReservationController {
      * GET /api/reservations/my/{reservationId}
      */
     @GetMapping("/my/{reservationId}")
-    public ResponseEntity<Reservation> getMyTicketDetail(
+    public ResponseEntity<MyTicketDetailResponse> getMyTicketDetail(
             @UserId Long userId,
             @PathVariable Long reservationId) {
-        Reservation reservation = reservationService.getMyTicketDetail(userId, reservationId);
+        MyTicketDetailResponse ticket = reservationService.getMyTicketDetail(userId, reservationId);
 
-        // QR Token 생성 (RDB 저장 X, Transient 필드에 설정)
+        // QR Token 생성 (RDB 저장 X, DTO에 설정)
         String qrToken = java.util.UUID.randomUUID().toString();
-        reservation.setQrToken(qrToken);
+        ticket.setQrToken(qrToken);
 
-        return ResponseEntity.ok(reservation);
+        return ResponseEntity.ok(ticket);
     }
 }
