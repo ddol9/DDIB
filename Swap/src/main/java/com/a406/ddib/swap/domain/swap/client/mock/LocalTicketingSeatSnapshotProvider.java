@@ -13,13 +13,22 @@ public class LocalTicketingSeatSnapshotProvider implements TicketingSeatSnapshot
     public TicketingSeatSnapshot getTicketSeatSnapshot(Long ticketId) {
         long base = ticketId != null ? ticketId : 0L;
         long performanceId = 1000L + (base % 10);
+        long performanceOptionId = 4000L + (base % 10);
         String seatLabel = "A-" + (base % 100);
+        int seatNumber = (int) (base % 100);
         String seatType = switch ((int) (base % 3)) {
             case 0 -> "R";
             case 1 -> "S";
             default -> "A";
         };
         int seatPrice = 100000 + (int) (base % 5) * 10000;
-        return new TicketingSeatSnapshot(performanceId, seatLabel, seatType, seatPrice);
+        return new TicketingSeatSnapshot(
+                performanceId,
+                performanceOptionId,
+                seatLabel,
+                seatNumber,
+                seatType,
+                seatPrice
+        );
     }
 }

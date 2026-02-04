@@ -46,6 +46,9 @@ public class SwapRequest extends BaseTimeEntity {
     @Column(name = "offer_performance_id")
     private Long offerPerformanceId;
 
+    @Column(name = "offer_performance_option_id", nullable = false)
+    private Long offerPerformanceOptionId;
+
     @Column(name = "offer_ticket_id", nullable = false)
     private Long offerTicketId;
 
@@ -57,6 +60,9 @@ public class SwapRequest extends BaseTimeEntity {
 
     @Column(name = "offer_seat_type")
     private String offerSeatType;
+
+    @Column(name = "offer_seat_number", nullable = false)
+    private Integer offerSeatNumber;
 
     @Column(name = "offer_seat_price")
     private Integer offerSeatPrice;
@@ -72,10 +78,12 @@ public class SwapRequest extends BaseTimeEntity {
             Swap swap,
             Long targetTicketId,
             Long offerPerformanceId,
+            Long offerPerformanceOptionId,
             Long offerTicketId,
             Long offerOwnerUserId,
             String offerSeatLabel,
             String offerSeatType,
+            Integer offerSeatNumber,
             Integer offerSeatPrice,
             String offerMessage
     ) {
@@ -84,10 +92,12 @@ public class SwapRequest extends BaseTimeEntity {
                 .swap(swap)
                 .targetTicketId(targetTicketId)
                 .offerPerformanceId(offerPerformanceId)
+                .offerPerformanceOptionId(offerPerformanceOptionId)
                 .offerTicketId(offerTicketId)
                 .offerOwnerUserId(offerOwnerUserId)
                 .offerSeatLabel(offerSeatLabel)
                 .offerSeatType(offerSeatType)
+                .offerSeatNumber(offerSeatNumber)
                 .offerSeatPrice(offerSeatPrice)
                 .offerMessage(offerMessage)
                 .requestStatus(SwapRequestStatus.PENDING)

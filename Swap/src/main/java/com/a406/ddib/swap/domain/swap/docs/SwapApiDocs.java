@@ -7,6 +7,7 @@ import com.a406.ddib.swap.domain.swap.service.dto.SwapNoticeResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestActionResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapSeatStatusResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapToggleResponse;
 import com.a406.ddib.swap.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
@@ -126,6 +127,31 @@ public final class SwapApiDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public @interface GetSent {
+    }
+
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Operation(
+            summary = "좌석 상태 맵 조회",
+            description = "교환 라운지 좌석 전체 상태(내 좌석/받은 요청/보낸 요청/교환 가능/불가)를 조회합니다."
+    )
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
+    @Parameter(name = "performanceOptionId", in = ParameterIn.QUERY, required = false,
+            description = "공연 옵션(회차) ID, 전달 시 불일치하면 400 반환")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "성공",
+                    content = @Content(schema = @Schema(implementation = SwapSeatStatusResponse.class),
+                            examples = @ExampleObject(value = SwapExamples.SEAT_STATUS_RESPONSE))),
+            @ApiResponse(responseCode = "400", description = "잘못된 요청",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "403", description = "접근 불가",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "502", description = "Ticketing 연동 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
+            @ApiResponse(responseCode = "503", description = "Ticketing 연동 실패",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public @interface GetSeatStatus {
     }
 
     @Target(ElementType.METHOD)

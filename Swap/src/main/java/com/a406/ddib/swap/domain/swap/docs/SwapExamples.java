@@ -140,4 +140,38 @@ public final class SwapExamples {
               "requestStatus": "CANCELED"
             }
             """;
+
+    public static final String SEAT_STATUS_RESPONSE = """
+            {
+              "swapId": 1,
+              "performanceId": 3001,
+              "performanceOptionId": 4001,
+              "myTicketId": 1001,
+              "mySeat": {
+                "seatId": 501,
+                "seatLabel": "A",
+                "seatNumber": 5,
+                "seatType": "VIP",
+                "price": 120000
+              },
+              "seats": [
+                {
+                  "seatId": 501,
+                  "seatLabel": "A",
+                  "seatNumber": 5,
+                  "seatType": "VIP",
+                  "price": 120000,
+                  "status": "ME"
+                },
+                {
+                  "seatId": 502,
+                  "seatLabel": "A",
+                  "seatNumber": 6,
+                  "seatType": "VIP",
+                  "price": 120000,
+                  "status": "AVAILABLE"
+                }
+              ]
+            }
+            """;
 }
