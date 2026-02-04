@@ -32,6 +32,9 @@ public class Swap extends BaseTimeEntity {
     @Column(name = "performance_id")
     private Long performanceId;
 
+    @Column(name = "performance_option_id", nullable = false)
+    private Long performanceOptionId;
+
     // 요청을 받는 대상 티켓
     @Column(name = "ticket_id", nullable = false, unique = true)
     private Long ticketId;
@@ -44,6 +47,9 @@ public class Swap extends BaseTimeEntity {
 
     @Column(name = "seat_type")
     private String seatType;
+
+    @Column(name = "seat_number", nullable = false)
+    private Integer seatNumber;
 
     @Column(name = "seat_price")
     private Integer seatPrice;
@@ -58,10 +64,26 @@ public class Swap extends BaseTimeEntity {
     @Column(name = "completed_at")
     private LocalDateTime completedAt;
 
-    public static Swap create(Long ticketId, Long ownerUserId, SwapStatus status) {
+    public static Swap create(
+            Long ticketId,
+            Long ownerUserId,
+            Long performanceId,
+            Long performanceOptionId,
+            String seatLabel,
+            String seatType,
+            Integer seatNumber,
+            Integer seatPrice,
+            SwapStatus status
+    ) {
         return Swap.builder()
                 .ticketId(ticketId)
                 .ownerUserId(ownerUserId)
+                .performanceId(performanceId)
+                .performanceOptionId(performanceOptionId)
+                .seatLabel(seatLabel)
+                .seatType(seatType)
+                .seatNumber(seatNumber)
+                .seatPrice(seatPrice)
                 .status(status)
                 .build();
     }
@@ -71,8 +93,10 @@ public class Swap extends BaseTimeEntity {
             Long ticketId,
             Long ownerUserId,
             Long performanceId,
+            Long performanceOptionId,
             String seatLabel,
             String seatType,
+            Integer seatNumber,
             Integer seatPrice,
             SwapStatus status
     ) {
@@ -80,8 +104,10 @@ public class Swap extends BaseTimeEntity {
                 .ticketId(ticketId)
                 .ownerUserId(ownerUserId)
                 .performanceId(performanceId)
+                .performanceOptionId(performanceOptionId)
                 .seatLabel(seatLabel)
                 .seatType(seatType)
+                .seatNumber(seatNumber)
                 .seatPrice(seatPrice)
                 .status(status)
                 .build();
