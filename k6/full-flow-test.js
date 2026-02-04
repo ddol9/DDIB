@@ -11,10 +11,13 @@ const OPTION_ID = 1;
 const TOTAL_SEATS = 98;
 const ALL_SEATS = Array.from({ length: TOTAL_SEATS }, (_, i) => i + 1);
 
-const MAX_VUS = __ENV.MAX_VUS ? parseInt(__ENV.MAX_VUS) : 50;
+const MAX_VUS = __ENV.MAX_VUS ? parseInt(__ENV.MAX_VUS) : 100;
 const EARLY_EXIT_RATE = __ENV.EARLY_EXIT_RATE ? parseFloat(__ENV.EARLY_EXIT_RATE) : 0.3; // 30%
-const EARLY_EXIT_MIN_MS = __ENV.EARLY_EXIT_MIN_MS ? parseInt(__ENV.EARLY_EXIT_MIN_MS) : 5000;
-const EARLY_EXIT_MAX_MS = __ENV.EARLY_EXIT_MAX_MS ? parseInt(__ENV.EARLY_EXIT_MAX_MS) : 12000;
+const EARLY_EXIT_MIN_MS = __ENV.EARLY_EXIT_MIN_MS ? parseInt(__ENV.EARLY_EXIT_MIN_MS) : 3000;
+const EARLY_EXIT_MAX_MS = __ENV.EARLY_EXIT_MAX_MS ? parseInt(__ENV.EARLY_EXIT_MAX_MS) : 8000;
+const WAIT_POLL_MS = __ENV.WAIT_POLL_MS ? parseInt(__ENV.WAIT_POLL_MS) : 1000;  // SSE 폴링 간격
+const WAIT_MAX_MS = __ENV.WAIT_MAX_MS ? parseInt(__ENV.WAIT_MAX_MS) : 30000;    // 토큰 대기 최대 시간
+const WS_SESSION_MS = __ENV.WS_SESSION_MS ? parseInt(__ENV.WS_SESSION_MS) : 15000; // WS 세션 시간
 
 // ==================== 메트릭 ====================
 // 대기열
@@ -115,11 +118,39 @@ function pickRandomSeats(count, unavailable) {
   return available.slice(0, Math.min(count, available.length));
 }
 
-// ==================== 1단계: 대기열 진입 & 토큰 발급 ====================
+// ==================== SSE 응답 파싱 헬퍼 ====================
+function parseQueueStatus(body) {
+  if (!body) return null;
+  // SSE data: 라인에서 JSON 파싱
+  const lines = body.split('\n');
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const line = lines[i];
+    if (line.startsWith('data:')) {
+      try {
+        const data = JSON.parse(line.substring(5).trim());
+        if (data.status && (data.queueToken || data.rank !== undefined)) {
+          return data;
+        }
+      } catch (e) {}
+    }
+  }
+  // fallback: 전체 body에서 직접 파싱
+  const tokenMatch = body.match(/"queueToken"\s*:\s*"([^"]+)"/);
+  const statusMatch = body.match(/"status"\s*:\s*"([A-Z_]+)"/);
+  const rankMatch = body.match(/"rank"\s*:\s*(\d+)/);
+  if (!statusMatch) return null;
+  return {
+    status: statusMatch[1],
+    queueToken: tokenMatch ? tokenMatch[1] : null,
+    rank: rankMatch ? parseInt(rankMatch[1]) : null,
+  };
+}
+
+// ==================== 1단계: 대기열 진입 & 토큰 발급 (폴링 방식) ====================
 function joinQueueAndGetToken(userId) {
   const queueStart = Date.now();
 
-  // 1. 대기열 등록
+  // 1. 대기열 등록 (같은 userId로 재등록 시 기존 토큰 자동 삭제)
   const joinRes = http.post(
     `${QUEUE_URL}/api/queue/in`,
     JSON.stringify({ performanceId: PERFORMANCE_ID, optionId: OPTION_ID }),
@@ -139,52 +170,48 @@ function joinQueueAndGetToken(userId) {
   }
   queueJoined.add(1);
 
-  // 2. SSE로 토큰 발급 대기
-  // k6 http는 SSE 스트리밍을 직접 지원하지 않으므로 timeout으로 처리
-  // 스케줄러가 1초마다 발급하므로 보통 3~6초 내에 ISSUED 수신
-  const sseRes = http.get(
-    `${QUEUE_URL}/api/queue/status?performanceId=${PERFORMANCE_ID}&optionId=${OPTION_ID}`,
-    {
-      headers: {
-        'X-User-Id': userId.toString(),
-        'Accept': 'text/event-stream',
-      },
-      timeout: '15s',
+  // 2. 폴링 방식으로 토큰 발급 대기
+  // k6 http.get()은 SSE 스트리밍을 지원하지 않으므로 반복 폴링 사용
+  const pollStart = Date.now();
+  while (Date.now() - pollStart < WAIT_MAX_MS) {
+    const sseRes = http.get(
+      `${QUEUE_URL}/api/queue/status?performanceId=${PERFORMANCE_ID}&optionId=${OPTION_ID}`,
+      {
+        headers: {
+          'X-User-Id': userId.toString(),
+          'Accept': 'text/event-stream',
+        },
+        timeout: '5s',
+      }
+    );
+
+    // timeout이어도 body에 데이터가 있을 수 있으므로 항상 파싱 시도
+    const body = sseRes.body || '';
+    if (!body) {
+      sleep(WAIT_POLL_MS / 1000);
+      continue;
     }
-  );
 
-  // SSE 응답에서 queueToken 파싱
-  const body = sseRes.body || '';
-  const tokenMatch = body.match(/"queueToken"\s*:\s*"([^"]+)"/);
-  const statusMatch = body.match(/"status"\s*:\s*"ISSUED"/);
-
-  if (tokenMatch && statusMatch) {
-    const queueToken = tokenMatch[1];
-    queueToTokenTime.add(Date.now() - queueStart);
-    tokenIssued.add(1);
-    console.log(`[VU ${__VU}] 토큰 발급 완료: ${queueToken.substring(0, 8)}...`);
-    return queueToken;
-  }
-
-  // SSE timeout - 응답이 잘려서 토큰을 못 읽은 경우
-  // data: 라인별로 재시도 파싱
-  const lines = body.split('\n');
-  for (const line of lines) {
-    if (line.startsWith('data:')) {
-      try {
-        const data = JSON.parse(line.substring(5).trim());
-        if (data.status === 'ISSUED' && data.queueToken) {
-          queueToTokenTime.add(Date.now() - queueStart);
-          tokenIssued.add(1);
-          console.log(`[VU ${__VU}] 토큰 발급 완료 (재파싱): ${data.queueToken.substring(0, 8)}...`);
-          return data.queueToken;
-        }
-      } catch (e) {}
+    const parsed = parseQueueStatus(body);
+    if (parsed) {
+      if (parsed.status === 'ISSUED' && parsed.queueToken) {
+        queueToTokenTime.add(Date.now() - queueStart);
+        tokenIssued.add(1);
+        console.log(`[VU ${__VU}] 토큰 발급 완료: ${parsed.queueToken.substring(0, 8)}...`);
+        return parsed.queueToken;
+      }
+      if (parsed.status === 'REJECT') {
+        console.log(`[VU ${__VU}] 대기열 거절`);
+        return null;
+      }
+      // WAITING 상태 → 계속 폴링
     }
+
+    sleep(WAIT_POLL_MS / 1000);
   }
 
   tokenFailed.add(1);
-  console.log(`[VU ${__VU}] 토큰 발급 실패 (SSE 파싱 실패)`);
+  console.log(`[VU ${__VU}] 토큰 발급 실패 (대기 타임아웃 ${WAIT_MAX_MS / 1000}s)`);
   return null;
 }
 
@@ -356,7 +383,7 @@ function seatSelection(userId, queueToken) {
         sockjsSend(socket, createStompFrame('DISCONNECT', {}));
       }
       socket.close();
-    }, 25000);
+    }, WS_SESSION_MS);
   });
 
   check(res, { 'WebSocket 연결 성공': (r) => r && r.status === 101 });
@@ -364,15 +391,17 @@ function seatSelection(userId, queueToken) {
 
 // ==================== 메인: 전체 플로우 ====================
 export default function () {
-  const userId = __VU * 10000 + __ITER + 1;
+  // [핵심 수정] userId를 VU 단위로 고정
+  // 같은 userId로 재등록하면 registerWaitQueue()가 기존 토큰을 삭제 → 슬롯 반환
+  // 이전: __VU * 10000 + __ITER + 1 (매 iteration마다 다른 userId → 토큰 누적)
+  const userId = __VU;
 
   // 1단계: 대기열 → 토큰 발급
   const queueToken = joinQueueAndGetToken(userId);
 
   if (!queueToken) {
-    console.log(`[VU ${__VU}] 토큰 없이 테스트 모드로 진행`);
-    // 토큰 없이도 RealTime 서버는 테스트 모드로 연결 허용
-    seatSelection(userId, '');
+    console.log(`[VU ${__VU}] 토큰 발급 실패, 다음 iteration에서 재시도`);
+    sleep(2);
     return;
   }
 

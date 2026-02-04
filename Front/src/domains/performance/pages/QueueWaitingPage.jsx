@@ -5,6 +5,7 @@ import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Users, AlertCircle, TrendingDown } from 'lucide-react';
 import { registerQueue, connectQueueStatusSSE } from '../api/queue.api';
+import { removeStorageItem } from '@/shared/storage/localStorage';
 
 export function QueueWaitingPage() {
   const navigate = useNavigate();
@@ -12,6 +13,8 @@ export function QueueWaitingPage() {
   const location = useLocation();
   const ticket = location.state;
   const optionId = ticket.optionId;
+  const QUEUE_TOKEN_KEY = 'queue_token';
+  const SEAT_PAGE_VALID_KEY = 'seat_page_valid';
   const [queueNumber, setQueueNumber] = useState(0);
   const [totalWaiting, setTotalWaiting] = useState(0);
   const [initialRank, setInitialRank] = useState(null);
@@ -21,6 +24,10 @@ export function QueueWaitingPage() {
 
     const startQueue = async () => {
       try {
+        // always reset queue token to start from queue
+        removeStorageItem(QUEUE_TOKEN_KEY);
+        sessionStorage.removeItem(SEAT_PAGE_VALID_KEY);
+
         await registerQueue({ performanceId: id, optionId });
 
         abortController = connectQueueStatusSSE({
@@ -32,9 +39,7 @@ export function QueueWaitingPage() {
             if (data.status === 'WAITING') {
               setQueueNumber(data.rank);
               setTotalWaiting((prev) => Math.max(prev, data.rank));
-              if (initialRank === null) {
-                setInitialRank(data.rank);
-              }
+              setInitialRank((prev) => (prev === null ? data.rank : prev));
             } else if (data.status === 'ISSUED') {
               // replace: true로 history에서 queue 페이지 제거 (뒤로가기 시 queue 페이지로 돌아감 방지)
               // sessionStorage 플래그로 좌석 페이지 진입 허용
@@ -68,9 +73,10 @@ export function QueueWaitingPage() {
     };
   }, [navigate, id, optionId, ticket]);
 
-  const progressLabel = `${queueNumber.toLocaleString()} / ${(
-    initialRank ?? queueNumber
-  ).toLocaleString()}`;
+  const progressPercent = Math.max(
+    0,
+    Math.min(100, Math.round((1 - queueNumber / (initialRank || 1)) * 100)),
+  );
 
   return (
     <Layout currentPage="performances">
@@ -98,13 +104,13 @@ export function QueueWaitingPage() {
                 <div
                   className="h-full bg-gradient-to-r from-primary to-[#9BB9FF] transition-all duration-1000 ease-out rounded-full"
                   style={{
-                    width: `${Math.max(0, Math.min(100, (queueNumber / (initialRank || 1)) * 100))}%`,
+                    width: `${progressPercent}%`,
                   }}
                 />
               </div>
               <div className="flex justify-between mt-2 text-sm text-muted-foreground">
-                <span>현재 순서 / 전체 대기 인원</span>
-                <span>{progressLabel}</span>
+                <span>현재 진행률</span>
+                <span>{progressPercent}%</span>
               </div>
             </div>
 
