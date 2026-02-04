@@ -199,6 +199,8 @@ public class QueueService {
                 .flatMap(currentActiveCount -> {
                     long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
+                    log.info("Queue issue check: performanceId={}, optionId={}, active={}, availableSlots={}, countToIssue={}",
+                            performanceId, optionId, currentActiveCount, availableSlots, countToIssue);
 
                     if (availableSlots <= 0) {
                         log.warn("여유 슬롯이 없어 발급을 건너뜁니다.");

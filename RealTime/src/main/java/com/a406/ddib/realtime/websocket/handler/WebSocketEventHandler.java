@@ -3,6 +3,7 @@ package com.a406.ddib.realtime.websocket.handler;
 import com.a406.ddib.realtime.domain.seat.dto.SeatReleaseResult;
 import com.a406.ddib.realtime.domain.seat.service.SeatEventService;
 import com.a406.ddib.realtime.domain.seat.service.SeatLockService;
+import com.a406.ddib.realtime.domain.seat.service.TokenValidationService;
 import com.a406.ddib.realtime.websocket.interceptor.TokenAuthInterceptor;
 import com.a406.ddib.realtime.websocket.room.RoomManager;
 import lombok.RequiredArgsConstructor;
@@ -23,6 +24,7 @@ public class WebSocketEventHandler {
     private final RoomManager roomManager;
     private final SeatLockService seatLockService;
     private final SeatEventService seatEventService;
+    private final TokenValidationService tokenValidationService;
 
     @EventListener
     public void handleSessionConnected(SessionConnectedEvent event) {
@@ -38,7 +40,6 @@ public class WebSocketEventHandler {
         Long userId = (Long) attributes.get(TokenAuthInterceptor.ATTR_USER_ID);
         Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
         Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
-
         if (userId == null || performanceId == null || optionId == null) {
             log.warn("Session connected but missing attributes: {}", sessionId);
             return;
@@ -69,6 +70,7 @@ public class WebSocketEventHandler {
         Long userId = (Long) attributes.get(TokenAuthInterceptor.ATTR_USER_ID);
         Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
         Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
+        String tokenId = (String) attributes.get(TokenAuthInterceptor.ATTR_TOKEN_ID);
         Boolean goingToPayment = (Boolean) attributes.get("goingToPayment");
 
         if (userId != null && performanceId != null && optionId != null) {
@@ -84,6 +86,11 @@ public class WebSocketEventHandler {
                         sessionId, userId);
             } else {
                 // 새로고침/뒤로가기 - 선점 해제
+                if (tokenId != null) {
+                    tokenValidationService.invalidateToken(performanceId, optionId, tokenId);
+                    log.info("Session disconnected - token invalidated: sessionId={}, userId={}, tokenId={}",
+                            sessionId, userId, tokenId);
+                }
                 SeatReleaseResult result = seatLockService.releaseAllSeatsForUser(userId, performanceId, optionId);
                 if (result.hasReleasedSeats()) {
                     seatEventService.publishReleaseResult(result);

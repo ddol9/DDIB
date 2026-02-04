@@ -11,7 +11,10 @@ const OPTION_ID = 1;
 const TOTAL_SEATS = 98;
 const ALL_SEATS = Array.from({ length: TOTAL_SEATS }, (_, i) => i + 1);
 
-const MAX_VUS = __ENV.MAX_VUS ? parseInt(__ENV.MAX_VUS) : 100;
+const MAX_VUS = __ENV.MAX_VUS ? parseInt(__ENV.MAX_VUS) : 50;
+const EARLY_EXIT_RATE = __ENV.EARLY_EXIT_RATE ? parseFloat(__ENV.EARLY_EXIT_RATE) : 0.3; // 30%
+const EARLY_EXIT_MIN_MS = __ENV.EARLY_EXIT_MIN_MS ? parseInt(__ENV.EARLY_EXIT_MIN_MS) : 5000;
+const EARLY_EXIT_MAX_MS = __ENV.EARLY_EXIT_MAX_MS ? parseInt(__ENV.EARLY_EXIT_MAX_MS) : 12000;
 
 // ==================== 메트릭 ====================
 // 대기열
@@ -205,6 +208,17 @@ function seatSelection(userId, queueToken) {
     const MAX_ACTIONS = 4;
 
     socket.on('open', () => {});
+
+    // Simulate refresh/close: disconnect after a short random time
+    if (Math.random() < EARLY_EXIT_RATE) {
+      const earlyExitDelay = EARLY_EXIT_MIN_MS + Math.random() * (EARLY_EXIT_MAX_MS - EARLY_EXIT_MIN_MS);
+      socket.setTimeout(function () {
+        if (stompConnected) {
+          sockjsSend(socket, createStompFrame('DISCONNECT', {}));
+        }
+        socket.close();
+      }, earlyExitDelay);
+    }
 
     socket.on('message', (data) => {
       if (data === 'o') {

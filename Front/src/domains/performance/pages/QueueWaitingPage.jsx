@@ -3,9 +3,8 @@ import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
-import { Users, Clock, AlertCircle, TrendingDown } from 'lucide-react';
+import { Users, AlertCircle, TrendingDown } from 'lucide-react';
 import { registerQueue, connectQueueStatusSSE } from '../api/queue.api';
-
 
 export function QueueWaitingPage() {
   const navigate = useNavigate();
@@ -14,39 +13,36 @@ export function QueueWaitingPage() {
   const ticket = location.state;
   const optionId = ticket.optionId;
   const [queueNumber, setQueueNumber] = useState(0);
-  const [estimatedWait, setEstimatedWait] = useState(0); // seconds
   const [totalWaiting, setTotalWaiting] = useState(0);
+  const [initialRank, setInitialRank] = useState(null);
 
   useEffect(() => {
-    // Real API integration
     let abortController = null;
 
     const startQueue = async () => {
       try {
-        // 1. Register Queue
         await registerQueue({ performanceId: id, optionId });
 
-        // 2. Connect SSE
         abortController = connectQueueStatusSSE({
           performanceId: id,
           optionId,
           onMessage: (data) => {
-            console.log("발급된 Queue Token : " + JSON.stringify(data));
+            console.log('Queue Token data: ' + JSON.stringify(data));
 
             if (data.status === 'WAITING') {
               setQueueNumber(data.rank);
-              // Simple estimation: assume 10 seconds per person (can be adjusted)
-              setEstimatedWait(data.rank * 10);
-              setTotalWaiting(prev => Math.max(prev, data.rank)); // just an approximation or omit
+              setTotalWaiting((prev) => Math.max(prev, data.rank));
+              if (initialRank === null) {
+                setInitialRank(data.rank);
+              }
             } else if (data.status === 'ISSUED') {
-              // Token is already saved in API layer, just navigate
-              // replace: true로 history에서 queue 페이지 제거 (뒤로가기 시 queue 페이지 스킵)
-              // sessionStorage에 플래그 설정하여 정상 진입임을 표시
+              // replace: true로 history에서 queue 페이지 제거 (뒤로가기 시 queue 페이지로 돌아감 방지)
+              // sessionStorage 플래그로 좌석 페이지 진입 허용
               sessionStorage.setItem('seat_page_valid', 'true');
               setTimeout(() => {
                 navigate(paths.performanceSeats(id), {
                   state: { ...ticket, queueToken: data.queueToken },
-                  replace: true
+                  replace: true,
                 });
               }, 500);
             } else if (data.status === 'REJECT') {
@@ -56,8 +52,7 @@ export function QueueWaitingPage() {
           },
           onError: (err) => {
             console.error('SSE Error:', err);
-            // Optionally handle reconnection or error display
-          }
+          },
         });
       } catch (error) {
         console.error('Failed to register queue:', error);
@@ -73,21 +68,17 @@ export function QueueWaitingPage() {
     };
   }, [navigate, id, optionId, ticket]);
 
-  const formatTime = (seconds) => {
-    const minutes = Math.floor(seconds / 60);
-    const secs = seconds % 60;
-    return `${minutes}분 ${secs}초`;
-  };
-
-  const progress = Math.max(0, 100 - (queueNumber / 287) * 100);
+  const progressLabel = `${queueNumber.toLocaleString()} / ${(
+    initialRank ?? queueNumber
+  ).toLocaleString()}`;
 
   return (
     <Layout currentPage="performances">
       <div className="max-w-2xl mx-auto space-y-8">
         {/* Header */}
         <div className="text-center">
-          <h1 className="text-4xl font-bold mb-4">예매 대기열</h1>
-          <p className="text-xl text-muted-foreground">좌석 선택을 위해 대기 중입니다.</p>
+          <h1 className="text-4xl font-bold mb-4">실시간 대기열</h1>
+          <p className="text-xl text-muted-foreground">잠시만 기다려 주세요. 곧 입장합니다.</p>
         </div>
 
         {/* Main Queue Display */}
@@ -95,11 +86,10 @@ export function QueueWaitingPage() {
           <div className="space-y-8">
             {/* Queue Number */}
             <div>
-              <p className="text-lg text-muted-foreground mb-2">나의 대기 번호</p>
+              <p className="text-lg text-muted-foreground mb-2">현재 대기 순서</p>
               <div className="text-7xl font-bold bg-gradient-to-r from-primary to-[#9BB9FF] bg-clip-text text-transparent mb-2">
                 {queueNumber.toLocaleString()}번
               </div>
-              <p className="text-sm text-muted-foreground">현재 대기 번호 중 287번째</p>
             </div>
 
             {/* Progress Bar */}
@@ -107,29 +97,23 @@ export function QueueWaitingPage() {
               <div className="h-4 bg-muted rounded-full overflow-hidden">
                 <div
                   className="h-full bg-gradient-to-r from-primary to-[#9BB9FF] transition-all duration-1000 ease-out rounded-full"
-                  style={{ width: `${progress}%` }}
+                  style={{
+                    width: `${Math.max(0, Math.min(100, (queueNumber / (initialRank || 1)) * 100))}%`,
+                  }}
                 />
               </div>
               <div className="flex justify-between mt-2 text-sm text-muted-foreground">
-                <span>진행률</span>
-                <span>{Math.round(progress)}%</span>
+                <span>현재 순서 / 전체 대기 인원</span>
+                <span>{progressLabel}</span>
               </div>
             </div>
 
             {/* Stats Grid */}
-            <div className="grid grid-cols-2 gap-4 max-w-md mx-auto">
-              <div className="bg-accent/50 rounded-xl p-4">
-                <div className="flex items-center justify-center gap-2 mb-2">
-                  <Clock className="w-5 h-5 text-primary" />
-                  <span className="text-sm font-medium">예상 대기 시간</span>
-                </div>
-                <p className="text-2xl font-bold">{formatTime(estimatedWait)}</p>
-              </div>
-
+            <div className="grid grid-cols-1 gap-4 max-w-md mx-auto">
               <div className="bg-accent/50 rounded-xl p-4">
                 <div className="flex items-center justify-center gap-2 mb-2">
                   <Users className="w-5 h-5 text-primary" />
-                  <span className="text-sm font-medium">대기 중인 인원</span>
+                  <span className="text-sm font-medium">총 대기 인원</span>
                 </div>
                 <p className="text-2xl font-bold">{totalWaiting.toLocaleString()}명</p>
               </div>
@@ -149,24 +133,24 @@ export function QueueWaitingPage() {
         <Card className="border-primary/20 bg-accent/30">
           <h3 className="text-lg font-bold mb-4 flex items-center gap-2">
             <AlertCircle className="w-5 h-5 text-primary" />
-            대기 안내
+            안내 사항
           </h3>
           <ul className="space-y-3 text-sm text-muted-foreground">
             <li className="flex items-start gap-2">
-              <span className="text-primary font-bold">•</span>
-              <span>대기 중 새로고침을 하시면 순번이 변경될 수 있습니다.</span>
+              <span className="text-primary font-bold">1</span>
+              <span>이 페이지를 새로고침/종료하지 마세요.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-primary font-bold">•</span>
-              <span>여러 기기에서 동시에 접속하면 순서가 지연될 수 있습니다.</span>
+              <span className="text-primary font-bold">2</span>
+              <span>순서가 되면 자동으로 좌석선택 페이지로 이동합니다.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-primary font-bold">•</span>
-              <span>대기 시간이 변동될 수 있으니 참고해주세요.</span>
+              <span className="text-primary font-bold">3</span>
+              <span>대기 순서는 실시간으로 자동 갱신됩니다.</span>
             </li>
             <li className="flex items-start gap-2">
-              <span className="text-primary font-bold">•</span>
-              <span>입장 후 5분 내 좌석을 선택해야 합니다.</span>
+              <span className="text-primary font-bold">4</span>
+              <span>입장 후 5분 이내에 좌석을 선택해 주세요.</span>
             </li>
           </ul>
         </Card>
