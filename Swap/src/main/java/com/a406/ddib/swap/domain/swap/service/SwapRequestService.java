@@ -78,10 +78,12 @@ public class SwapRequestService {
                 swap,
                 targetTicketId,
                 offerSnapshot.performanceId(),
+                offerSnapshot.performanceOptionId(),
                 offerTicketId,
                 requesterId,
                 offerSnapshot.seatLabel(),
                 offerSnapshot.seatType(),
+                offerSnapshot.seatNumber(),
                 offerSnapshot.seatPrice(),
                 message
         );
