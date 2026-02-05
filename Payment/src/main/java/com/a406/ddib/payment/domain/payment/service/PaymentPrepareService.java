@@ -14,11 +14,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class PaymentPrepareService {
 
@@ -36,6 +38,14 @@ public class PaymentPrepareService {
 
 	@Transactional
 	public PaymentPrepareResponse prepare(PaymentPrepareRequest request, Long userId) {
+		log.info(
+			"Payment prepare request: userId={}, tokenId={}, performanceId={}, optionId={}, seatIds={}",
+			userId,
+			request.tokenId(),
+			request.performanceId(),
+			request.optionId(),
+			request.seatIds()
+		);
 		List<String> seatIds = normalizeSeatIds(request.seatIds());
 		if (seatIds.isEmpty()) {
 			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
@@ -46,6 +56,12 @@ public class PaymentPrepareService {
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
 		int amount = paymentAmountCalculator.calculateAmount(seatIds);
+		log.info(
+			"Payment prepare normalized: tokenId={}, seatIds={}, amount={}",
+			request.tokenId(),
+			seatIds,
+			amount
+		);
 
 		return paymentRepository.findByTokenId(request.tokenId())
 			.map(payment -> {
