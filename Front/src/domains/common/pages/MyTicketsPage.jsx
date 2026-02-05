@@ -7,6 +7,7 @@ import { Button } from '@/shared/ui/Button';
 import { Calendar, MapPin, Ticket, QrCode, X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { ImageWithFallback } from '@/shared/ui/ImageWithFallback';
 import { getMyReservations, getTicketDetail } from '@/domains/common/api/ticket.api';
+import { toggleSwap } from '@/domains/exchange/api/swap.api';
 import { QRCodeCanvas } from 'qrcode.react';
 
 // 같은 공연(title + date)으로 티켓 그룹화
@@ -54,6 +55,7 @@ export function MyTicketsPage() {
   const [selectedGroup, setSelectedGroup] = useState(null);
   const [currentTicketIndex, setCurrentTicketIndex] = useState(0);
   const [currentQrToken, setCurrentQrToken] = useState(null);
+  const [exchangeLoadingKey, setExchangeLoadingKey] = useState(null);
 
   const [tickets, setTickets] = useState([]);
   const [isLoading, setIsLoading] = useState(false);
@@ -140,6 +142,42 @@ export function MyTicketsPage() {
   const handleOpenTicketModal = (group, index = 0) => {
     setSelectedGroup(group);
     setCurrentTicketIndex(index);
+  };
+
+  const handleGoToExchange = async (group) => {
+    const groupTickets = Array.isArray(group?.tickets) ? group.tickets : [];
+    const activeTicket = groupTickets[0] || null;
+    const ticketId = activeTicket?.ticketId;
+
+    if (!ticketId) {
+      alert('티켓 정보가 없어 좌석 교환을 시작할 수 없습니다.');
+      return;
+    }
+
+    setExchangeLoadingKey(group.key);
+    try {
+      const response = await toggleSwap({ ticketId, status: 'OPEN' });
+      const swapId = response?.swapId ?? null;
+
+      const nextTickets = groupTickets.map((ticket, index) =>
+        index === 0 ? { ...ticket, swapId } : ticket
+      );
+
+      navigate(paths.exchangeProcess(swapId), {
+        state: {
+          ...group,
+          tickets: nextTickets,
+          seats: groupTickets.map((ticket) => ticket.seat),
+          swapId,
+          performanceOptionId: activeTicket?.performanceOptionId ?? null,
+        },
+      });
+    } catch (error) {
+      console.error('교환 활성화 변경에 실패했습니다:', error);
+      alert(error?.message || '좌석 교환을 시작하지 못했습니다. 잠시 후 다시 시도해주세요.');
+    } finally {
+      setExchangeLoadingKey(null);
+    }
   };
 
   const handlePrevTicket = () => {
@@ -262,9 +300,17 @@ export function MyTicketsPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          onClick={() => navigate(paths.exchangeProcess(group.performanceId || 1), { state: { ...group, seats: group.tickets.map(t => t.seat) } })}
+                          disabled={exchangeLoadingKey === group.key}
+                          onClick={() => handleGoToExchange(group)}
                         >
-                          좌석 교환
+                          {exchangeLoadingKey === group.key ? (
+                            <>
+                              <RefreshCw className="w-4 h-4 animate-spin" />
+                              좌석 교환 준비중
+                            </>
+                          ) : (
+                            '좌석 교환'
+                          )}
                         </Button>
                       )}
                     </div>
