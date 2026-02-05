@@ -531,7 +531,7 @@ build-react:
     # ARM 빌드 보장 (OCI A1 Flex)
     - docker buildx create --use || true
 
-    - docker buildx build --platform linux/arm64 --build-arg VITE_API_BASE_URL=$VITE_API_BASE_URL -t $DOCKERHUB_USERNAME/react:$IMAGE_TAG -t $DOCKERHUB_USERNAME/react:latest --push Front
+    - docker buildx build --platform linux/arm64 --build-arg VITE_API_BASE_URL=$VITE_API_BASE_URL --build-arg VITE_TOSS_CLIENT_KEY=$VITE_TOSS_CLIENT_KEY -t $DOCKERHUB_USERNAME/react:$IMAGE_TAG -t $DOCKERHUB_USERNAME/react:latest --push Front
 
 # =========================
 # DEPLOY REACT
