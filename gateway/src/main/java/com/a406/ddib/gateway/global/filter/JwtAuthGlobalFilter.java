@@ -46,6 +46,7 @@ public class JwtAuthGlobalFilter implements GlobalFilter {
 
             // ===== Ticket 조회 =====
             "/api/ticketing/performances/**",
+            "/api/ticketing/performances",
 
             // ===== Test =====
             "/api/ticketing/test/**",
