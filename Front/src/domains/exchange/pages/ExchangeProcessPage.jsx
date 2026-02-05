@@ -1,5 +1,5 @@
 ﻿import { useEffect, useMemo, useState } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation, useParams } from 'react-router-dom';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
@@ -74,6 +74,7 @@ const buildSeatKey = (seatType, seatLabel, seatNumber) => {
 const normalizeSeatKey = (value) => (value || '').replace(/\s+/g, '').toUpperCase();
 
 export function ExchangeProcessPage() {
+  const { swapId: swapIdParam } = useParams();
   const location = useLocation();
   const ticket = location.state || {};
 
@@ -119,7 +120,7 @@ export function ExchangeProcessPage() {
   const [activeSeatIndex, setActiveSeatIndex] = useState(0);
   const activeSeat = mySeats[activeSeatIndex];
 
-  const [activeSwapId, setActiveSwapId] = useState(ticket.swapId || null);
+  const [activeSwapId, setActiveSwapId] = useState(ticket.swapId || swapIdParam || null);
   const [performanceOptionId, setPerformanceOptionId] = useState(ticket.performanceOptionId || null);
   const [seatItems, setSeatItems] = useState([]);
 
@@ -164,7 +165,7 @@ export function ExchangeProcessPage() {
       setErrorMessage('');
       try {
         const [seatStatus, received, sent] = await Promise.all([
-          getSwapSeatStatus({ swapId: activeSwapId, performanceOptionId }),
+          getSwapSeatStatus({ swapId: activeSwapId }),
           getReceivedRequests({ swapId: activeSwapId }),
           getSentRequests(),
         ]);
@@ -315,7 +316,9 @@ export function ExchangeProcessPage() {
   const getReceivedRequestFromSeat = (seat) => {
     const seatKey = normalizeSeatKey(buildSeatKey(seat.zone, seat.row, seat.number));
     return receivedRequests.find((req) => {
-      const requestKey = normalizeSeatKey(buildSeatKey(req.offerSeatType, req.offerSeatLabel));
+      const requestKey = normalizeSeatKey(
+        buildSeatKey(req.offerSeatType, req.offerSeatLabel, req.offerSeatNumber)
+      );
       return seatKey === requestKey;
     });
   };
@@ -374,7 +377,14 @@ export function ExchangeProcessPage() {
 
   const handleAcceptRequest = async () => {
     const request = selectedSeat ? getReceivedRequestFromSeat(selectedSeat) : null;
-    if (!request || !activeSwapId) return;
+    if (!activeSwapId) {
+      setErrorMessage('교환 정보가 없어 요청을 처리할 수 없습니다.');
+      return;
+    }
+    if (!request) {
+      setErrorMessage('선택한 좌석에 대한 요청 정보를 찾을 수 없습니다.');
+      return;
+    }
 
     try {
       await acceptSwapRequest({ swapId: activeSwapId, requestId: request.requestId });
@@ -389,7 +399,14 @@ export function ExchangeProcessPage() {
 
   const handleRejectRequest = async () => {
     const request = selectedSeat ? getReceivedRequestFromSeat(selectedSeat) : null;
-    if (!request || !activeSwapId) return;
+    if (!activeSwapId) {
+      setErrorMessage('교환 정보가 없어 요청을 처리할 수 없습니다.');
+      return;
+    }
+    if (!request) {
+      setErrorMessage('선택한 좌석에 대한 요청 정보를 찾을 수 없습니다.');
+      return;
+    }
 
     try {
       await rejectSwapRequest({ swapId: activeSwapId, requestId: request.requestId });
