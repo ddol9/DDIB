@@ -1,3 +1,7 @@
 spring:
   config:
     import: optional:file:.env[.properties]
+  data:
+    redis:
+      host: ${REALTIME_REDIS_HOST:localhost}
+      port: ${REALTIME_REDIS_PORT:6379}

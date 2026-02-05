@@ -16,3 +16,7 @@
     console:
       enabled: true
       path: /h2-console
+  data:
+    redis:
+      host: ${SWAP_REDIS_HOST:localhost}
+      port: ${SWAP_REDIS_PORT:6379}

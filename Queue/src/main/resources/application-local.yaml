@@ -5,3 +5,7 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: ${AUTH_SPRING_JPA_DDL_AUTO:update}
+  data:
+    redis:
+      host: ${QUEUE_REDIS_HOST:localhost}
+      port: ${QUEUE_REDIS_PORT:6379}
