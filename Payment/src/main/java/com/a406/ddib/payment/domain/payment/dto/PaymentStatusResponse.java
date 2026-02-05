@@ -5,6 +5,7 @@ import java.time.Instant;
 import java.util.List;
 
 public record PaymentStatusResponse(
+	Long paymentId,
 	String orderId,
 	String status,
 	int amount,
@@ -16,6 +17,7 @@ public record PaymentStatusResponse(
 ) {
 	public static PaymentStatusResponse from(Payment payment, Instant expiresAt) {
 		return new PaymentStatusResponse(
+			payment.getId(),
 			payment.getOrderId(),
 			payment.getStatus().name(),
 			payment.getAmount(),
