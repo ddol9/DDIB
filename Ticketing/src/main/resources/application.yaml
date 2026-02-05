@@ -19,8 +19,6 @@ spring:
     driver-class-name: com.mysql.cj.jdbc.Driver
   data:
     redis:
-      host: ${TICKETING_REDIS_HOST:localhost}
-      port: ${TICKETING_REDIS_PORT:6379}
       refresh: auth:refresh:{userId}
       blacklist: auth:blacklist:{tokenId}
   kafka:
