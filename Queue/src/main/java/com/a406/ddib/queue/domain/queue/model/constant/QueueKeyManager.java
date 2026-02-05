@@ -1,7 +1,5 @@
 package com.a406.ddib.queue.domain.queue.model.constant;
 
-import java.util.Arrays;
-
 /**
  * Redis 키를 생성하고 관리하는 유틸리티 클래스.
  * 모든 키 생성 로직을 중앙에서 관리하여 일관성을 유지하고 유지보수성을 높입니다.
@@ -14,6 +12,7 @@ public final class QueueKeyManager {
 
     private static final String WAITING_QUEUE_PATTERN = "queue:waiting:performance:*:option:*";
     private static final String OPTION_PART = ":option:";
+    private static final String HASH_TAG_PART = ":%s";
     private static final String QUEUE_TOKEN_PART = ":queueToken";
     private static final String QUEUE_TOKEN_PATTERN_SUFFIX = ":queueToken:*";
 
@@ -38,26 +37,43 @@ public final class QueueKeyManager {
 
     /**
      * 활성 유저의 토큰 정보를 저장하는 키를 생성합니다. (Value)
-     * "performance:{performanceId}:option:{optionId}:queueToken:{queueToken}"
+     * "performance:{performanceId}:option:{optionId}:{po-...}:queueToken:{queueToken}"
      */
     public static String getActiveTokenKey(Long performanceId, Long optionId, String queueToken) {
-        return ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId + QUEUE_TOKEN_PART + ":" + queueToken;
+        String scopeTag = getScopeTag(performanceId, optionId);
+        return ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId
+                + HASH_TAG_PART.formatted(scopeTag)
+                + QUEUE_TOKEN_PART + ":" + queueToken;
     }
 
     /**
      * 특정 공연/옵션의 활성 토큰 개수를 세기 위한 스캔 패턴을 생성합니다.
-     * "performance:{performanceId}:option:{optionId}:queueToken:*"
+     * "performance:{performanceId}:option:{optionId}:{po-...}:queueToken:*"
      */
     public static String getActiveTokenScanPattern(Long performanceId, Long optionId) {
-        return ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId + QUEUE_TOKEN_PATTERN_SUFFIX;
+        String scopeTag = getScopeTag(performanceId, optionId);
+        return ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId
+                + HASH_TAG_PART.formatted(scopeTag)
+                + QUEUE_TOKEN_PATTERN_SUFFIX;
     }
 
     /**
      * 사용자 ID를 통해 발급된 토큰을 조회하기 위한 키를 생성합니다. (Value)
-     * "user:{userId}:performance:{performanceId}:option:{optionId}:queueToken"
+     * "user:{userId}:performance:{performanceId}:option:{optionId}:{po-...}:queueToken"
      */
     public static String getUserTokenKey(Long userId, Long performanceId, Long optionId) {
-        return USER_TOKEN_PREFIX + userId + ":" + ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId + QUEUE_TOKEN_PART;
+        String scopeTag = getScopeTag(performanceId, optionId);
+        return USER_TOKEN_PREFIX + userId + ":" + ACTIVE_TOKEN_PREFIX + performanceId + OPTION_PART + optionId
+                + HASH_TAG_PART.formatted(scopeTag)
+                + QUEUE_TOKEN_PART;
+    }
+
+    /**
+     * Redis Cluster hash slot 정렬을 위한 hash tag.
+     * 같은 performance/option 범위의 키들이 동일 slot을 사용한다.
+     */
+    public static String getScopeTag(Long performanceId, Long optionId) {
+        return "{po-" + performanceId + "-" + optionId + "}";
     }
 
     /**
