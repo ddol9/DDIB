@@ -15,8 +15,8 @@ export const paths = {
   myTickets: '/ticket/my',
   ticketDetail: (ticketId = ':ticketId') => `/ticket/${ticketId}`,
   exchange: '/exchange',
-  exchangeProcess: (performanceId = ':performanceId') => `/exchange/${performanceId}`,
-  exchangeComparison: (performanceId = ':performanceId') => `/exchange/${performanceId}/compare`,
+  exchangeProcess: (swapId = ':swapId') => `/exchange/${swapId}`,
+  exchangeComparison: (swapId = ':swapId') => `/exchange/${swapId}/compare`,
   profile: '/profile',
   legacy: {
     browse: '/browse',
