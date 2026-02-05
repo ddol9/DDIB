@@ -58,6 +58,11 @@ spec:
                 secretKeyRef:
                   name: swap-secret
                   key: SWAP_KAFKA_BOOTSTRAP_SERVERS
+            - name: TICKETING_ROUTE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: swap-secret
+                  key: TICKETING_ROUTE_URL
           readinessProbe:
             httpGet:
               path: /actuator/health/readiness

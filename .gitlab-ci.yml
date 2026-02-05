@@ -309,6 +309,7 @@ deploy-swap:
       --from-literal=SWAP_DB_PASSWORD="$SWAP_DB_PASSWORD" \
       --from-literal=SWAP_REDIS_HOST="$SWAP_REDIS_HOST" \
       --from-literal=SWAP_KAFKA_BOOTSTRAP_SERVERS="$SWAP_KAFKA_BOOTSTRAP_SERVERS" \
+      --from-literal=TICKETING_ROUTE_URL="$TICKETING_ROUTE_URL" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
     sudo kubectl create secret docker-registry regcred \
