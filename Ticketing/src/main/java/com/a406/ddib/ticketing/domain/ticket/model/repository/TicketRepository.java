@@ -31,6 +31,8 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
 
     List<Ticket> findAllByPaymentId(Long paymentId);
 
+    List<Ticket> findAllByPerformanceOptionIdAndStatus(Long performanceOptionId, TicketStatus status);
+
     @Query(
             value = "select t.id as ticketId, t.status as status, t.price as price, "
                     + "t.seatId as seatId, s.seatLabel as seatLabel, s.seatNumber as seatNumber, "
