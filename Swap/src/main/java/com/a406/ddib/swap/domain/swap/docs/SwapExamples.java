@@ -17,7 +17,7 @@ public final class SwapExamples {
             {
               "targetTicketId": 1001,
               "offerTicketId": 2001,
-              "message": "좌석 변경 가능할까요?"
+              "message": "醫뚯꽍 蹂寃?媛?ν븷源뚯슂?"
             }
             """;
 
@@ -46,7 +46,7 @@ public final class SwapExamples {
                 "swapId": 1,
                 "performanceId": 3001,
                 "targetTicketId": 1001,
-                "targetSeatLabel": "A-1",
+                "targetSeatLabel": "A-1",`r`n                "targetSeatNumber": 1,
                 "targetSeatType": "R",
                 "targetSeatPrice": 120000,
                 "swapStatus": "OPEN",
@@ -55,11 +55,11 @@ public final class SwapExamples {
                 "requestId": 10,
                 "offerTicketId": 2001,
                 "offerUserId": 20,
-                "offerSeatLabel": "B-1",
+                "offerSeatLabel": "B-1",`r`n                "offerSeatNumber": 1,
                 "offerSeatType": "S",
                 "offerSeatPrice": 110000,
                 "requestStatus": "PENDING",
-                "offerMessage": "좌석 변경 가능할까요?"
+                "offerMessage": "醫뚯꽍 蹂寃?媛?ν븷源뚯슂?"
               }
             ]
             """;
@@ -70,7 +70,7 @@ public final class SwapExamples {
                 "swapId": 1,
                 "performanceId": 3001,
                 "targetTicketId": 1001,
-                "targetSeatLabel": "A-1",
+                "targetSeatLabel": "A-1",`r`n                "targetSeatNumber": 1,
                 "targetSeatType": "R",
                 "targetSeatPrice": 120000,
                 "swapStatus": "OPEN",
@@ -79,11 +79,11 @@ public final class SwapExamples {
                 "requestId": 10,
                 "offerTicketId": 2001,
                 "offerUserId": 20,
-                "offerSeatLabel": "B-1",
+                "offerSeatLabel": "B-1",`r`n                "offerSeatNumber": 1,
                 "offerSeatType": "S",
                 "offerSeatPrice": 110000,
                 "requestStatus": "PENDING",
-                "offerMessage": "좌석 변경 가능할까요?"
+                "offerMessage": "醫뚯꽍 蹂寃?媛?ν븷源뚯슂?"
               }
             ]
             """;
@@ -101,10 +101,10 @@ public final class SwapExamples {
                   "offerTicketId": 2001,
                   "counterpartUserId": 20,
                   "performanceId": 3001,
-                  "targetSeatLabel": "A-1",
+                  "targetSeatLabel": "A-1",`r`n                "targetSeatNumber": 1,
                   "targetSeatType": "R",
                   "targetSeatPrice": 120000,
-                  "offerSeatLabel": "B-1",
+                  "offerSeatLabel": "B-1",`r`n                "offerSeatNumber": 1,
                   "offerSeatType": "S",
                   "offerSeatPrice": 110000
                 }
