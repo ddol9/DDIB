@@ -1,5 +1,6 @@
 package com.a406.ddib.auth.domain.auth.docs;
 
+import com.a406.ddib.auth.domain.auth.dto.SocialLoginUrlResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestBody;
@@ -23,7 +24,7 @@ public interface AuthApiDocs {
 
     @Operation(summary = "소셜 로그인 페이지 URL", description = "소셜 로그인 페이지로 리다이렉트하기 위한 URL을 반환하거나 리다이렉트합니다.")
     @ApiDoc(summary = "소셜 로그인 페이지 URL", description = "소셜 로그인 페이지로 리다이렉트하기 위한 URL을 반환하거나 리다이렉트합니다.", responseSchema = Void.class)
-    ResponseEntity<Void> loginUrl(@PathVariable("provider") String provider);
+    ResponseEntity<SocialLoginUrlResponse> loginUrl(@PathVariable("provider") String provider);
 
     @Operation(summary = "토큰 갱신", description = "Refresh Token을 이용해 Access Token을 갱신합니다.")
     @ApiDoc(summary = "토큰 갱신", description = "Refresh Token을 이용해 Access Token을 갱신합니다.", responseSchema = TokenResponse.class)
