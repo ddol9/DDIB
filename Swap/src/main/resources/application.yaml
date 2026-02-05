@@ -21,10 +21,7 @@ spring:
     password: ${SWAP_DB_PASSWORD:swap}
     driver-class-name: com.mysql.cj.jdbc.Driver
 
-  data:
-    redis:
-      host: ${SWAP_REDIS_HOST:localhost}
-      port: ${SWAP_REDIS_PORT:6379}
+
   kafka:
     bootstrap-servers: ${SWAP_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     listener:
