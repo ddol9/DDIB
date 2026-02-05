@@ -24,21 +24,35 @@ public class QueueEventListener implements MessageListener {
             String key = new String(message.getBody(), StandardCharsets.UTF_8);
             log.debug("Redis Key Expired/Deleted Event: key={}", key);
             
-            // key format: performance:{performanceId}:option:{optionId}:token:{tokenId}
+            // key format:
+            // - before: performance:{performanceId}:option:{optionId}:queueToken:{tokenId}
+            // - after : performance:{performanceId}:option:{optionId}:{hashTag}:queueToken:{tokenId}
             if (key.startsWith("performance:")) {
                 String[] parts = key.split(":");
 
-                if (parts.length >= 6) {
+                if (parts.length >= 6 && "performance".equals(parts[0]) && "option".equals(parts[2])) {
                     Long performanceId = Long.parseLong(parts[1]);
                     Long optionId = Long.parseLong(parts[3]);
-                    String tokenId = parts[5];
-                    queueService.userLeft(performanceId, optionId, tokenId)
-                        .doOnError(e -> log.error("Error handling user left for performance {} option {} user {}", performanceId, optionId, tokenId, e))
-                        .subscribe();
+                    int queueTokenIndex = findQueueTokenIndex(parts);
+                    if (queueTokenIndex >= 0 && queueTokenIndex + 1 < parts.length) {
+                        String tokenId = parts[queueTokenIndex + 1];
+                        queueService.userLeft(performanceId, optionId, tokenId)
+                            .doOnError(e -> log.error("Error handling user left for performance {} option {} token {}", performanceId, optionId, tokenId, e))
+                            .subscribe();
+                    }
                 }
             }
         } catch (Exception e) {
             log.error("Error handling Redis message", e);
         }
+    }
+
+    private int findQueueTokenIndex(String[] parts) {
+        for (int i = 0; i < parts.length; i++) {
+            if ("queueToken".equals(parts[i])) {
+                return i;
+            }
+        }
+        return -1;
     }
 }

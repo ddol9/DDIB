@@ -37,8 +37,11 @@ public class SeatLockCleanupScheduler {
     private final StringRedisTemplate stringRedisTemplate;
     private final RedisEventPublisher redisEventPublisher;
 
-    // SCAN 패턴: performance:*:option:*:occupied:seats
-    private static final String OCCUPIED_SEATS_SCAN_PATTERN = "performance:*:option:*:occupied:seats";
+    // SCAN 패턴:
+    // - before: performance:*:option:*:occupied:seats
+    // - after : performance:*:option:*:{po-*}:occupied:seats
+    private static final String OCCUPIED_SEATS_SCAN_PATTERN_BEFORE = "performance:*:option:*:occupied:seats";
+    private static final String OCCUPIED_SEATS_SCAN_PATTERN_AFTER = "performance:*:option:*:{po-*}:occupied:seats";
 
     /**
      * queueToken이 만료된 사용자의 좌석을 정리
@@ -50,7 +53,9 @@ public class SeatLockCleanupScheduler {
     public void cleanupOrphanSeats() {
         try {
             // SCAN으로 occupied:seats 키 찾기 (KEYS 대신 - 블로킹 방지)
-            Set<String> occupiedKeys = scanKeys(OCCUPIED_SEATS_SCAN_PATTERN);
+            Set<String> occupiedKeys = new HashSet<>();
+            occupiedKeys.addAll(scanKeys(OCCUPIED_SEATS_SCAN_PATTERN_BEFORE));
+            occupiedKeys.addAll(scanKeys(OCCUPIED_SEATS_SCAN_PATTERN_AFTER));
 
             if (occupiedKeys.isEmpty()) {
                 return;
@@ -97,13 +102,18 @@ public class SeatLockCleanupScheduler {
      * @return 정리된 좌석 수
      */
     private int processOccupiedKey(String occupiedKey) {
-        // 형식: performance:{id}:option:{id}:occupied:seats
+        // 형식:
+        // - before: performance:{id}:option:{id}:occupied:seats
+        // - after : performance:{id}:option:{id}:{hashTag}:occupied:seats
         String[] parts = occupiedKey.split(":");
-        if (parts.length != 6) {
+        if (parts.length != 6 && parts.length != 7) {
             return 0;
         }
 
         try {
+            if (!"performance".equals(parts[0]) || !"option".equals(parts[2])) {
+                return 0;
+            }
             Long performanceId = Long.parseLong(parts[1]);
             Long optionId = Long.parseLong(parts[3]);
 

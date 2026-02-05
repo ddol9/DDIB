@@ -448,7 +448,7 @@ public class RedisSeatStore implements SeatStore {
 
     @Override
     public void setGoingToPayment(Long userId, Long performanceId, Long optionId) {
-        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        String key = SeatRedisKey.goingToPayment(userId, performanceId, optionId);
         long ttl = getQueueTokenTtl(userId, performanceId, optionId);
         long effectiveTtl = ttl > 0 ? ttl : GOING_TO_PAYMENT_TTL_SECONDS;
         redisTemplate.opsForValue().set(key, "true", java.time.Duration.ofSeconds(effectiveTtl));
@@ -456,7 +456,7 @@ public class RedisSeatStore implements SeatStore {
 
     @Override
     public boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId) {
-        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        String key = SeatRedisKey.goingToPayment(userId, performanceId, optionId);
         String value = redisTemplate.opsForValue().getAndDelete(key);
         return "true".equals(value);
     }

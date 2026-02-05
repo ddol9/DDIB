@@ -21,9 +21,10 @@ public class PaymentTokenValidator {
 
 	/**
 	 * REDIS_KEYS.md 기준
-	 * performance:{performanceId}:option:{optionId}:queueToken:{queueToken} -> {"userId":1,"createdAt":...}
+	 * performance:{performanceId}:option:{optionId}:{po-...}:queueToken:{queueToken}
+	 * -> {"userId":1,"createdAt":...}
 	 */
-	private static final String TOKEN_KEY_TEMPLATE = "performance:%d:option:%d:queueToken:%s";
+	private static final String TOKEN_KEY_TEMPLATE = "performance:%d:option:%d:%s:queueToken:%s";
 	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	private final ReactiveStringRedisTemplate redisTemplate;
@@ -106,6 +107,7 @@ public class PaymentTokenValidator {
 		if (performanceId == null || optionId == null || tokenId == null || tokenId.isBlank()) {
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
-		return TOKEN_KEY_TEMPLATE.formatted(performanceId, optionId, tokenId);
+		String scopeTag = "{po-" + performanceId + "-" + optionId + "}";
+		return TOKEN_KEY_TEMPLATE.formatted(performanceId, optionId, scopeTag, tokenId);
 	}
 }
