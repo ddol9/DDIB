@@ -13,26 +13,9 @@ import org.springframework.web.cors.reactive.UrlBasedCorsConfigurationSource;
 @Configuration
 public class CorsConfig {
 
-    private static final List<String> DEFAULT_ALLOWED_HEADERS = List.of(
-            "Authorization",
-            "Content-Type",
-            "Accept",
-            "Origin",
-            "X-Requested-With",
-            "Cache-Control",
-            "X-User-Id",
-            "X-Username",
-            "X-User-Role"
-    );
+    private static final List<String> DEFAULT_ALLOWED_HEADERS = List.of("*");
 
-    private static final List<String> DEFAULT_ALLOWED_METHODS = List.of(
-            "GET",
-            "POST",
-            "PUT",
-            "PATCH",
-            "DELETE",
-            "OPTIONS"
-    );
+    private static final List<String> DEFAULT_ALLOWED_METHODS = List.of("*");
 
     private final List<String> allowedOrigins;
 
