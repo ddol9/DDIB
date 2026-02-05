@@ -4,11 +4,11 @@ import { getAccessToken, getUserId } from '@/shared/storage/authStorage';
 export const getOAuthLoginUrl = async (provider) => {
   const url = buildApiUrl(`/auth/login/${provider}/url`);
   const response = await fetch(url);
-
+  console.log('response', response);
   if(!response.ok) {
     throw new Error('OAuth 로그인 URL을 가져오는데 실패했습니다.');
   }
-  return response.json();
+  return response.formData.url;
 };
 
 export const exchangeOAuthCode = async (provider, code) => {
