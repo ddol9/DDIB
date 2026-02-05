@@ -9,6 +9,8 @@ import { Button } from '@/shared/ui/Button';
 import { Input } from '@/shared/ui/Input';
 import { logout } from '@/domains/auth/api/auth.api';
 import { clearAuth, getAccessToken, getUserId } from '@/shared/storage/authStorage';
+import { getMyReservations } from '@/domains/common/api/ticket.api';
+import { getMyPayments, cancelPayment } from '@/domains/performance/api/payment.api';
 import {
   User,
   Bell,
@@ -19,6 +21,7 @@ import {
   Edit2,
   Check,
   X,
+  RefreshCw,
 } from 'lucide-react';
 
 export function ProfilePage() {
@@ -187,43 +190,152 @@ export function ProfilePage() {
     { id: 'payment', label: '결제 수단', icon: CreditCard },
   ];
 
-  const [bookings, setBookings] = useState([
-    {
-      id: 1,
-      title: 'Example Concert',
-      date: '2024.02.15 (Thu) 19:00',
-      venue: 'Seoul Arts Center',
-      seats: 'VIP A-5, VIP A-6',
-      bookingNumber: 'BK12345678',
-      price: 300000,
-      status: 'upcoming',
-    },
-    {
-      id: 2,
-      title: 'Sample Musical',
-      date: '2024.02.20 (Tue) 14:00',
-      venue: 'LG Arts Center',
-      seats: 'R C-12',
-      bookingNumber: 'BK87654321',
-      price: 120000,
-      status: 'upcoming',
-    },
-  ]);
-
+  const [bookings, setBookings] = useState([]);
+  const [payments, setPayments] = useState([]);
+  const [isLoadingBookings, setIsLoadingBookings] = useState(false);
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [selectedBooking, setSelectedBooking] = useState(null);
+  const [isCanceling, setIsCanceling] = useState(false);
+
+  const formatBookingDate = (dateString) => {
+    if (!dateString) return '';
+    const date = new Date(dateString);
+    const days = ['일', '월', '화', '수', '목', '금', '토'];
+    const yyyy = date.getFullYear();
+    const mm = String(date.getMonth() + 1).padStart(2, '0');
+    const dd = String(date.getDate()).padStart(2, '0');
+    const day = days[date.getDay()];
+    const hh = String(date.getHours()).padStart(2, '0');
+    const min = String(date.getMinutes()).padStart(2, '0');
+    return `${yyyy}.${mm}.${dd} (${day}) ${hh}:${min}`;
+  };
+
+  const loadBookings = async () => {
+    setIsLoadingBookings(true);
+    try {
+      const [reservationsRes, paymentsRes] = await Promise.allSettled([
+        getMyReservations({ type: 'ALL', size: 100 }),
+        getMyPayments(),
+      ]);
+
+      console.log('Reservations response:', reservationsRes);
+      console.log('Payments response:', paymentsRes);
+
+      const reservations = reservationsRes.status === 'fulfilled' ? reservationsRes.value : null;
+      const paymentsData = paymentsRes.status === 'fulfilled' ? paymentsRes.value : [];
+
+      if (paymentsRes.status === 'rejected') {
+        console.error('Failed to load payments:', paymentsRes.reason);
+      }
+
+      setPayments(paymentsData || []);
+
+      const reservationsList = reservations?.content || [];
+      const mappedBookings = reservationsList.map(r => ({
+        id: r.reservationId,
+        ticketId: r.ticketId,
+        performanceId: r.performanceId,
+        performanceOptionId: r.performanceOptionId,
+        title: r.performanceTitle || '공연 정보 없음',
+        date: formatBookingDate(r.performanceStartAt),
+        venue: r.venueName || '공연장 정보 없음',
+        seats: r.seatLabel || '',
+        bookingNumber: r.reservationNo || '',
+        price: r.price || 0,
+        status: r.reservationStatus || 'ISSUED',
+        seatType: r.seatType,
+      }));
+
+      setBookings(mappedBookings);
+    } catch (error) {
+      console.error('Failed to load bookings:', error);
+      toast.error('예매 내역을 불러오지 못했습니다.');
+    } finally {
+      setIsLoadingBookings(false);
+    }
+  };
+
+  useEffect(() => {
+    if (activeSection === 'bookings') {
+      loadBookings();
+    }
+  }, [activeSection]);
 
   const handleCancelBooking = (booking) => {
     setSelectedBooking(booking);
     setCancelModalOpen(true);
   };
 
-  const confirmCancelBooking = () => {
-    if (selectedBooking) {
-      setBookings(prev => prev.filter(b => b.id !== selectedBooking.id));
+  const findPaymentForBooking = (booking) => {
+    console.log('Finding payment for booking:', booking);
+    console.log('Available payments:', payments);
+
+    // 먼저 정확한 매칭 시도
+    let payment = payments.find(p =>
+      p.performanceId === booking.performanceId &&
+      p.optionId === booking.performanceOptionId &&
+      p.seatIds?.includes(booking.seats) &&
+      p.status === 'SUCCESS'
+    );
+
+    // 정확한 매칭이 없으면 performanceId와 status만으로 매칭 시도
+    if (!payment) {
+      payment = payments.find(p =>
+        p.performanceId === booking.performanceId &&
+        p.status === 'SUCCESS'
+      );
+    }
+
+    console.log('Found payment:', payment);
+    return payment;
+  };
+
+  const confirmCancelBooking = async () => {
+    if (!selectedBooking) return;
+
+    const payment = findPaymentForBooking(selectedBooking);
+    if (!payment) {
+      console.error('Payment not found for booking:', selectedBooking);
+      console.error('Available payments:', payments);
+      toast.error('결제 정보를 찾을 수 없습니다. 관리자에게 문의해주세요.');
       setCancelModalOpen(false);
       setSelectedBooking(null);
-      alert('예매가 취소되었습니다. 환불은 3~5일 소요됩니다.');
+      return;
+    }
+
+    setIsCanceling(true);
+    try {
+      await cancelPayment(payment.paymentId, '사용자 요청에 의한 예매 취소');
+
+      setBookings(prev =>
+        prev.map(b =>
+          b.id === selectedBooking.id
+            ? { ...b, status: 'CANCELLED' }
+            : b
+        )
+      );
+
+      toast.success('예매가 취소되었습니다. 환불은 3~5일 소요됩니다.');
+    } catch (error) {
+      console.error('Failed to cancel booking:', error);
+      toast.error('예매 취소에 실패했습니다.');
+    } finally {
+      setIsCanceling(false);
+      setCancelModalOpen(false);
+      setSelectedBooking(null);
+    }
+  };
+
+  const getStatusBadge = (status) => {
+    switch (status) {
+      case 'CANCELLED':
+        return { bg: 'bg-red-100', text: 'text-red-700', label: '취소됨' };
+      case 'USED':
+        return { bg: 'bg-gray-100', text: 'text-gray-700', label: '사용완료' };
+      case 'EXPIRED':
+        return { bg: 'bg-gray-100', text: 'text-gray-500', label: '만료' };
+      default:
+        return { bg: 'bg-green-100', text: 'text-green-700', label: '예정' };
     }
   };
 
@@ -386,49 +498,59 @@ export function ProfilePage() {
                 </div>
 
                 <div className="space-y-4">
-                  {bookings.length > 0 ? (
-                    bookings.map((booking) => (
-                      <div
-                        key={booking.id}
-                        className="p-4 border border-border rounded-xl hover:border-primary transition-colors"
-                      >
-                        <div className="flex items-start justify-between mb-3">
-                          <div>
-                            <h3 className="font-bold text-lg">{booking.title}</h3>
-                            <p className="text-xs text-muted-foreground">예매번호: {booking.bookingNumber}</p>
+                  {isLoadingBookings ? (
+                    <div className="flex justify-center py-8">
+                      <RefreshCw className="w-8 h-8 animate-spin text-primary" />
+                    </div>
+                  ) : bookings.length > 0 ? (
+                    bookings.map((booking) => {
+                      const statusBadge = getStatusBadge(booking.status);
+                      const isCancellable = booking.status === 'ISSUED';
+                      return (
+                        <div
+                          key={booking.id}
+                          className="p-4 border border-border rounded-xl hover:border-primary transition-colors"
+                        >
+                          <div className="flex items-start justify-between mb-3">
+                            <div>
+                              <h3 className="font-bold text-lg">{booking.title}</h3>
+                              <p className="text-xs text-muted-foreground">예매번호: {booking.bookingNumber}</p>
+                            </div>
+                            <span className={`px-3 py-1 ${statusBadge.bg} ${statusBadge.text} rounded-full text-xs font-medium`}>
+                              {statusBadge.label}
+                            </span>
                           </div>
-                          <span className="px-3 py-1 bg-green-100 text-green-700 rounded-full text-xs font-medium">
-                            예정
-                          </span>
+                          <div className="space-y-2">
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <Calendar className="w-4 h-4" />
+                              <span>{booking.date}</span>
+                            </div>
+                            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                              <MapPin className="w-4 h-4" />
+                              <span>{booking.venue}</span>
+                            </div>
+                            <div className="text-sm">
+                              <span className="text-muted-foreground">좌석: </span>
+                              <span className="font-medium">{booking.seats}</span>
+                            </div>
+                            <div className="text-sm">
+                              <span className="text-muted-foreground">결제금액: </span>
+                              <span className="font-medium">{booking.price.toLocaleString()}원</span>
+                            </div>
+                          </div>
+                          {isCancellable && (
+                            <div className="flex justify-end mt-4 pt-3 border-t border-border">
+                              <button
+                                onClick={() => handleCancelBooking(booking)}
+                                className="px-4 py-2 text-sm font-medium text-destructive border border-destructive rounded-full hover:bg-destructive/10 transition-colors"
+                              >
+                                예매 취소
+                              </button>
+                            </div>
+                          )}
                         </div>
-                        <div className="space-y-2">
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <Calendar className="w-4 h-4" />
-                            <span>{booking.date}</span>
-                          </div>
-                          <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                            <MapPin className="w-4 h-4" />
-                            <span>{booking.venue}</span>
-                          </div>
-                          <div className="text-sm">
-                            <span className="text-muted-foreground">좌석: </span>
-                            <span className="font-medium">{booking.seats}</span>
-                          </div>
-                          <div className="text-sm">
-                            <span className="text-muted-foreground">결제금액: </span>
-                            <span className="font-medium">{booking.price.toLocaleString()}원</span>
-                          </div>
-                        </div>
-                        <div className="flex justify-end mt-4 pt-3 border-t border-border">
-                          <button
-                            onClick={() => handleCancelBooking(booking)}
-                            className="px-4 py-2 text-sm font-medium text-destructive border border-destructive rounded-full hover:bg-destructive/10 transition-colors"
-                          >
-                            예매 취소
-                          </button>
-                        </div>
-                      </div>
-                    ))
+                      );
+                    })
                   ) : (
                     <div className="text-center py-8 text-muted-foreground">
                       예매 내역이 없습니다.
@@ -623,14 +745,23 @@ export function ProfilePage() {
                       variant="outline"
                       className="flex-1"
                       onClick={() => setCancelModalOpen(false)}
+                      disabled={isCanceling}
                     >
                       돌아가기
                     </Button>
                     <Button
                       className="flex-1 bg-destructive hover:bg-destructive/90"
                       onClick={confirmCancelBooking}
+                      disabled={isCanceling}
                     >
-                      예매 취소
+                      {isCanceling ? (
+                        <>
+                          <RefreshCw className="w-4 h-4 animate-spin mr-2" />
+                          취소 중...
+                        </>
+                      ) : (
+                        '예매 취소'
+                      )}
                     </Button>
                   </div>
                 </div>
