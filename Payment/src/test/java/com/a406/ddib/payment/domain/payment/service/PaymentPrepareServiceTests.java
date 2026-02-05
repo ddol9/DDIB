@@ -53,8 +53,6 @@ class PaymentPrepareServiceTests {
 			paymentAmountCalculator
 		);
 		ReflectionTestUtils.setField(paymentPrepareService, "currency", "KRW");
-		ReflectionTestUtils.setField(paymentPrepareService, "successUrl", "https://success");
-		ReflectionTestUtils.setField(paymentPrepareService, "failUrl", "https://fail");
 	}
 
 	@Test

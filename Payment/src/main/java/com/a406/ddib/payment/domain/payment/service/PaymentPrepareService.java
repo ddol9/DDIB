@@ -31,11 +31,8 @@ public class PaymentPrepareService {
 	@Value("${payment.order.currency:KRW}")
 	private String currency;
 
-	@Value("${payment.order.success-url:https://example.com/payments/success}")
-	private String successUrl;
-
-	@Value("${payment.order.fail-url:https://example.com/payments/fail}")
-	private String failUrl;
+	private static final String SUCCESS_URL = "https://ddib.store/payment/success";
+	private static final String FAIL_URL = "https://ddib.store/payment/fail";
 
 	@Transactional
 	public PaymentPrepareResponse prepare(PaymentPrepareRequest request, Long userId) {
@@ -95,8 +92,8 @@ public class PaymentPrepareService {
 			currency,
 			orderName,
 			customerKey,
-			successUrl,
-			failUrl,
+			SUCCESS_URL,
+			FAIL_URL,
 			expiresAt
 		);
 	}
