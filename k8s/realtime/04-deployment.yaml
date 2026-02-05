@@ -44,7 +44,7 @@ spec:
             - name: REALTIME_BROKER_HOST
               valueFrom:
                 fieldRef:
-                fieldPath: status.hostIP
+                  fieldPath: status.hostIP
             - name: REALTIME_BROKER_PORT
               value: "61613"
             - name: REALTIME_BROKER_VHOST
