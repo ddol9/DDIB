@@ -114,14 +114,14 @@ public class DummyDataService {
                     new OptionData(LocalDateTime.of(2026, 3, 15, 14, 0), 1)
                 ),
                 List.of(
-                     new PriceData("A", "VVIP", 150000),
-                     new PriceData("B", "VVIP", 150000),
-                     new PriceData("C", "VIP", 130000),
-                     new PriceData("D", "VIP", 130000),
-                     new PriceData("E", "VIP", 130000),
-                     new PriceData("F", "R", 100000),
-                     new PriceData("G", "R", 100000),
-                     new PriceData("H", "R", 100000)
+                     new PriceData("A", "VIP", 150000),
+                     new PriceData("B", "VIP", 150000),
+                     new PriceData("C", "R", 130000),
+                     new PriceData("D", "R", 130000),
+                     new PriceData("E", "R", 130000),
+                     new PriceData("F", "S", 100000),
+                     new PriceData("G", "S", 100000),
+                     new PriceData("H", "S", 100000)
                 )
             ),
             // 2. [Booking Now] Category: CONCERT
@@ -517,14 +517,14 @@ public class DummyDataService {
     private void createSeatsForSeoulArtsCenter(Venue venue) {
         if (!seatRepository.findAllByVenueId(venue.getId()).isEmpty()) return;
 
-        // VVIP: A, B (1-10)
+        // VIP: A, B (1-10)
         createSeats(venue, "A", 1, 10);
         createSeats(venue, "B", 1, 10);
-        // VIP: C, D, E (1-12)
+        // R: C, D, E (1-12)
         createSeats(venue, "C", 1, 12);
         createSeats(venue, "D", 1, 12);
         createSeats(venue, "E", 1, 12);
-        // R: F, G, H (1-14)
+        // S: F, G, H (1-14)
         createSeats(venue, "F", 1, 14);
         createSeats(venue, "G", 1, 14);
         createSeats(venue, "H", 1, 14);
@@ -582,9 +582,9 @@ public class DummyDataService {
         // Calculate seatsPerRow (assuming widely used max or specific logic, here simplified to max of rows in that group)
         // Since we create seats rectangularly in createSeatsForSeoulArtsCenter, we can check the seats.
         // Actually, we can check the dummy creation logic:
-        // VVIP A, B -> 1-10 (10 seats)
-        // VIP C, D, E -> 1-12 (12 seats)
-        // R F, G, H -> 1-14 (14 seats)
+        // VIP A, B -> 1-10 (10 seats)
+        // R C, D, E -> 1-12 (12 seats)
+        // S F, G, H -> 1-14 (14 seats)
         // So we can hardcode or calculate. Calculating is safer.
         
         List<SeatTypeInfo> seatConfigurations = new ArrayList<>(configMap.values());
