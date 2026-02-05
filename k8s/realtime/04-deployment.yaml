@@ -43,9 +43,8 @@ spec:
               value: "RELAY"
             - name: REALTIME_BROKER_HOST
               valueFrom:
-                secretKeyRef:
-                  name: realtime-secret
-                  key: REALTIME_BROKER_HOST
+                fieldRef:
+                fieldPath: status.hostIP
             - name: REALTIME_BROKER_PORT
               value: "61613"
             - name: REALTIME_BROKER_VHOST
