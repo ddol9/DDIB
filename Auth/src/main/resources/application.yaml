@@ -20,8 +20,6 @@ spring:
 
   data:
     redis:
-      host: ${AUTH_REDIS_HOST:localhost}
-      port: ${AUTH_REDIS_PORT:6379}
       refresh: auth:refresh:{userId}
       blacklist: auth:blacklist:{tokenId}
 
