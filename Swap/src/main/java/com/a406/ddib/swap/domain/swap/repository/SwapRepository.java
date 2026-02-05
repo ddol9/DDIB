@@ -13,6 +13,7 @@ import org.springframework.data.repository.query.Param;
 public interface SwapRepository extends JpaRepository<Swap, Long> {
     Optional<Swap> findByTicketId(Long ticketId);
     List<Swap> findAllByPerformanceOptionIdAndStatus(Long performanceOptionId, SwapStatus status);
+    long deleteByTicketId(Long ticketId);
 
     // '비관적 락'을 사용하는 조회 메소드
     // 이 트랜잭션이 끝날 때까지 다른 트랜잭션은 이 row를 읽거나 쓸 수 없음 (대기 상태 됨)
