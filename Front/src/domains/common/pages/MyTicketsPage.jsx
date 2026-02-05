@@ -101,12 +101,16 @@ export function MyTicketsPage() {
       const newTickets = content.map(r => {
         return {
           id: r.reservationId,
+          ticketId: r.ticketId,
           performanceId: r.performanceId,
+          performanceOptionId: r.performanceOptionId,
           title: r.performanceTitle || '공연 정보 없음',
           venue: r.venueName || '공연장 정보 없음',
           date: formatDate(r.performanceStartAt),
           image: r.performanceImg || '',
           seat: r.seatLabel,
+          seatLabel: r.seatLabel,
+          seatNumber: r.seatNumber,
           bookingNumber: r.reservationNo,
           status: typeFilter,
           price: r.price,
