@@ -31,6 +31,10 @@ const MAX_VUS = __ENV.MAX_VUS ? parseInt(__ENV.MAX_VUS) : DEFAULT_MAX_VUS;
 const LOGIN_FAIL_DELAY_SEC = __ENV.LOGIN_FAIL_DELAY_SEC ? parseFloat(__ENV.LOGIN_FAIL_DELAY_SEC) : 2;
 const QUEUE_FAIL_DELAY_SEC = __ENV.QUEUE_FAIL_DELAY_SEC ? parseFloat(__ENV.QUEUE_FAIL_DELAY_SEC) : 2;
 const TOKEN_FAIL_DELAY_SEC = __ENV.TOKEN_FAIL_DELAY_SEC ? parseFloat(__ENV.TOKEN_FAIL_DELAY_SEC) : 3;
+// k6는 SSE 스트리밍을 중간에 끊을 수 없으므로, 짧은 타임아웃으로 반복 호출해 연결을 종료 처리
+const QUEUE_SSE_POLL_TIMEOUT_SEC = __ENV.QUEUE_SSE_POLL_TIMEOUT_SEC ? parseFloat(__ENV.QUEUE_SSE_POLL_TIMEOUT_SEC) : 8;
+const QUEUE_SSE_MAX_WAIT_SEC = __ENV.QUEUE_SSE_MAX_WAIT_SEC ? parseFloat(__ENV.QUEUE_SSE_MAX_WAIT_SEC) : 120;
+const QUEUE_SSE_RETRY_DELAY_SEC = __ENV.QUEUE_SSE_RETRY_DELAY_SEC ? parseFloat(__ENV.QUEUE_SSE_RETRY_DELAY_SEC) : 0.2;
 const MAX_DURATION = __ENV.MAX_DURATION || '10m';
 
 // ==================== 메트릭 ====================
@@ -187,6 +191,36 @@ function extractAccessToken(res) {
   return null;
 }
 
+function extractQueueTokenFromSse(body) {
+  if (!body) return { token: null, status: null };
+
+  const statusMatch = body.match(/"status"\s*:\s*"([A-Z_]+)"/);
+  const tokenMatch = body.match(/"queueToken"\s*:\s*"([^"\\]+)"/);
+  if (statusMatch && statusMatch[1] === 'ISSUED' && tokenMatch) {
+    return { token: tokenMatch[1], status: 'ISSUED' };
+  }
+  if (statusMatch && statusMatch[1] === 'REJECT') {
+    return { token: null, status: 'REJECT' };
+  }
+
+  // SSE 줄 단위 재파싱
+  const lines = body.split('\n');
+  for (const line of lines) {
+    if (!line.startsWith('data:')) continue;
+    try {
+      const data = JSON.parse(line.substring(5).trim());
+      if (data.status === 'ISSUED' && data.queueToken) {
+        return { token: data.queueToken, status: 'ISSUED' };
+      }
+      if (data.status === 'REJECT') {
+        return { token: null, status: 'REJECT' };
+      }
+    } catch (e) {}
+  }
+
+  return { token: null, status: null };
+}
+
 // ==================== 단계 함수 ====================
 function login(userId, apiBase) {
   const start = Date.now();
@@ -236,37 +270,28 @@ function waitQueueToken(userId, optionId, accessToken, startTs, apiBase) {
   if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
   if (HOST_HEADER) headers.Host = HOST_HEADER;
 
-  const res = http.get(
-    `${apiBase}/api/queue/status?performanceId=${PERFORMANCE_ID}&optionId=${optionId}`,
-    {
+  const url = `${apiBase}/api/queue/status?performanceId=${PERFORMANCE_ID}&optionId=${optionId}`;
+  const deadline = Date.now() + QUEUE_SSE_MAX_WAIT_SEC * 1000;
+
+  while (Date.now() < deadline) {
+    const res = http.get(url, {
       headers,
-      timeout: '120s',
+      timeout: `${QUEUE_SSE_POLL_TIMEOUT_SEC}s`,
+    });
+
+    const body = res.body || '';
+    const parsed = extractQueueTokenFromSse(body);
+    if (parsed.status === 'ISSUED' && parsed.token) {
+      queueToTokenTime.add(Date.now() - startTs);
+      tokenIssued.add(1);
+      return parsed.token;
     }
-  );
+    if (parsed.status === 'REJECT') {
+      tokenFailed.add(1);
+      return null;
+    }
 
-  const body = res.body || '';
-  const tokenMatch = body.match(/"queueToken"\s*:\s*"([^"\\]+)"/);
-  const statusMatch = body.match(/"status"\s*:\s*"ISSUED"/);
-
-  if (tokenMatch && statusMatch) {
-    const token = tokenMatch[1];
-    queueToTokenTime.add(Date.now() - startTs);
-    tokenIssued.add(1);
-    return token;
-  }
-
-  // SSE 줄 단위 재파싱
-  const lines = body.split('\n');
-  for (const line of lines) {
-    if (!line.startsWith('data:')) continue;
-    try {
-      const data = JSON.parse(line.substring(5).trim());
-      if (data.status === 'ISSUED' && data.queueToken) {
-        queueToTokenTime.add(Date.now() - startTs);
-        tokenIssued.add(1);
-        return data.queueToken;
-      }
-    } catch (e) {}
+    if (QUEUE_SSE_RETRY_DELAY_SEC > 0) sleep(QUEUE_SSE_RETRY_DELAY_SEC);
   }
 
   tokenFailed.add(1);
@@ -285,7 +310,7 @@ function seatSelection(userId, optionId, queueToken) {
   const serverId = Math.floor(Math.random() * 1000);
   const sessionId = randomString(8);
   const encodedToken = encodeURIComponent(queueToken);
-  const url = `${baseUrl}/${serverId}/${sessionId}/websocket?performanceId=${PERFORMANCE_ID}&optionId=${optionId}&queueToken=${encodedToken}&userId=${userId}`;
+  const url = `${baseUrl}/${serverId}/${sessionId}/websocket?performanceId=${PERFORMANCE_ID}&optionId=${optionId}&queueToken=${encodedToken}`;
 
   const wsParams = HOST_HEADER ? { headers: { Host: HOST_HEADER } } : {};
 
@@ -302,10 +327,7 @@ function seatSelection(userId, optionId, queueToken) {
 
     socket.on('message', (data) => {
       if (data === 'o') {
-        sockjsSend(socket, createStompFrame('CONNECT', {
-          'accept-version': '1.2',
-          'heart-beat': '10000,10000',
-        }));
+        sockjsSend(socket, createStompFrame('CONNECT', {}));
         return;
       }
       if (data === 'h' || data.startsWith('c[') || !data.startsWith('a[')) return;
@@ -324,7 +346,6 @@ function seatSelection(userId, optionId, queueToken) {
         }));
         sockjsSend(socket, createStompFrame('SEND', {
           destination: '/app/seats/init',
-          'content-type': 'application/json',
         }, '{}'));
       }
 
@@ -418,7 +439,6 @@ function seatSelection(userId, optionId, queueToken) {
       lockSentTime = Date.now();
       sockjsSend(sock, createStompFrame('SEND', {
         destination: '/app/seats/lock',
-        'content-type': 'application/json',
       }, JSON.stringify({
         performanceId: PERFORMANCE_ID,
         optionId,
@@ -433,7 +453,6 @@ function seatSelection(userId, optionId, queueToken) {
 
       sockjsSend(sock, createStompFrame('SEND', {
         destination: '/app/seats/release',
-        'content-type': 'application/json',
       }, JSON.stringify({
         performanceId: PERFORMANCE_ID,
         optionId,
@@ -453,7 +472,6 @@ function seatSelection(userId, optionId, queueToken) {
       if (myLocked.size > 0) {
         sockjsSend(socket, createStompFrame('SEND', {
           destination: '/app/seats/release',
-          'content-type': 'application/json',
         }, JSON.stringify({
           performanceId: PERFORMANCE_ID,
           optionId,
