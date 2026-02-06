@@ -2,12 +2,13 @@ package com.a406.ddib.ticketing.domain.payment.service;
 
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.List;
 
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Service;
 
 import com.a406.ddib.ticketing.domain.payment.dto.PaymentSuccessEvent;
-import com.a406.ddib.ticketing.domain.payment.dto.SeatSoldEvent;
+import com.a406.ddib.ticketing.domain.payment.dto.SeatBroadcastMessage;
 import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -37,16 +38,16 @@ public class PaymentHelper {
 
     private void publishSeatSoldEvent(PaymentSuccessEvent event) {
         String channel = "seat:broadcast";
-        SeatSoldEvent seatSoldEvent = SeatSoldEvent.builder()
-                .eventType("SEAT_SOLD")
+        List<Long> seatIds = event.getSeatIds() == null
+                ? List.of()
+                : event.getSeatIds().stream().map(Long::parseLong).toList();
+        SeatBroadcastMessage seatSoldEvent = SeatBroadcastMessage.builder()
+                .type("SEAT_SOLD")
                 .performanceId(event.getPerformanceId())
                 .optionId(event.getOptionId())
                 .userId(null) // room broadcast
-                .payload(SeatSoldEvent.Payload.builder()
-                        .type("SEAT_SOLD")
-                        .seatIds(event.getSeatIds())
-                        .timestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME)) // Or use event.getOccurredAt()
-                        .build())
+                .seatIds(seatIds)
+                .timestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME))
                 .build();
 
         try {
@@ -54,7 +55,7 @@ public class PaymentHelper {
             redisTemplate.convertAndSend(channel, message);
             log.info("Published SEAT_SOLD event to channel {}: {}", channel, message);
         } catch (JsonProcessingException e) {
-            log.error("Failed to serialize SeatSoldEvent", e);
+            log.error("Failed to serialize SeatBroadcastMessage", e);
         }
     }
 

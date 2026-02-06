@@ -52,7 +52,7 @@ public class QueueIntegrationTest {
         assertThat(activeCount).isEqualTo(1000L);
 
         // 4. 대기 유저 수 확인 (100명이어야 함)
-        Long waitingCount = reactiveRedisTemplate.opsForZSet().size("queue:waiting:performance:" + PERFORMANCE_ID).block();
+        Long waitingCount = reactiveRedisTemplate.opsForZSet().size("queue:waiting:option:" + PERFORMANCE_ID).block();
         System.out.println("Waiting Users: " + waitingCount);
         assertThat(waitingCount).isEqualTo(100L);
 
@@ -66,8 +66,8 @@ public class QueueIntegrationTest {
         System.out.println("Deleting token for user-1: " + token);
 
         // 토큰 키 삭제 (DEL 이벤트 발생)
-        // 키 포맷: performance:{performanceId}:token:{tokenId}
-        String tokenKey = "performance:" + PERFORMANCE_ID + ":token:" + token;
+        // 키 포맷: option:{optionId}:queueToken:{tokenId}
+        String tokenKey = "option:" + PERFORMANCE_ID + ":queueToken:" + token;
         reactiveRedisTemplate.opsForValue().delete(tokenKey).block();
 
         // 6. 리스너가 반응하고 대기열에서 1명을 추가할 시간을 줌
@@ -79,7 +79,7 @@ public class QueueIntegrationTest {
         assertThat(activeCount).isEqualTo(1000L);
 
         // 8. 대기 유저 수 재확인 (99명이어야 함 - 1명 들어갔으므로)
-        waitingCount = reactiveRedisTemplate.opsForZSet().size("queue:waiting:performance:" + PERFORMANCE_ID).block();
+        waitingCount = reactiveRedisTemplate.opsForZSet().size("queue:waiting:option:" + PERFORMANCE_ID).block();
         System.out.println("Waiting Users after replenishment: " + waitingCount);
         assertThat(waitingCount).isEqualTo(99L);
     }

@@ -16,8 +16,6 @@ import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 import reactor.core.publisher.Sinks;
-import reactor.util.function.Tuple2;
-import reactor.util.function.Tuples;
 
 @Service
 @Slf4j
@@ -44,10 +42,10 @@ public class QueueService {
         String key = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
         long score = System.currentTimeMillis();
         // If user already has a token, remove it so a fresh token can be issued.
-        return queueRepository.getUserQueueToken(userId, performanceId, optionId)
+        return queueRepository.getUserQueueToken(userId, optionId)
                 .flatMap(existingToken -> {
                     log.info("User {} re-entering queue. Deleting existing token: {}", userId, existingToken);
-                    return queueRepository.deleteQueueToken(performanceId, optionId, existingToken);
+                    return queueRepository.deleteQueueToken(optionId, existingToken);
                 })
                 .onErrorResume(e -> {
                     log.warn("Failed to clear existing queue token: userId={}, performanceId={}, optionId={}", userId, performanceId, optionId, e);
@@ -77,7 +75,7 @@ public class QueueService {
         // Stream B: token issuance events
         Flux<QueueStatusResponse> eventStream = tokenIssuanceSink.asFlux()
                 .filter(issuedUserId -> issuedUserId.equals(String.valueOf(userId)))
-                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), performanceId, optionId)) // ?? ??
+                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), optionId))
                 .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
                         .queueToken(queueToken)
@@ -111,10 +109,9 @@ public class QueueService {
      * @return 대기열 상태 응답
      */
     private Mono<QueueStatusResponse> checkRankOrQueueToken(String waitingKey, Long userId) {
-        Long performanceId = QueueKeyManager.getPerformanceIdFromKey(waitingKey);
         Long optionId = QueueKeyManager.getOptionIdFromKey(waitingKey);
 
-        return queueRepository.getUserQueueToken(userId, performanceId, optionId)
+        return queueRepository.getUserQueueToken(userId, optionId)
                 .map(queueToken -> QueueStatusResponse.builder()
                         .rank(0L)
                         .queueToken(queueToken)
@@ -141,8 +138,8 @@ public class QueueService {
      * @param optionId      옵션 ID
      * @return Void
      */
-    public Mono<Void> issueTokens(Long performanceId, Long optionId) {
-        return processTokenIssuance(performanceId, optionId, QueueConstants.MAX_ENTRIES_PER_SECOND);
+    public Mono<Void> issueTokens(Long optionId) {
+        return processTokenIssuance(optionId, QueueConstants.MAX_ENTRIES_PER_SECOND);
     }
 
     /**
@@ -155,8 +152,8 @@ public class QueueService {
      * @return Void
      */
     public Mono<Void> userLeft(Long performanceId, Long optionId, String queueToken) {
-        return queueRepository.deleteQueueToken(performanceId, optionId, queueToken)
-                .then(replenishOne(performanceId, optionId));
+        return queueRepository.deleteQueueToken(optionId, queueToken)
+                .then(replenishOne(optionId));
     }
 
     /**
@@ -166,8 +163,8 @@ public class QueueService {
      * @param optionId      옵션 ID
      * @return Void
      */
-    public Mono<Void> replenishOne(Long performanceId, Long optionId) {
-        return processTokenIssuance(performanceId, optionId, 1);
+    public Mono<Void> replenishOne(Long optionId) {
+        return processTokenIssuance(optionId, 1);
     }
 
     /**
@@ -175,20 +172,17 @@ public class QueueService {
      *
      * @return (PerformanceId, OptionId) Tuple Flux
      */
-    public Flux<Tuple2<Long, Long>> getWaitingTargets() {
+    public Flux<Long> getWaitingTargets() {
         return queueRepository.scanWaitingQueues()
                 .map(key -> {
                     try {
-                        return Tuples.of(
-                            QueueKeyManager.getPerformanceIdFromKey(key),
-                            QueueKeyManager.getOptionIdFromKey(key)
-                        );
+                        return QueueKeyManager.getOptionIdFromKey(key);
                     } catch (IllegalArgumentException e) {
                         log.warn("Invalid key format found in Redis scan: {}", key);
-                        return Tuples.of(0L, 0L);
+                        return 0L;
                     }
                 })
-                .filter(tuple -> tuple.getT1() != 0L && tuple.getT2() != 0L);
+                .filter(optionId -> optionId != 0L);
     }
 
     /**
@@ -200,16 +194,16 @@ public class QueueService {
      * @param maxCount      최대 발급 가능 수
      * @return Void
      */
-    private Mono<Void> processTokenIssuance(Long performanceId, Long optionId, long maxCount) {
-        String waitingKey = QueueKeyManager.getWaitingQueueKey(performanceId, optionId);
+    private Mono<Void> processTokenIssuance(Long optionId, long maxCount) {
+        String waitingKey = QueueKeyManager.getWaitingQueueKey(null, optionId);
 
         // 1. 활성 토큰 수 확인 (Scan)
-        return queueRepository.countActiveQueueTokens(performanceId, optionId)
+        return queueRepository.countActiveQueueTokens(optionId)
                 .flatMap(currentActiveCount -> {
                     long availableSlots = QueueConstants.MAX_ACTIVE_USERS - currentActiveCount;
                     long countToIssue = Math.min(availableSlots, maxCount);
-                    log.info("Queue issue check: performanceId={}, optionId={}, active={}, availableSlots={}, countToIssue={}",
-                            performanceId, optionId, currentActiveCount, availableSlots, countToIssue);
+                    log.info("Queue issue check: optionId={}, active={}, availableSlots={}, countToIssue={}",
+                            optionId, currentActiveCount, availableSlots, countToIssue);
 
                     if (availableSlots <= 0) {
                         log.warn("여유 슬롯이 없어 발급을 건너뜁니다.");
@@ -223,14 +217,11 @@ public class QueueService {
                                 if (userId == null || "null".equals(userId)) return Mono.empty();
 
                                 String queueToken = java.util.UUID.randomUUID().toString();
-                                long createdAt = System.currentTimeMillis();
-                                String tokenJson = String.format("{\"userId\":%s,\"createdAt\":%d}", userId, createdAt);
-
                                 Duration ttl = Duration.ofMinutes(QueueConstants.ACTIVE_USER_TIMEOUT);
 
                                 // 토큰 저장 (Performance 기준, User 기준)
-                                return queueRepository.saveQueueToken(performanceId, optionId, queueToken, tokenJson, ttl)
-                                        .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), performanceId, optionId, queueToken, ttl))
+                                return queueRepository.saveQueueToken(optionId, queueToken, userId, ttl)
+                                        .then(queueRepository.saveUserQueueToken(Long.parseLong(userId), optionId, queueToken, ttl))
                                         // [핵심 수정] 저장 성공 시(doOnSuccess) Sink에 이벤트 방출 -> subscribe()의 Flux.merge로 전달됨
                                         .doOnSuccess(v -> {
                                             // 단일 서버: 로컬 Sink 방출

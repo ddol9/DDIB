@@ -1,7 +1,6 @@
 package com.a406.ddib.ticketing.domain.payment.dto;
 
 import java.util.List;
-
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -13,21 +12,11 @@ import lombok.ToString;
 @NoArgsConstructor
 @AllArgsConstructor
 @ToString
-public class SeatSoldEvent {
-    private String eventType;
+public class SeatBroadcastMessage {
+    private String type;
     private Long performanceId;
     private Long optionId;
     private Long userId; // null이면 전체 방송
-    private Payload payload;
-
-    @Getter
-    @Builder
-    @NoArgsConstructor
-    @AllArgsConstructor
-    @ToString
-    public static class Payload {
-        private String type;
-        private List<String> seatIds;
-        private String timestamp;
-    }
+    private List<Long> seatIds;
+    private String timestamp;
 }
