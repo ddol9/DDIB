@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
+import { TicketGroupList } from '@/domains/common/components/TicketGroupList';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
