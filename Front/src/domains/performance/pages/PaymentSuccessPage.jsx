@@ -100,17 +100,56 @@ export function PaymentSuccessPage() {
     confirm();
   }, [paymentKey, orderId, amount]);
 
+  const normalizeSeatLabel = (label) => {
+    const text = String(label || '').trim();
+    if (!text) return '';
+    if (text.includes('-')) return text;
+    const match = text.match(/^(.+?)[\s-]*([0-9]+)$/);
+    if (match) {
+      const typeText = match[1].trim();
+      const numberText = match[2].trim();
+      if (typeText && numberText) {
+        return `${typeText} - ${numberText}`;
+      }
+    }
+    return text;
+  };
+
+  const formatSeatDisplay = (seatType, seatNumber, fallbackLabel) => {
+    const typeText = seatType ? String(seatType).trim() : '';
+    const numberText = seatNumber !== null && seatNumber !== undefined ? String(seatNumber).trim() : '';
+    if (typeText && numberText) {
+      return `${typeText} - ${numberText}`;
+    }
+    if (fallbackLabel) {
+      return normalizeSeatLabel(fallbackLabel);
+    }
+    if (typeText) return typeText;
+    if (numberText) return numberText;
+    return '';
+  };
+
   const seatLabels = useMemo(() => {
     if (selectedSeats.length > 0) {
       return selectedSeats.map((seat) => ({
         key: seat.id,
-        label: `${seat.zone || ''} ${seat.row || ''}${seat.number || ''}`.trim(),
+        label: formatSeatDisplay(
+          seat.zone || seat.seatType,
+          seat.number || seat.seatNumber,
+          seat.seatLabel || seat.label
+        ),
       }));
     }
     if (Array.isArray(paymentData?.seatLabels)) {
       return paymentData.seatLabels.map((label, index) => ({
         key: `${label}-${index}`,
-        label: String(label),
+        label: normalizeSeatLabel(label),
+      }));
+    }
+    if (Array.isArray(paymentData?.seatTypes) && Array.isArray(paymentData?.seatNumbers)) {
+      return paymentData.seatTypes.map((seatType, index) => ({
+        key: `${seatType}-${paymentData.seatNumbers[index]}-${index}`,
+        label: formatSeatDisplay(seatType, paymentData.seatNumbers[index]),
       }));
     }
     if (paymentData?.seatLabel) {
@@ -121,15 +160,15 @@ export function PaymentSuccessPage() {
       if (labels.length > 0) {
         return labels.map((label, index) => ({
           key: `${label}-${index}`,
-          label,
+          label: normalizeSeatLabel(label),
         }));
       }
-      return [{ key: 'seat-label', label: String(paymentData.seatLabel) }];
+      return [{ key: 'seat-label', label: normalizeSeatLabel(paymentData.seatLabel) }];
     }
     if (Array.isArray(paymentData?.seatIds)) {
-      return paymentData.seatIds.map((seatId) => ({
-        key: seatId,
-        label: `좌석 ${seatId}`,
+      return paymentData.seatIds.map((seatId, index) => ({
+        key: `${seatId}-${index}`,
+        label: formatSeatDisplay('좌석', seatId),
       }));
     }
     return [];
