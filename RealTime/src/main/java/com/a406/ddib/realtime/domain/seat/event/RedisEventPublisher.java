@@ -1,9 +1,12 @@
 package com.a406.ddib.realtime.domain.seat.event;
 
-import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
+import com.a406.ddib.realtime.domain.seat.dto.message.SeatBroadcastMessage;
+import com.a406.ddib.realtime.domain.seat.enums.SeatMessageType;
+import com.fasterxml.jackson.core.JsonProcessingException;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
 /**
@@ -15,7 +18,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class RedisEventPublisher {
 
-    private final RedisTemplate<String, Object> redisTemplate;
+    private final StringRedisTemplate redisTemplate;
+    private final ObjectMapper objectMapper;
 
     private static final String SEAT_BROADCAST_CHANNEL = "seat:broadcast";
 
@@ -23,34 +27,42 @@ public class RedisEventPublisher {
      * 좌석 이벤트를 Redis Pub/Sub 채널로 발행
      * 모든 RealTime 서버 인스턴스가 이 이벤트를 수신함
      */
-    public void publishSeatEvent(SeatBroadcastEvent event) {
+    public void publishSeatEvent(SeatBroadcastMessage event) {
         try {
-            redisTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, event);
+            String message = objectMapper.writeValueAsString(event);
+            redisTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, message);
             log.info("Published seat event: type={}, performanceId={}, optionId={}, userId={}",
-                    event.getEventType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());
-        } catch (Exception e) {
-            log.error("Failed to publish seat event: {}", event, e);
+                    event.getType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());
+        } catch (JsonProcessingException e) {
+            log.error("Failed to serialize seat event: {}", event, e);
         }
     }
 
     /**
      * 룸 브로드캐스트 이벤트 발행
      */
-    public void publishToRoom(SeatBroadcastEvent.EventType eventType,
-                               Long performanceId,
-                               Long optionId,
-                               Object payload) {
-        SeatBroadcastEvent event = SeatBroadcastEvent.of(eventType, performanceId, optionId, payload);
+    public void publishToRoom(SeatMessageType type,
+                              Long performanceId,
+                              Long optionId,
+                              java.util.List<Long> seatIds,
+                              String timestamp) {
+        SeatBroadcastMessage event = SeatBroadcastMessage.of(type, performanceId, optionId, seatIds, timestamp);
         publishSeatEvent(event);
     }
 
     /**
      * 개인 메시지 이벤트 발행
      */
-    public void publishToUser(SeatBroadcastEvent.EventType eventType,
+    public void publishToUser(SeatMessageType type,
                               Long userId,
-                              Object payload) {
-        SeatBroadcastEvent event = SeatBroadcastEvent.forUser(eventType, userId, payload);
+                              java.util.List<Long> seatIds,
+                              String timestamp) {
+        SeatBroadcastMessage event = SeatBroadcastMessage.builder()
+                .type(type)
+                .userId(userId)
+                .seatIds(seatIds)
+                .timestamp(timestamp)
+                .build();
         publishSeatEvent(event);
     }
 }

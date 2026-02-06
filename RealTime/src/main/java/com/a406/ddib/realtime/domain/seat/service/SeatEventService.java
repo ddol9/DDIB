@@ -2,9 +2,7 @@ package com.a406.ddib.realtime.domain.seat.service;
 
 import com.a406.ddib.realtime.domain.seat.dto.SeatLockResult;
 import com.a406.ddib.realtime.domain.seat.dto.SeatReleaseResult;
-import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
-import com.a406.ddib.realtime.domain.seat.dto.message.SeatLockedMessage;
-import com.a406.ddib.realtime.domain.seat.dto.message.SeatReleasedMessage;
+import com.a406.ddib.realtime.domain.seat.enums.SeatMessageType;
 import com.a406.ddib.realtime.domain.seat.dto.response.LockFailedResponse;
 import com.a406.ddib.realtime.domain.seat.dto.response.LockSuccessResponse;
 import com.a406.ddib.realtime.domain.seat.event.RedisEventPublisher;
@@ -40,15 +38,12 @@ public class SeatEventService {
             );
             broadcastService.sendToUser(userId, successResponse);
 
-            SeatLockedMessage broadcastMessage = SeatLockedMessage.of(
-                    result.getLockedSeats(),
-                    timestamp
-            );
             redisEventPublisher.publishToRoom(
-                    SeatBroadcastEvent.EventType.SEAT_LOCKED,
+                    SeatMessageType.SEAT_LOCKED,
                     result.getPerformanceId(),
                     result.getOptionId(),
-                    broadcastMessage
+                    result.getLockedSeats(),
+                    timestamp
             );
         }
 
@@ -72,15 +67,12 @@ public class SeatEventService {
     public void publishReleaseResult(SeatReleaseResult result) {
         if (result.hasReleasedSeats()) {
             String timestamp = TimeUtils.nowIsoString();
-            SeatReleasedMessage message = SeatReleasedMessage.of(
-                    result.getReleasedSeats(),
-                    timestamp
-            );
             redisEventPublisher.publishToRoom(
-                    SeatBroadcastEvent.EventType.SEAT_RELEASED,
+                    SeatMessageType.SEAT_RELEASED,
                     result.getPerformanceId(),
                     result.getOptionId(),
-                    message
+                    result.getReleasedSeats(),
+                    timestamp
             );
         }
     }
