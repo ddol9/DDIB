@@ -6,10 +6,7 @@ import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { getMyReservations, getTicketDetail } from '@/domains/common/api/ticket.api';
-<<<<<<< Front/src/domains/common/pages/MyTicketsPage.jsx
 import { getSwapStatusByTicketId, toggleSwap } from '@/domains/exchange/api/swap.api';
-=======
->>>>>>> Front/src/domains/common/pages/MyTicketsPage.jsx
 import { QRCodeCanvas } from 'qrcode.react';
 
 // 같은 공연(title + date)으로 티켓 그룹화
