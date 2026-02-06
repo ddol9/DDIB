@@ -345,14 +345,14 @@ export function MyTicketsPage() {
                 </div>
               </div>
 
-              <div className="flex gap-2">
+              {/* <div className="flex gap-2">
                 <Button variant="outline" className="flex-1">
                   티켓 저장
                 </Button>
                 <Button variant="outline" className="flex-1">
                   공유하기
                 </Button>
-              </div>
+              </div> */}
             </div>
           </Card>
         </div>
