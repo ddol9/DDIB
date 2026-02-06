@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
+import com.a406.ddib.reservation.domain.reservation.dto.MyTicketListResponse;
 import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
 import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import com.a406.ddib.reservation.domain.reservation.exception.ReservationErrorCode;
@@ -34,11 +35,14 @@ public class ReservationService {
      * @param cursor 마지막으로 조회한 reservationId (null이면 첫 페이지)
      * @param size   페이지 크기
      */
-    public CursorPageResponse<Reservation> getMyTickets(Long userId, TicketType type, Long cursor, int size) {
+    public CursorPageResponse<MyTicketListResponse> getMyTickets(Long userId, TicketType type, Long cursor, int size) {
         Pageable pageable = PageRequest.of(0, size + 1);
         List<Reservation> reservations = reservationRepository.findMyTickets(userId, type, cursor, pageable);
+        List<MyTicketListResponse> reservationResponses = reservations.stream()
+                .map(MyTicketListResponse::from)
+                .toList();
 
-        return CursorPageResponse.of(reservations, size, Reservation::getReservationId);
+        return CursorPageResponse.of(reservationResponses, size, MyTicketListResponse::getReservationId);
     }
 
     /**

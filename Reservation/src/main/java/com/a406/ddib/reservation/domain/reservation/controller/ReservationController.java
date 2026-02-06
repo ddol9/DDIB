@@ -8,7 +8,7 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.a406.ddib.reservation.domain.reservation.dto.MyTicketDetailResponse;
-import com.a406.ddib.reservation.domain.reservation.entity.Reservation;
+import com.a406.ddib.reservation.domain.reservation.dto.MyTicketListResponse;
 import com.a406.ddib.reservation.domain.reservation.enums.TicketType;
 import com.a406.ddib.reservation.domain.reservation.service.ReservationService;
 import com.a406.ddib.reservation.global.annotation.UserId;
@@ -33,12 +33,12 @@ public class ReservationController {
      * @param size   페이지 크기 (기본값: 10)
      */
     @GetMapping("/my")
-    public ResponseEntity<CursorPageResponse<Reservation>> getMyTickets(
+    public ResponseEntity<CursorPageResponse<MyTicketListResponse>> getMyTickets(
             @UserId Long userId,
             @RequestParam(defaultValue = "ALL", required = false) TicketType type,
             @RequestParam(required = false) Long cursor,
             @RequestParam(defaultValue = "10") int size) {
-        CursorPageResponse<Reservation> response = reservationService.getMyTickets(userId, type, cursor, size);
+        CursorPageResponse<MyTicketListResponse> response = reservationService.getMyTickets(userId, type, cursor, size);
         return ResponseEntity.ok(response);
     }
 
