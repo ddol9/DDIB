@@ -40,6 +40,8 @@ const SOCKJS_INFO_TIMEOUT_SEC = __ENV.SOCKJS_INFO_TIMEOUT_SEC ? parseFloat(__ENV
 const RECONNECT_ATTEMPTS = __ENV.RECONNECT_ATTEMPTS ? parseInt(__ENV.RECONNECT_ATTEMPTS) : 2;
 const RECONNECT_DELAY_SEC = __ENV.RECONNECT_DELAY_SEC ? parseFloat(__ENV.RECONNECT_DELAY_SEC) : 1;
 const HEARTBEAT_MS = __ENV.HEARTBEAT_MS ? parseInt(__ENV.HEARTBEAT_MS) : 4000;
+const DEBUG_LOG = (__ENV.DEBUG_LOG || '').toLowerCase() === 'true' || __ENV.DEBUG_LOG === '1';
+const DEBUG_VU = __ENV.DEBUG_VU ? parseInt(__ENV.DEBUG_VU) : null;
 const MAX_DURATION = __ENV.MAX_DURATION || '10m';
 
 // ==================== 메트릭 ====================
@@ -167,6 +169,16 @@ function chooseOptionId(vu) {
   return OPTION_IDS[idx];
 }
 
+function shouldLog() {
+  if (!DEBUG_LOG) return false;
+  if (Number.isFinite(DEBUG_VU) && DEBUG_VU !== null && __VU !== DEBUG_VU) return false;
+  return true;
+}
+
+function logDebug(message) {
+  if (shouldLog()) console.log(message);
+}
+
 function toHttpUrl(wsUrl) {
   if (wsUrl.startsWith('wss://')) return `https://${wsUrl.slice(6)}`;
   if (wsUrl.startsWith('ws://')) return `http://${wsUrl.slice(5)}`;
@@ -237,7 +249,10 @@ function callSockJsInfo(baseUrl) {
   const infoUrl = `${httpBase}/info`;
   const headers = {};
   if (HOST_HEADER) headers.Host = HOST_HEADER;
-  http.get(infoUrl, { headers, timeout: `${SOCKJS_INFO_TIMEOUT_SEC}s` });
+  const res = http.get(infoUrl, { headers, timeout: `${SOCKJS_INFO_TIMEOUT_SEC}s` });
+  if (shouldLog()) {
+    logDebug(`[VU ${__VU}] SockJS info: status=${res.status} url=${infoUrl}`);
+  }
 }
 
 // ==================== 단계 함수 ====================
@@ -300,14 +315,17 @@ function waitQueueToken(userId, optionId, accessToken, startTs, apiBase) {
   if (parsed.status === 'ISSUED' && parsed.token) {
     queueToTokenTime.add(Date.now() - startTs);
     tokenIssued.add(1);
+    logDebug(`[VU ${__VU}] queueToken issued: ${parsed.token.substring(0, 8)}...`);
     return parsed.token;
   }
   if (parsed.status === 'REJECT') {
     tokenFailed.add(1);
+    logDebug(`[VU ${__VU}] queueToken rejected`);
     return null;
   }
 
   tokenFailed.add(1);
+  logDebug(`[VU ${__VU}] queueToken not received (timeout or parse failure)`);
   return null;
 }
 
@@ -357,6 +375,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
         sockjsSend(socket, createStompFrame('CONNECT', {
           'heart-beat': `${HEARTBEAT_MS},${HEARTBEAT_MS}`,
         }));
+        logDebug(`[VU ${__VU}] STOMP CONNECT sent`);
         return;
       }
       if (data === 'h' || data.startsWith('c[') || !data.startsWith('a[')) return;
@@ -380,6 +399,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
         sockjsSend(socket, createStompFrame('SEND', {
           destination: '/app/seats/init',
         }, '{}'));
+        logDebug(`[VU ${__VU}] STOMP CONNECTED, subscribed + init requested`);
       }
 
       if (frame.command === 'ERROR') {
@@ -400,11 +420,14 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
       if (msg.type === 'SEAT_LOCKED' && msg.seatIds) msg.seatIds.forEach((id) => occupied.add(id));
       if (msg.type === 'SEAT_RELEASED' && msg.seatIds) msg.seatIds.forEach((id) => occupied.delete(id));
       if (msg.type === 'SEAT_EXPIRED' && msg.seatIds) msg.seatIds.forEach((id) => { occupied.delete(id); myLocked.delete(id); });
+      if (msg.type === 'SEAT_LOCKED') logDebug(`[VU ${__VU}] broadcast SEAT_LOCKED count=${msg.seatIds ? msg.seatIds.length : 0}`);
+      if (msg.type === 'SEAT_RELEASED') logDebug(`[VU ${__VU}] broadcast SEAT_RELEASED count=${msg.seatIds ? msg.seatIds.length : 0}`);
 
       if (msg.type === 'INITIAL_STATE') {
         if (msg.occupiedSeats) msg.occupiedSeats.forEach((id) => occupied.add(id));
         if (msg.soldSeats) msg.soldSeats.forEach((id) => sold.add(id));
         if (msg.myLockedSeats) msg.myLockedSeats.forEach((id) => myLocked.add(id));
+        logDebug(`[VU ${__VU}] INITIAL_STATE occupied=${occupied.size} sold=${sold.size} mine=${myLocked.size}`);
         sleep(0.5 + Math.random() * 1.5);
         doLock(socket);
       }
@@ -413,6 +436,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
         responseTime.add(Date.now() - lockSentTime);
         seatSecured.add(1);
         secureRate.add(true);
+        logDebug(`[VU ${__VU}] LOCK_SUCCESS seats=${msg.seatIds ? msg.seatIds.join(',') : ''}`);
 
         const wasContested = lockTargets.some((id) => occupied.has(id));
         if (wasContested) {
@@ -443,6 +467,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
         secureRate.add(false);
         raceLost.add(1);
         raceRate.add(false);
+        logDebug(`[VU ${__VU}] LOCK_FAILED reason=${msg.reason || 'unknown'} failed=${msg.failedSeatIds ? msg.failedSeatIds.join(',') : ''}`);
 
         actionCount++;
         if (actionCount < MAX_ACTIONS) {
@@ -477,6 +502,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
         optionId,
         seatIds: targets,
       })));
+      logDebug(`[VU ${__VU}] SEND lock seats=${targets.join(',')}`);
     }
 
     function doRelease(sock) {
@@ -491,6 +517,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
         optionId,
         seatIds: releaseTargets,
       })));
+      logDebug(`[VU ${__VU}] SEND release seats=${releaseTargets.join(',')}`);
       releaseTargets.forEach((id) => myLocked.delete(id));
       seatReleased.add(releaseTargets.length);
     }
