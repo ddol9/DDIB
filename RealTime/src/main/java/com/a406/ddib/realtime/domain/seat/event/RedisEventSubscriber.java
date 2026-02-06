@@ -27,7 +27,7 @@ public class RedisEventSubscriber implements MessageListener {
         try {
             SeatBroadcastEvent event = (SeatBroadcastEvent) redisSerializer.deserialize(message.getBody());
 
-            log.debug("Received seat event: type={}, performanceId={}, optionId={}, userId={}",
+            log.info("Received seat event: type={}, performanceId={}, optionId={}, userId={}",
                     event.getEventType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());
 
             // 개인 메시지 vs 룸 브로드캐스트 구분

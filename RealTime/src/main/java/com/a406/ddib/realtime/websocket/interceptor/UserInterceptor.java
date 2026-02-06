@@ -29,7 +29,7 @@ public class UserInterceptor implements ChannelInterceptor {
 
                 if (userId != null) {
                     accessor.setUser(new UserPrincipal(userId.toString()));
-                    log.debug("Set user principal for session: userId={}", userId);
+                    log.info("Set user principal for session: userId={}", userId);
                 }
             }
         }
