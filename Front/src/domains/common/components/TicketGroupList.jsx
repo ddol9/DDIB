@@ -71,7 +71,7 @@ export function TicketGroupList({
                                                         key={idx}
                                                         className="px-3 py-1 bg-accent text-primary rounded-full text-sm font-medium"
                                                     >
-                                                        {t.seat}
+                                                        {t.seatPos}
                                                     </span>
                                                 ))}
                                             </div>

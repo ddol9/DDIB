@@ -110,8 +110,7 @@ export function MyTicketsPage() {
           venue: r.venueName || '공연장 정보 없음',
           date: formatDate(r.performanceStartAt),
           image: r.performanceImg || '',
-          seat: r.seatLabel,
-          seatLabel: r.seatLabel,
+          seatPos: r.seatPos,
           seatNumber: r.seatNumber,
           bookingNumber: r.reservationNo,
           status: typeFilter,
@@ -331,7 +330,7 @@ export function MyTicketsPage() {
                   <span className="text-muted-foreground">좌석</span>
                   <div className="text-right">
                     <span className="font-medium text-primary font-bold block">
-                      {selectedGroup.tickets[currentTicketIndex].seat}
+                      {selectedGroup.tickets[currentTicketIndex].seatPos}
                     </span>
                     <span className="text-xs text-muted-foreground">
                       {selectedGroup.tickets[currentTicketIndex].seatType}
