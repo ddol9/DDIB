@@ -58,4 +58,14 @@ public class ReservationController {
 
         return ResponseEntity.ok(ticket);
     }
+
+    /**
+     * 더미 티켓 생성 (테스트용)
+     * POST /api/reservations/dummy
+     */
+    @org.springframework.web.bind.annotation.PostMapping("/dummy")
+    public ResponseEntity<Void> createDummyReservations(@UserId Long userId) {
+        reservationService.createDummyReservations(userId);
+        return ResponseEntity.ok().build();
+    }
 }
