@@ -8,6 +8,10 @@ import { Counter, Trend, Rate, Gauge } from 'k6/metrics';
 const API_BASES = (__ENV.API_BASES
   ? __ENV.API_BASES.split(',').map((s) => s.trim()).filter(Boolean)
   : [__ENV.API_BASE || 'http://172.22.16.1:8080']);
+// Ticketing API 베이스 URL 목록 (좌석 정보)
+const TICKETING_BASES = (__ENV.TICKETING_BASES
+  ? __ENV.TICKETING_BASES.split(',').map((s) => s.trim()).filter(Boolean)
+  : API_BASES);
 // Host 헤더 강제 주입 (예: -e HOST_HEADER=api.ddib.store)
 const HOST_HEADER = __ENV.HOST_HEADER;
 // 분산된 실시간 서버 엔드포인트를 콤마로 나열: -e WS_BASE_URLS="ws://rt1/ws,ws://rt2/ws"
@@ -143,8 +147,8 @@ function parseStompFrame(data) {
   return { command, headers, body };
 }
 
-function pickRandomSeats(count, unavailable) {
-  const available = ALL_SEATS.filter((id) => !unavailable.has(id));
+function pickRandomSeats(count, unavailable, seatPool = ALL_SEATS) {
+  const available = seatPool.filter((id) => !unavailable.has(id));
   for (let i = available.length - 1; i > 0; i--) {
     const j = Math.floor(Math.random() * (i + 1));
     [available[i], available[j]] = [available[j], available[i]];
@@ -164,6 +168,12 @@ function chooseApiBase(userId) {
   return API_BASES[idx];
 }
 
+function chooseTicketingBase(key) {
+  if (TICKETING_BASES.length === 1) return TICKETING_BASES[0];
+  const idx = key % TICKETING_BASES.length;
+  return TICKETING_BASES[idx];
+}
+
 function chooseOptionId(vu) {
   const idx = (vu - 1) % OPTION_IDS.length;
   return OPTION_IDS[idx];
@@ -171,6 +181,7 @@ function chooseOptionId(vu) {
 
 function shouldLog() {
   if (!DEBUG_LOG) return false;
+  if (typeof __VU === 'undefined') return true;
   if (Number.isFinite(DEBUG_VU) && DEBUG_VU !== null && __VU !== DEBUG_VU) return false;
   return true;
 }
@@ -242,6 +253,42 @@ function extractQueueTokenFromSse(body) {
   }
 
   return { token: null, status: null };
+}
+
+function fetchSeatIds(ticketingBase, optionId) {
+  const headers = {};
+  if (HOST_HEADER) headers.Host = HOST_HEADER;
+  const url = `${ticketingBase}/api/ticketing/performances/${PERFORMANCE_ID}/options/${optionId}/seats`;
+  const res = http.get(url, { headers, timeout: '10s' });
+  if (res.status !== 200) {
+    logDebug(`[setup] seat info fetch failed: status=${res.status} url=${url}`);
+    return null;
+  }
+  try {
+    const json = res.json();
+    const seats = (json && json.seats) ? json.seats : [];
+    const ids = seats.map((s) => s.id).filter((id) => typeof id === 'number');
+    if (ids.length === 0) {
+      logDebug(`[setup] seat info empty: url=${url}`);
+      return null;
+    }
+    return ids;
+  } catch (e) {
+    logDebug(`[setup] seat info parse failed: url=${url}`);
+    return null;
+  }
+}
+
+export function setup() {
+  const seatIdsByOption = {};
+  OPTION_IDS.forEach((optionId) => {
+    const base = chooseTicketingBase(optionId);
+    const ids = fetchSeatIds(base, optionId);
+    if (ids && ids.length > 0) {
+      seatIdsByOption[optionId] = ids;
+    }
+  });
+  return { seatIdsByOption };
 }
 
 function callSockJsInfo(baseUrl) {
@@ -329,7 +376,7 @@ function waitQueueToken(userId, optionId, accessToken, startTs, apiBase) {
   return null;
 }
 
-function seatSelection(userId, optionId, queueToken) {
+function seatSelection(userId, optionId, queueToken, seatIds) {
   if (!queueToken) return;
 
   const baseUrl = chooseBaseUrl(userId);
@@ -337,13 +384,13 @@ function seatSelection(userId, optionId, queueToken) {
 
   for (let attempt = 0; attempt <= RECONNECT_ATTEMPTS; attempt++) {
     if (attempt > 0) sleep(RECONNECT_DELAY_SEC);
-    const result = seatSelectionOnce(userId, optionId, queueToken, baseUrl);
+    const result = seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl);
     if (result.ok) return;
     if (!result.retry) return;
   }
 }
 
-function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
+function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl) {
   concurrentUsers.add(1);
   peakVUs.add(__VU);
 
@@ -359,6 +406,11 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
   let retryableFailure = false;
   let endedNormally = false;
   let stompConnected = false;
+
+  const seatPool = (seatIds && seatIds.length > 0) ? seatIds : ALL_SEATS;
+  if (seatPool === ALL_SEATS) {
+    logDebug(`[VU ${__VU}] seat pool fallback to 1..${TOTAL_SEATS}`);
+  }
 
   const res = ws.connect(url, wsParams, function (socket) {
     let subId = 0;
@@ -480,7 +532,7 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
     function doLock(sock) {
       const unavailable = new Set([...occupied, ...sold, ...myLocked]);
       const count = Math.ceil(Math.random() * 4);
-      let targets = pickRandomSeats(count, unavailable);
+      let targets = pickRandomSeats(count, unavailable, seatPool);
 
       if (targets.length === 0) {
         const contestable = [...occupied].filter((id) => !myLocked.has(id) && !sold.has(id));
@@ -569,11 +621,12 @@ function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
 }
 
 // ==================== 메인 ====================
-export default function () {
+export default function (data) {
   // 모든 VU가 서로 다른 userId로 순차 로그인 (VU1 -> user1, VU2 -> user2, ...)
   const userId = __VU + 100;
   const optionId = chooseOptionId(__VU);
   const apiBase = chooseApiBase(userId);
+  const seatIds = data && data.seatIdsByOption ? data.seatIdsByOption[optionId] : null;
 
   // 로그인
   const accessToken = login(userId, apiBase);
@@ -598,7 +651,7 @@ export default function () {
     return;
   }
 
-  seatSelection(userId, optionId, queueToken);
+  seatSelection(userId, optionId, queueToken, seatIds);
 }
 
 // ==================== 결과 요약 ====================
