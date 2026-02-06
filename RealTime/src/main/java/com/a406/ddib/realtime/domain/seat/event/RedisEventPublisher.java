@@ -26,7 +26,7 @@ public class RedisEventPublisher {
     public void publishSeatEvent(SeatBroadcastEvent event) {
         try {
             redisTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, event);
-            log.debug("Published seat event: type={}, performanceId={}, optionId={}, userId={}",
+            log.info("Published seat event: type={}, performanceId={}, optionId={}, userId={}",
                     event.getEventType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());
         } catch (Exception e) {
             log.error("Failed to publish seat event: {}", event, e);

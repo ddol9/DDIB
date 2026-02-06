@@ -240,12 +240,12 @@ public class RedisSeatStore implements SeatStore {
         }
 
         if (result == -1) {
-            log.debug("Lock failed - seat already sold: seatId={}", seatId);
+            log.info("Lock failed - seat already sold: seatId={}", seatId);
             return false;
         }
 
         if (result == 1) {
-            log.debug("Seat locked: seatId={}, userId={}", seatId, userId);
+            log.info("Seat locked: seatId={}, userId={}", seatId, userId);
         }
 
         return result == 1;
@@ -403,7 +403,7 @@ public class RedisSeatStore implements SeatStore {
             }
         }
 
-        log.debug("Force released all seats for user (Lua): userId={}, performanceId={}, optionId={}, seats={}",
+        log.info("Force released all seats for user (Lua): userId={}, performanceId={}, optionId={}, seats={}",
                 userId, performanceId, optionId, releasedSeats);
 
         return releasedSeats;

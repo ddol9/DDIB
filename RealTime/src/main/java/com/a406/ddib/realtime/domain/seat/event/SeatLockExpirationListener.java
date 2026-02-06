@@ -78,7 +78,7 @@ public class SeatLockExpirationListener extends KeyExpirationEventMessageListene
         TokenExpiredMessage tokenExpiredMessage = TokenExpiredMessage.of(performanceId, optionId, timestamp);
         broadcastService.sendToUser(userId, tokenExpiredMessage);
 
-        log.debug("UserQueueToken expired: userId={}, performanceId={}, optionId={}, releasedSeats={}",
+        log.info("UserQueueToken expired: userId={}, performanceId={}, optionId={}, releasedSeats={}",
                 userId, performanceId, optionId, releasedSeats);
     }
 }
