@@ -1,7 +1,7 @@
 package com.a406.ddib.ticketing.domain.ticket.service;
 
 import com.a406.ddib.ticketing.domain.payment.dto.PaymentCanceledEvent;
-import com.a406.ddib.ticketing.domain.payment.dto.SeatReleasedEvent;
+import com.a406.ddib.ticketing.domain.payment.dto.SeatBroadcastMessage;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedReservationEvent;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketRefundedSwapEvent;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
@@ -165,17 +165,17 @@ public class TicketCancelService {
 	}
 
 	private void publishSeatReleasedEvent(Long performanceId, Long optionId, List<String> seatIds) {
-		SeatReleasedEvent event = SeatReleasedEvent.builder()
-			.eventType(SEAT_RELEASED)
-			.performanceId(performanceId)
-			.optionId(optionId)
-			.userId(null)
-			.payload(SeatReleasedEvent.Payload.builder()
-				.type(SEAT_RELEASED)
-				.seatIds(seatIds)
-				.timestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME))
-				.build())
-			.build();
+        List<Long> parsedSeatIds = seatIds.stream()
+            .map(Long::parseLong)
+            .toList();
+        SeatBroadcastMessage event = SeatBroadcastMessage.builder()
+            .type(SEAT_RELEASED)
+            .performanceId(performanceId)
+            .optionId(optionId)
+            .userId(null)
+            .seatIds(parsedSeatIds)
+            .timestamp(LocalDateTime.now().format(DateTimeFormatter.ISO_DATE_TIME))
+            .build();
 
 		try {
 			String message = objectMapper.writeValueAsString(event);
@@ -186,9 +186,9 @@ public class TicketCancelService {
 				optionId,
 				seatIds.size()
 			);
-		} catch (JsonProcessingException ex) {
-			log.error("SeatReleasedEvent 직렬화 실패", ex);
-		}
+        } catch (JsonProcessingException ex) {
+            log.error("SeatBroadcastMessage 직렬화 실패", ex);
+        }
 	}
 
 	private void publishRefundedEvents(PaymentCanceledEvent event, List<Ticket> canceledTickets) {
