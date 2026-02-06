@@ -211,7 +211,7 @@
     </div>
 
     <script>
-        const SEAT_TYPES = [
+        const DEFAULT_SEAT_TYPES = [
             { seatType: 'VIP', rows: ['A', 'B'], seatsPerRow: 10, price: 150000 },
             { seatType: 'R', rows: ['C', 'D', 'E'], seatsPerRow: 12, price: 120000 },
             { seatType: 'S', rows: ['F', 'G', 'H'], seatsPerRow: 14, price: 90000 },
@@ -219,34 +219,108 @@
 
         let stompClient = null;
         let connected = false;
+        let seatConfig = [];
         let seats = [];
         let myLockedSeats = new Set();
         let othersLockedSeats = new Set();
         let soldSeats = new Set();
         let currentUserId = null;
+        let lastLoadedKey = null;
 
-        function generateSeats() {
+        function mapSeatTypeToZone(seatType) {
+            const mapping = { VVIP: 'VIP', VIP: 'R', R: 'S' };
+            return mapping[seatType] || seatType || 'S';
+        }
+
+        function buildSeatConfigForDisplay(configs) {
+            const map = {};
+            configs.forEach((cfg) => {
+                const zone = mapSeatTypeToZone(cfg.seatType);
+                if (!map[zone]) map[zone] = { seatType: zone, rows: [] };
+                (cfg.rows || []).forEach((row) => {
+                    if (!map[zone].rows.includes(row)) map[zone].rows.push(row);
+                });
+            });
+            const order = ['VIP', 'R', 'S'];
+            return Object.values(map).sort((a, b) => {
+                const ai = order.indexOf(a.seatType);
+                const bi = order.indexOf(b.seatType);
+                return (ai === -1 ? 999 : ai) - (bi === -1 ? 999 : bi);
+            });
+        }
+
+        function applySeatData(configs, seatList) {
+            const rowToConfig = {};
+            (configs || []).forEach((cfg) => {
+                (cfg.rows || []).forEach((row) => {
+                    rowToConfig[row] = cfg;
+                });
+            });
+            seatConfig = buildSeatConfigForDisplay(configs || []);
+            seats = (seatList || []).map((s) => {
+                const row = s.label;
+                const number = s.number;
+                const cfg = rowToConfig[row];
+                const zone = mapSeatTypeToZone(cfg ? cfg.seatType : '');
+                return {
+                    seatId: s.id,
+                    seatLabel: `${row}-${number}`,
+                    row,
+                    number,
+                    seatType: zone,
+                    price: cfg ? cfg.price : 0
+                };
+            });
+            log('info', `Loaded ${seats.length} seats from API`);
+            renderSeatMap();
+        }
+
+        function generateSeatsFromDefaults() {
             let seatId = 1;
             seats = [];
-            SEAT_TYPES.forEach(({ seatType, rows, seatsPerRow, price }) => {
+            seatConfig = buildSeatConfigForDisplay(DEFAULT_SEAT_TYPES);
+            DEFAULT_SEAT_TYPES.forEach(({ seatType, rows, seatsPerRow, price }) => {
+                const zone = mapSeatTypeToZone(seatType);
                 rows.forEach(row => {
                     for (let num = 1; num <= seatsPerRow; num++) {
                         seats.push({
                             seatId: seatId++,
                             seatLabel: `${row}-${num}`,
                             row, number: num,
-                            seatType, price
+                            seatType: zone, price
                         });
                     }
                 });
             });
             log('info', `Generated ${seats.length} seats`);
+            renderSeatMap();
+        }
+
+        async function loadSeatInfo(performanceId, optionId) {
+            try {
+                const res = await fetch(`/api/ticketing/performances/${performanceId}/options/${optionId}/seats`);
+                if (!res.ok) throw new Error(`Seat API failed: ${res.status}`);
+                const data = await res.json();
+                applySeatData(data.seatConfiguration || [], data.seats || []);
+                return true;
+            } catch (e) {
+                log('error', `Seat API failed, fallback to default seats (${e.message})`);
+                generateSeatsFromDefaults();
+                return false;
+            }
+        }
+
+        async function ensureSeatData(performanceId, optionId) {
+            const key = `${performanceId}:${optionId}`;
+            if (lastLoadedKey === key && seats.length > 0) return true;
+            lastLoadedKey = key;
+            return await loadSeatInfo(performanceId, optionId);
         }
 
         function renderSeatMap() {
             const container = document.getElementById('seat-map');
             container.innerHTML = '';
-            SEAT_TYPES.forEach(({ seatType, rows }) => {
+            seatConfig.forEach(({ seatType, rows }) => {
                 const zoneDiv = document.createElement('div');
                 zoneDiv.className = 'zone';
                 const title = document.createElement('p');
@@ -262,7 +336,8 @@
                     label.textContent = row;
                     rowDiv.appendChild(label);
 
-                    const rowSeats = seats.filter(s => s.seatType === seatType && s.row === row);
+                    const rowSeats = seats.filter(s => s.seatType === seatType && s.row === row)
+                        .sort((a, b) => a.number - b.number);
                     rowSeats.forEach(seat => {
                         const btn = document.createElement('button');
                         btn.className = `seat ${seatType.toLowerCase()}`;
@@ -333,7 +408,7 @@
             return `/topic/seats.${performanceId}.${optionId}`;
         }
 
-        function connect() {
+        async function connect() {
             const performanceId = document.getElementById('performanceId').value;
             const optionId = document.getElementById('optionId').value;
             const queueToken = document.getElementById('queueToken').value.trim();
@@ -346,6 +421,8 @@
                 log('error', 'Please enter queueToken');
                 return;
             }
+
+            await ensureSeatData(performanceId, optionId);
 
             updateConnectionStatus('connecting');
             log('info', `Connecting with queueToken: ${queueToken.substring(0, 8)}...`);
@@ -526,8 +603,11 @@
             logEl.scrollTop = logEl.scrollHeight;
         }
 
-        generateSeats();
-        renderSeatMap();
+        (async () => {
+            const performanceId = document.getElementById('performanceId').value;
+            const optionId = document.getElementById('optionId').value;
+            await ensureSeatData(performanceId, optionId);
+        })();
     </script>
 </body>
 </html>
