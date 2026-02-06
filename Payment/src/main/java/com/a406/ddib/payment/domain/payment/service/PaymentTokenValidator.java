@@ -21,9 +21,9 @@ public class PaymentTokenValidator {
 
 	/**
 	 * REDIS_KEYS.md 기준
-	 * performance:{performanceId}:option:{optionId}:queueToken:{queueToken} -> {"userId":1,"createdAt":...}
+	 * option:{optionId}:queueToken:{queueToken} -> userId (string)
 	 */
-	private static final String TOKEN_KEY_TEMPLATE = "performance:%d:option:%d:queueToken:%s";
+	private static final String TOKEN_KEY_TEMPLATE = "option:%d:queueToken:%s";
 	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	private final ReactiveStringRedisTemplate redisTemplate;
@@ -103,9 +103,9 @@ public class PaymentTokenValidator {
 	}
 
 	private String generateTokenKey(Long performanceId, Long optionId, String tokenId) {
-		if (performanceId == null || optionId == null || tokenId == null || tokenId.isBlank()) {
+		if (optionId == null || tokenId == null || tokenId.isBlank()) {
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
-		return TOKEN_KEY_TEMPLATE.formatted(performanceId, optionId, tokenId);
+		return TOKEN_KEY_TEMPLATE.formatted(optionId, tokenId);
 	}
 }

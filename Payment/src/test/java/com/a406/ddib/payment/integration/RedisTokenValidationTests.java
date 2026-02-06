@@ -221,7 +221,7 @@ class RedisTokenValidationTests {
 	}
 
 	private static String key(Long performanceId, Long optionId, String tokenId) {
-		return "performance:%d:option:%d:queueToken:%s".formatted(performanceId, optionId, tokenId);
+		return "option:%d:queueToken:%s".formatted(optionId, tokenId);
 	}
 
 	private void setupTtl(String key, Duration ttl) {
