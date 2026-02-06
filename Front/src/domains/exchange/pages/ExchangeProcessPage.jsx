@@ -1,4 +1,5 @@
-import { useLocation, useParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
@@ -9,6 +10,7 @@ import { formatDateTime, formatSeatText, useExchangeProcess } from '../hooks/use
 export function ExchangeProcessPage() {
   const { swapId: swapIdParam } = useParams();
   const location = useLocation();
+  const navigate = useNavigate();
   const ticket = location.state || {};
 
   const {
@@ -51,6 +53,20 @@ export function ExchangeProcessPage() {
     pendingSentCount,
     receivedCount,
   } = useExchangeProcess({ ticket, swapIdParam });
+
+  const handleAcceptAndExit = async () => {
+    const ok = await handleAcceptRequest();
+    if (ok) {
+      navigate(paths.myTickets, { replace: true });
+    }
+  };
+
+  const handleSendAndExit = async () => {
+    const ok = await handleSendRequest();
+    if (ok) {
+      navigate(paths.myTickets, { replace: true });
+    }
+  };
 
   return (
     <Layout currentPage="exchange">
@@ -187,7 +203,7 @@ export function ExchangeProcessPage() {
                           <X className="w-4 h-4 mr-1" />
                           거절
                         </Button>
-                        <Button className="flex-1 bg-green-600 hover:bg-green-700" onClick={handleAcceptRequest}>
+                        <Button className="flex-1 bg-green-600 hover:bg-green-700" onClick={handleAcceptAndExit}>
                           <Check className="w-4 h-4 mr-1" />
                           수락
                         </Button>
@@ -269,7 +285,7 @@ export function ExchangeProcessPage() {
               <Button variant="outline" className="flex-1" onClick={() => setShowRequestModal(false)}>
                 취소
               </Button>
-              <Button className="flex-1" onClick={handleSendRequest}>
+              <Button className="flex-1" onClick={handleSendAndExit}>
                 요청 보내기
               </Button>
             </div>
