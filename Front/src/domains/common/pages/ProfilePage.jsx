@@ -417,11 +417,11 @@ export function ProfilePage() {
                     <div className="w-20 h-20 rounded-full bg-gradient-to-br from-primary to-[#9BB9FF] flex items-center justify-center text-white text-2xl font-bold">
                       {profileName ? profileName[0] : '?'}
                     </div>
-                    {isEditing && (
+                    {/* {isEditing && (
                       <Button variant="outline" size="sm">
                         사진 변경
                       </Button>
-                    )}
+                    )} */}
                   </div>
 
                   {/* Form */}
@@ -492,9 +492,9 @@ export function ProfilePage() {
               <Card>
                 <div className="flex items-center justify-between mb-6">
                   <h2 className="text-2xl font-bold">나의 예매 내역</h2>
-                  <Button variant="outline" onClick={() => navigate(paths.myTickets)}>
+                  {/* <Button variant="outline" onClick={() => navigate(paths.myTickets)}>
                     전체 보기
-                  </Button>
+                  </Button> */}
                 </div>
 
                 <div className="space-y-4">
