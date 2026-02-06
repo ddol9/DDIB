@@ -4,6 +4,7 @@ import com.a406.ddib.queue.domain.queue.model.constant.QueueKeyManager;
 import java.time.Duration;
 import java.util.List;
 import org.springframework.data.redis.core.ReactiveRedisTemplate;
+import org.springframework.data.redis.core.ScanOptions;
 import org.springframework.data.redis.core.ZSetOperations;
 import org.springframework.data.redis.core.script.RedisScript;
 import org.springframework.stereotype.Repository;
@@ -72,7 +73,7 @@ public class QueueRepository {
         String pattern = QueueKeyManager.getActiveTokenScanPattern(performanceId, optionId);
         // ReactiveRedisTemplate에서 scan을 사용하여 개수를 센다(keys는 블로킹이므로 scan 사용)
         // 1000개 내외이므로 성능상 큰 무리는 없음.
-        return reactiveRedisTemplate.scan(org.springframework.data.redis.core.ScanOptions.scanOptions()
+        return reactiveRedisTemplate.scan(ScanOptions.scanOptions()
                         .match(pattern)
                         .count(1000)
                         .build())
