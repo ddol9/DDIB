@@ -1,7 +1,6 @@
-export const ZONE_MAPPING = { VVIP: 'VIP', VIP: 'R', R: 'S' };
 export const ZONE_ORDER = ['VIP', 'R', 'S'];
 
-export const mapSeatTypeToZone = (seatType) => ZONE_MAPPING[seatType] || seatType || '';
+export const mapSeatTypeToZone = (seatType) => seatType || '';
 
 export const getMappedSeatConfig = (seatConfig = []) => {
   const normalized = Array.isArray(seatConfig) ? seatConfig : [];
