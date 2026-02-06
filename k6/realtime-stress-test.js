@@ -35,6 +35,11 @@ const TOKEN_FAIL_DELAY_SEC = __ENV.TOKEN_FAIL_DELAY_SEC ? parseFloat(__ENV.TOKEN
 const QUEUE_SSE_POLL_TIMEOUT_SEC = __ENV.QUEUE_SSE_POLL_TIMEOUT_SEC ? parseFloat(__ENV.QUEUE_SSE_POLL_TIMEOUT_SEC) : 8;
 const QUEUE_SSE_MAX_WAIT_SEC = __ENV.QUEUE_SSE_MAX_WAIT_SEC ? parseFloat(__ENV.QUEUE_SSE_MAX_WAIT_SEC) : 120;
 const QUEUE_SSE_RETRY_DELAY_SEC = __ENV.QUEUE_SSE_RETRY_DELAY_SEC ? parseFloat(__ENV.QUEUE_SSE_RETRY_DELAY_SEC) : 0.2;
+// SockJS /ws/info 호출 및 STOMP 재연결/하트비트 설정
+const SOCKJS_INFO_TIMEOUT_SEC = __ENV.SOCKJS_INFO_TIMEOUT_SEC ? parseFloat(__ENV.SOCKJS_INFO_TIMEOUT_SEC) : 5;
+const RECONNECT_ATTEMPTS = __ENV.RECONNECT_ATTEMPTS ? parseInt(__ENV.RECONNECT_ATTEMPTS) : 2;
+const RECONNECT_DELAY_SEC = __ENV.RECONNECT_DELAY_SEC ? parseFloat(__ENV.RECONNECT_DELAY_SEC) : 1;
+const HEARTBEAT_MS = __ENV.HEARTBEAT_MS ? parseInt(__ENV.HEARTBEAT_MS) : 4000;
 const MAX_DURATION = __ENV.MAX_DURATION || '10m';
 
 // ==================== 메트릭 ====================
@@ -162,6 +167,12 @@ function chooseOptionId(vu) {
   return OPTION_IDS[idx];
 }
 
+function toHttpUrl(wsUrl) {
+  if (wsUrl.startsWith('wss://')) return `https://${wsUrl.slice(6)}`;
+  if (wsUrl.startsWith('ws://')) return `http://${wsUrl.slice(5)}`;
+  return wsUrl;
+}
+
 function extractAccessToken(res) {
   // 1) JSON body: accessToken / access_token
   try {
@@ -219,6 +230,14 @@ function extractQueueTokenFromSse(body) {
   }
 
   return { token: null, status: null };
+}
+
+function callSockJsInfo(baseUrl) {
+  const httpBase = toHttpUrl(baseUrl);
+  const infoUrl = `${httpBase}/info`;
+  const headers = {};
+  if (HOST_HEADER) headers.Host = HOST_HEADER;
+  http.get(infoUrl, { headers, timeout: `${SOCKJS_INFO_TIMEOUT_SEC}s` });
 }
 
 // ==================== 단계 함수 ====================
@@ -301,11 +320,22 @@ function waitQueueToken(userId, optionId, accessToken, startTs, apiBase) {
 function seatSelection(userId, optionId, queueToken) {
   if (!queueToken) return;
 
+  const baseUrl = chooseBaseUrl(userId);
+  baseChoice.add(1, { base: baseUrl });
+
+  for (let attempt = 0; attempt <= RECONNECT_ATTEMPTS; attempt++) {
+    if (attempt > 0) sleep(RECONNECT_DELAY_SEC);
+    const result = seatSelectionOnce(userId, optionId, queueToken, baseUrl);
+    if (result.ok) return;
+    if (!result.retry) return;
+  }
+}
+
+function seatSelectionOnce(userId, optionId, queueToken, baseUrl) {
   concurrentUsers.add(1);
   peakVUs.add(__VU);
 
-  const baseUrl = chooseBaseUrl(userId);
-  baseChoice.add(1, { base: baseUrl });
+  callSockJsInfo(baseUrl);
 
   const serverId = Math.floor(Math.random() * 1000);
   const sessionId = randomString(8);
@@ -314,9 +344,12 @@ function seatSelection(userId, optionId, queueToken) {
 
   const wsParams = HOST_HEADER ? { headers: { Host: HOST_HEADER } } : {};
 
+  let retryableFailure = false;
+  let endedNormally = false;
+  let stompConnected = false;
+
   const res = ws.connect(url, wsParams, function (socket) {
     let subId = 0;
-    let stompConnected = false;
     const occupied = new Set();
     const sold = new Set();
     const myLocked = new Set();
@@ -327,7 +360,9 @@ function seatSelection(userId, optionId, queueToken) {
 
     socket.on('message', (data) => {
       if (data === 'o') {
-        sockjsSend(socket, createStompFrame('CONNECT', {}));
+        sockjsSend(socket, createStompFrame('CONNECT', {
+          'heart-beat': `${HEARTBEAT_MS},${HEARTBEAT_MS}`,
+        }));
         return;
       }
       if (data === 'h' || data.startsWith('c[') || !data.startsWith('a[')) return;
@@ -336,6 +371,10 @@ function seatSelection(userId, optionId, queueToken) {
 
       if (frame.command === 'CONNECTED') {
         stompConnected = true;
+        socket.setInterval(() => {
+          sockjsSend(socket, '\n');
+        }, HEARTBEAT_MS);
+
         sockjsSend(socket, createStompFrame('SUBSCRIBE', {
           id: `sub-${subId++}`,
           destination: '/user/queue/seats',
@@ -464,11 +503,13 @@ function seatSelection(userId, optionId, queueToken) {
 
     socket.on('error', (e) => {
       wsConnectFailed.add(1);
+      if (!stompConnected) retryableFailure = true;
       const errMsg = e ? String(e) : 'unknown error';
       console.log(`[VU ${__VU}] [user ${userId}] WebSocket runtime error: ${errMsg} | ${url}`);
     });
 
     socket.setTimeout(function () {
+      endedNormally = true;
       if (myLocked.size > 0) {
         sockjsSend(socket, createStompFrame('SEND', {
           destination: '/app/seats/release',
@@ -496,7 +537,14 @@ function seatSelection(userId, optionId, queueToken) {
     if (body) {
       console.log(`[VU ${__VU}] [user ${userId}] WebSocket handshake response body: ${body}`);
     }
+    return { ok: false, retry: true };
   }
+
+  if (retryableFailure && !endedNormally) {
+    return { ok: false, retry: true };
+  }
+
+  return { ok: true, retry: false };
 }
 
 // ==================== 메인 ====================
