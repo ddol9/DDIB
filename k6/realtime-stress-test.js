@@ -39,6 +39,8 @@ const TOKEN_FAIL_DELAY_SEC = __ENV.TOKEN_FAIL_DELAY_SEC ? parseFloat(__ENV.TOKEN
 const QUEUE_SSE_POLL_TIMEOUT_SEC = __ENV.QUEUE_SSE_POLL_TIMEOUT_SEC ? parseFloat(__ENV.QUEUE_SSE_POLL_TIMEOUT_SEC) : 8;
 const QUEUE_SSE_MAX_WAIT_SEC = __ENV.QUEUE_SSE_MAX_WAIT_SEC ? parseFloat(__ENV.QUEUE_SSE_MAX_WAIT_SEC) : 120;
 const QUEUE_SSE_RETRY_DELAY_SEC = __ENV.QUEUE_SSE_RETRY_DELAY_SEC ? parseFloat(__ENV.QUEUE_SSE_RETRY_DELAY_SEC) : 0.2;
+const TOKEN_RETRY_MAX = __ENV.TOKEN_RETRY_MAX ? parseInt(__ENV.TOKEN_RETRY_MAX) : 2;
+const TOKEN_RETRY_DELAY_SEC = __ENV.TOKEN_RETRY_DELAY_SEC ? parseFloat(__ENV.TOKEN_RETRY_DELAY_SEC) : 2;
 // SockJS /ws/info 호출 및 STOMP 재연결/하트비트 설정
 const SOCKJS_INFO_TIMEOUT_SEC = __ENV.SOCKJS_INFO_TIMEOUT_SEC ? parseFloat(__ENV.SOCKJS_INFO_TIMEOUT_SEC) : 5;
 const RECONNECT_ATTEMPTS = __ENV.RECONNECT_ATTEMPTS ? parseInt(__ENV.RECONNECT_ATTEMPTS) : 2;
@@ -649,15 +651,20 @@ export default function (data) {
     return;
   }
 
-  // 대기열 입장
-  const queued = joinQueue(userId, optionId, accessToken, apiBase);
-  if (!queued) {
-    sleep(QUEUE_FAIL_DELAY_SEC);
-    return;
+  let queueToken = null;
+  for (let attempt = 0; attempt <= TOKEN_RETRY_MAX; attempt++) {
+    if (attempt > 0) {
+      sleep(TOKEN_RETRY_DELAY_SEC);
+    }
+    const queued = joinQueue(userId, optionId, accessToken, apiBase);
+    if (!queued) {
+      sleep(QUEUE_FAIL_DELAY_SEC);
+      continue;
+    }
+    const queueStart = Date.now();
+    queueToken = waitQueueToken(userId, optionId, accessToken, queueStart, apiBase);
+    if (queueToken) break;
   }
-
-  const queueStart = Date.now();
-  const queueToken = waitQueueToken(userId, optionId, accessToken, queueStart, apiBase);
 
   if (!queueToken) {
     // test-seats-token.html과 동일하게 유효 토큰이 없으면 소켓 연결을 시도하지 않음
