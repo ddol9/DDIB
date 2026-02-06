@@ -5,6 +5,7 @@ import {
   createSwapRequest,
   getReceivedRequests,
   getSentRequests,
+  getSwapStatusByTicketId,
   getSwapSeatStatus,
   rejectSwapRequest,
   toggleSwap,
@@ -39,6 +40,18 @@ const parseSeatString = (seatStr) => {
   }
 
   return { zone, row, number };
+};
+
+const buildExchangeStatusFromTickets = (tickets) => {
+  if (!Array.isArray(tickets)) return {};
+  return tickets.reduce((acc, ticket, index) => {
+    if (ticket?.swapStatus) {
+      acc[index] = ticket.swapStatus === 'OPEN';
+    } else if (ticket?.swapId) {
+      acc[index] = true;
+    }
+    return acc;
+  }, {});
 };
 
 const buildSeatKey = (seatType, seatLabel, seatNumber) => {
@@ -173,14 +186,49 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
 
   useEffect(() => {
     if (!activeSeat) return;
-    const nextSwapId = activeSeat.swapId ?? null;
+    const isOpen = Boolean(exchangeStatusByIndex[activeSeatIndex]);
+    const nextSwapId = isOpen ? activeSeat.swapId ?? null : null;
     if (nextSwapId !== activeSwapId) {
       setActiveSwapId(nextSwapId);
     }
-  }, [activeSeat, activeSwapId]);
+  }, [activeSeat, activeSeatIndex, exchangeStatusByIndex, activeSwapId]);
 
   useEffect(() => {
-    if (!activeSwapId) {
+    const statusTicketId = activeSeat?.ticketId ?? mySeats?.[activeSeatIndex]?.ticketId ?? null;
+    if (!statusTicketId) return;
+
+    let isCancelled = false;
+
+    const fetchStatus = async () => {
+      try {
+        const statusResponse = await getSwapStatusByTicketId({ ticketId: statusTicketId });
+        if (isCancelled) return;
+        const isOpen = statusResponse?.status === 'OPEN';
+        setExchangeStatusByIndex((prev) => ({
+          ...prev,
+          [activeSeatIndex]: isOpen,
+        }));
+        setActiveSwapId(isOpen ? statusResponse?.swapId ?? null : null);
+      } catch (statusError) {
+        if (exchangeStatusByIndex[activeSeatIndex] === undefined) {
+          setExchangeStatusByIndex((prev) => ({
+            ...prev,
+            [activeSeatIndex]: false,
+          }));
+        }
+      }
+    };
+
+    fetchStatus();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [activeSeatIndex, activeSeat?.ticketId, mySeats]);
+
+  useEffect(() => {
+    const isOpen = Boolean(exchangeStatusByIndex[activeSeatIndex]);
+    if (!activeSwapId || !isOpen) {
       return;
     }
 
@@ -234,12 +282,6 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
           });
         }
 
-        if (exchangeStatusByIndex[activeSeatIndex] === undefined && activeSwapId) {
-          setExchangeStatusByIndex((prev) => ({
-            ...prev,
-            [activeSeatIndex]: true,
-          }));
-        }
       } catch (error) {
         console.error('Swap data load failed:', error);
         setErrorMessage(error.message || '데이터를 불러오지 못했습니다.');
@@ -383,15 +425,17 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
 
     const offerTicketId = activeSeat?.ticketId;
     const targetTicketId = selectedSeat.ticketId;
+    const targetSeatId = selectedSeat.seatId ?? selectedSeat.id ?? null;
 
-    if (!offerTicketId || !targetTicketId) {
+    if (!offerTicketId || (!targetTicketId && !targetSeatId)) {
       setErrorMessage('교환 요청에 필요한 좌석 정보가 부족합니다.');
-      return;
+      return false;
     }
 
     try {
       await createSwapRequest({
         targetTicketId,
+        targetSeatId,
         offerTicketId,
         message: swapMessage || null,
       });
@@ -399,9 +443,11 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
       setSwapMessage('');
       setSelectedSeat(null);
       setRefreshKey((prev) => prev + 1);
+      return true;
     } catch (error) {
       console.error('Swap request failed:', error);
       setErrorMessage(error.message || '교환 요청에 실패했습니다.');
+      return false;
     }
   };
 
@@ -409,21 +455,28 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
     const request = selectedSeat ? getReceivedRequestFromSeat(selectedSeat) : null;
     if (!activeSwapId) {
       setErrorMessage('교환 정보가 없어 요청을 처리할 수 없습니다.');
-      return;
+      return false;
     }
     if (!request) {
       setErrorMessage('선택한 좌석에 대한 요청 정보를 찾을 수 없습니다.');
-      return;
+      return false;
     }
 
     try {
       await acceptSwapRequest({ swapId: activeSwapId, requestId: request.requestId });
       setSelectedSeat(null);
       setIsReceivedRequestMode(false);
-      setRefreshKey((prev) => prev + 1);
+      setExchangeStatusByIndex((prev) => ({
+        ...prev,
+        [activeSeatIndex]: false,
+      }));
+      setActiveSwapId(null);
+      setSeatItems([]);
+      return true;
     } catch (error) {
       console.error('Accept failed:', error);
       setErrorMessage(error.message || '교환 요청 수락에 실패했습니다.');
+      return false;
     }
   };
 
@@ -466,11 +519,17 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
         [activeSeatIndex]: response.status === 'OPEN',
       }));
 
-      if (response.swapId) {
+      if (response.status === 'OPEN' && response.swapId) {
         setActiveSwapId(response.swapId);
         setMySeats((prev) =>
           prev.map((seat, idx) => (idx === activeSeatIndex ? { ...seat, swapId: response.swapId } : seat))
         );
+      } else if (response.status === 'CLOSED') {
+        setActiveSwapId(null);
+        setMySeats((prev) =>
+          prev.map((seat, idx) => (idx === activeSeatIndex ? { ...seat, swapId: null } : seat))
+        );
+        setSeatItems([]);
       }
       setRefreshKey((prev) => prev + 1);
     } catch (error) {
