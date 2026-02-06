@@ -1,7 +1,6 @@
 spring:
   data:
     redis:
-      cluster:
-        nodes:
-          - ${RESERVATION_REDIS_HOST:redis.redis.svc.cluster.local:6379}
-        timeout: 3s
+      host: ${RESERVATION_REDIS_HOST:redis.redis.svc.cluster.local}
+      port: ${RESERVATION_REDIS_PORT:6379}
+      timeout: 3s
