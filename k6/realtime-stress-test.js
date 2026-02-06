@@ -484,7 +484,7 @@ function seatSelection(userId, optionId, queueToken) {
 // ==================== 메인 ====================
 export default function () {
   // 모든 VU가 서로 다른 userId로 순차 로그인 (VU1 -> user1, VU2 -> user2, ...)
-  const userId = __VU;
+  const userId = __VU + 100;
   const optionId = chooseOptionId(__VU);
   const apiBase = chooseApiBase(userId);
 
