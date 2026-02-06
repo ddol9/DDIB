@@ -151,6 +151,14 @@ export function BookingSidebar({
   }, [bookingStartDateTime, serverOffsetMs]);
 
   const formatBookingCountdown = (seconds) => {
+    if (seconds > 24 * 3600) {
+      const days = Math.floor(seconds / (24 * 3600));
+      const remainingSeconds = seconds % (24 * 3600);
+      const hrs = Math.floor(remainingSeconds / 3600);
+      const mins = Math.floor((remainingSeconds % 3600) / 60);
+      const secs = remainingSeconds % 60;
+      return `D-${days} ${String(hrs).padStart(2, '0')}:${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    }
     const hrs = Math.floor(seconds / 3600);
     const mins = Math.floor((seconds % 3600) / 60);
     const secs = seconds % 60;
