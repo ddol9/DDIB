@@ -243,7 +243,7 @@ export function PaymentSuccessPage() {
           <div className="space-y-6">
             <div className="flex items-center justify-between pb-4 border-b border-border">
               <h3 className="text-xl font-bold">모바일 티켓</h3>
-              <div className="flex gap-2">
+              {/* <div className="flex gap-2">
                 <Button variant="outline" size="sm">
                   <Download className="w-4 h-4" />
                   다운로드
@@ -252,7 +252,7 @@ export function PaymentSuccessPage() {
                   <Share2 className="w-4 h-4" />
                   공유하기
                 </Button>
-              </div>
+              </div> */}
             </div>
 
             <div className="flex items-stretch gap-4 text-left">
