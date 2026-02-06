@@ -23,7 +23,7 @@ public final class SwapExamples {
 
     public static final String CREATE_REQUEST = """
             {
-              "targetTicketId": 1001,
+              "targetSeatId": 502,
               "offerTicketId": 2001,
               "message": "교환 요청드립니다."
             }

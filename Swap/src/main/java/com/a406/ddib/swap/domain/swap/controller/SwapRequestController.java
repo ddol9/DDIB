@@ -45,12 +45,17 @@ public class SwapRequestController {
             @RequestBody SwapRequestCreateRequest request,
             @UserId Long requesterId
     ) {
-        if (request == null || request.targetTicketId() == null || request.offerTicketId() == null) {
+        // 교환 시 targetTicketId 또는 targetSeatId 중 하나는 반드시 필요
+        if (request == null
+                || request.offerTicketId() == null
+                || (request.targetTicketId() == null && request.targetSeatId() == null)
+        ) {
             throw new CustomException(CommonErrorCode.INVALID_REQUEST);
         }
 
         SwapRequestCreateResponse response = swapRequestService.create(
                 request.targetTicketId(),
+                request.targetSeatId(),
                 request.offerTicketId(),
                 request.message(),
                 requesterId
