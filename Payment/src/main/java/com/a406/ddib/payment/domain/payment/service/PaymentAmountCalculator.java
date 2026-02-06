@@ -5,22 +5,34 @@ import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
 import java.util.List;
 
 import com.a406.ddib.payment.global.exception.CustomException;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
 @Component
 public class PaymentAmountCalculator {
 
-	private final int defaultSeatPrice;
-
-	public PaymentAmountCalculator(@Value("${payment.pricing.default-seat-price:100}") int defaultSeatPrice) {
-		this.defaultSeatPrice = defaultSeatPrice;
-	}
-
-	public int calculateAmount(List<String> seatIds) {
-		if (defaultSeatPrice > 0 && seatIds != null && !seatIds.isEmpty()) {
-			return seatIds.size() * defaultSeatPrice;
+	public int calculateAmount(Integer tokenAmount, Integer requestedAmount, List<String> seatIds) {
+		Integer normalizedTokenAmount = normalizeAmount(tokenAmount);
+		if (normalizedTokenAmount != null) {
+			if (isAmountPresent(requestedAmount) && !normalizedTokenAmount.equals(requestedAmount)) {
+				throw new CustomException(PaymentErrorCode.INVALID_AMOUNT);
+			}
+			return normalizedTokenAmount;
+		}
+		Integer normalizedRequestedAmount = normalizeAmount(requestedAmount);
+		if (normalizedRequestedAmount != null) {
+			return normalizedRequestedAmount;
 		}
 		throw new CustomException(PaymentErrorCode.INVALID_AMOUNT);
+	}
+
+	private Integer normalizeAmount(Integer amount) {
+		if (isAmountPresent(amount)) {
+			return amount;
+		}
+		return null;
+	}
+
+	private boolean isAmountPresent(Integer amount) {
+		return amount != null && amount > 0;
 	}
 }

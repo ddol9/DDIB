@@ -55,7 +55,7 @@ public class PaymentPrepareService {
 		if (!payload.userId().equals(userId)) {
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
-		int amount = paymentAmountCalculator.calculateAmount(seatIds);
+		int amount = paymentAmountCalculator.calculateAmount(payload.amount(), request.amount(), seatIds);
 		log.info(
 			"Payment prepare normalized: tokenId={}, seatIds={}, amount={}",
 			request.tokenId(),

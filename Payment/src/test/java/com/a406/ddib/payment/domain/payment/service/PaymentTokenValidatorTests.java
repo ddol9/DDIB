@@ -36,6 +36,7 @@ class PaymentTokenValidatorTests {
 			"token-expired",
 			1L,
 			2L,
+			1000,
 			List.of("A-1")
 		);
 
