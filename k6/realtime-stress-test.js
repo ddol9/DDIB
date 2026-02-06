@@ -420,7 +420,7 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl) {
     let lockSentTime = 0;
     let lockTargets = [];
     let actionCount = 0;
-    const MAX_ACTIONS = 6;
+    const MAX_ACTIONS = 2;
 
     socket.on('message', (data) => {
       if (data === 'o') {
