@@ -17,10 +17,6 @@ spring:
     username: ${TICKETING_DB_USERNAME:root}
     password: ${TICKETING_DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
-  data:
-    redis:
-      refresh: auth:refresh:{userId}
-      blacklist: auth:blacklist:{tokenId}
   kafka:
     bootstrap-servers: ${TICKETING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
