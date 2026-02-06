@@ -75,6 +75,7 @@ export function PaymentPage() {
         tokenId: queueToken,
         performanceId,
         optionId,
+        amount: totalPrice,
         seatIds,
       };
       const response = await preparePayment(payload);

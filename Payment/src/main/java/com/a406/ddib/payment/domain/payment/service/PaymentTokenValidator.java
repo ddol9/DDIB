@@ -79,7 +79,7 @@ public class PaymentTokenValidator {
 			}
 
 			Long userId = Long.parseLong(trimmedValue);
-			return new PaymentTokenPayload(userId);
+			return new PaymentTokenPayload(userId, null);
 		} catch (Exception exception) {
 			log.warn("queueToken 값 파싱 실패: tokenKey={}, value={}", tokenKey, value);
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);

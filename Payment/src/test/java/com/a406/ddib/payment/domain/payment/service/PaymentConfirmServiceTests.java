@@ -70,7 +70,7 @@ class PaymentConfirmServiceTests {
 
 		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 		when(paymentTokenValidator.validateForPayment(payment))
-			.thenReturn(new PaymentTokenPayload(456L));
+			.thenReturn(new PaymentTokenPayload(456L, null));
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.success("CARD", NOW.plusSeconds(10)));
 		when(paymentRepository.save(payment)).thenReturn(payment);
@@ -114,7 +114,7 @@ class PaymentConfirmServiceTests {
 
 		when(paymentRepository.findByOrderId("ORDER-20260120-000001")).thenReturn(Optional.of(payment));
 		when(paymentTokenValidator.validateForPayment(payment))
-			.thenReturn(new PaymentTokenPayload(456L));
+			.thenReturn(new PaymentTokenPayload(456L, null));
 		when(paymentPgClient.confirm("toss_key", "ORDER-20260120-000001", 120000))
 			.thenReturn(PgConfirmResult.failure("DECLINED"));
 
