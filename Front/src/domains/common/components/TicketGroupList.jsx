@@ -112,10 +112,10 @@ export function TicketGroupList({
                             <div className="text-right flex flex-col justify-between">
                                 <div>
                                     <p className="text-xs text-muted-foreground mb-1">예매번호</p>
-                                    <p className="text-sm font-mono font-medium">{group.tickets[0].bookingNumber.split('-')[0]}</p>
+                                    <p className="text-sm font-mono font-medium">{group.tickets?.[0]?.bookingNumber ?? ''}</p>  
                                 </div>
                                 <button
-                                    onClick={() => navigate(paths.profile)}
+                                    onClick={() => navigate(paths.profile, { state:{ section: 'bookings' } })}
                                     className="text-xs text-muted-foreground hover:text-primary transition-colors mt-auto"
                                 >
                                     예매 상세

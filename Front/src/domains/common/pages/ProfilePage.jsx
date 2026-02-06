@@ -1,5 +1,5 @@
-﻿import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+﻿import { useEffect,useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { paths } from '@/app/router/paths';
 import { Layout } from '@/domains/common/components/Layout';
 import { Card } from '@/shared/ui/Card';
@@ -17,9 +17,22 @@ import {
   Calendar,
 } from 'lucide-react';
 
+const PROFILE_SECTIONS = ['profile', 'bookings', 'notifications', 'payment'];
+
 export function ProfilePage() {
+  const location = useLocation();
   const navigate = useNavigate();
-  const [activeSection, setActiveSection] = useState('profile');
+  const [activeSection, setActiveSection] = useState(() => {
+    const section = location.state?.section;
+    return PROFILE_SECTIONS.includes(section) ? section : 'profile';
+  });
+
+  useEffect(() => {
+    const section = location.state?.section;
+    if (PROFILE_SECTIONS.includes(section)) {
+      setActiveSection(section);
+    }
+  }, [location.state]);
 
   const handleLogout = async () => {
     try {
@@ -37,6 +50,8 @@ export function ProfilePage() {
     { id: 'payment', label: '결제 수단', icon: CreditCard },
   ];
 
+
+  
   return (
     <Layout currentPage="profile">
       <div className="space-y-6">
