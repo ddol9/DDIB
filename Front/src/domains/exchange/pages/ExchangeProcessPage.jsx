@@ -315,7 +315,11 @@ export function ExchangeProcessPage() {
                         </div>
                         <div>
                           <p className="font-bold text-green-800">
-                            {[request.targetSeatType, request.targetSeatLabel].filter(Boolean).join(' ')}
+                            {formatSeatText({
+                              seatType: request.targetSeatType,
+                              seatLabel: request.targetSeatLabel,
+                              seatNumber: request.targetSeatNumber,
+                            })}
                           </p>
                           <div className="flex items-center gap-1 text-xs text-green-600">
                             <Clock className="w-3 h-3" />

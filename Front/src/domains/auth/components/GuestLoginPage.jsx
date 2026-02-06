@@ -72,7 +72,7 @@ export function GuestLoginPage() {
 
                 <Card className="p-8 space-y-8">
                     {/* Section 1: Create Dummy Users */}
-                    {/* <div className="space-y-4">
+                    <div className="space-y-4">
                         <h2 className="text-lg font-semibold">1. 더미 유저 생성</h2>
                         <Button
                             onClick={handleCreateDummyUsers}
@@ -89,7 +89,7 @@ export function GuestLoginPage() {
                                 <div>[{dummyUsers.join(', ')}]</div>
                             </div>
                         )}
-                    </div> */}
+                    </div>
 
                     {/* <div className="h-px bg-border" /> */}
 
