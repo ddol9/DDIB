@@ -53,6 +53,7 @@ class SwapRequestServiceTest {
 
         SwapRequestCreateResponse response = swapRequestService.create(
                 1001L,
+                null,
                 2001L,
                 "hello",
                 20L
@@ -66,7 +67,7 @@ class SwapRequestServiceTest {
     void should_fail_when_target_closed() {
         swapRepository.save(createSwap(1002L, 10L, SwapStatus.CLOSED));
 
-        assertThatThrownBy(() -> swapRequestService.create(1002L, 2002L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1002L, null, 2002L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_TARGET_CLOSED);
@@ -76,7 +77,7 @@ class SwapRequestServiceTest {
     void should_fail_when_same_ticket() {
         swapRepository.save(createSwap(1003L, 10L, SwapStatus.OPEN));
 
-        assertThatThrownBy(() -> swapRequestService.create(1003L, 1003L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1003L, null, 1003L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_SAME_TICKET_NOT_ALLOWED);
@@ -98,7 +99,7 @@ class SwapRequestServiceTest {
         );
         swapRequestRepository.save(existing);
 
-        assertThatThrownBy(() -> swapRequestService.create(1004L, 2004L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1004L, null, 2004L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_DUPLICATE_REQUEST);
@@ -122,7 +123,7 @@ class SwapRequestServiceTest {
             swapRequestRepository.save(request);
         }
 
-        assertThatThrownBy(() -> swapRequestService.create(1005L, 4001L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1005L, null, 4001L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_REQUEST_LIMIT_EXCEEDED);

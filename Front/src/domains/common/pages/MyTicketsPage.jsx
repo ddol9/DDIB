@@ -6,8 +6,7 @@ import { Card } from '@/shared/ui/Card';
 import { Button } from '@/shared/ui/Button';
 import { X, ChevronLeft, ChevronRight, RefreshCw } from 'lucide-react';
 import { getMyReservations, getTicketDetail } from '@/domains/common/api/ticket.api';
-import { TicketGroupList } from '@/domains/common/components/TicketGroupList';
-import { toggleSwap } from '@/domains/exchange/api/swap.api';
+import { getSwapStatusByTicketId, toggleSwap } from '@/domains/exchange/api/swap.api';
 import { QRCodeCanvas } from 'qrcode.react';
 
 // 같은 공연(title + date)으로 티켓 그룹화
@@ -119,7 +118,31 @@ export function MyTicketsPage() {
         };
       });
 
-      setTickets(prev => cursor ? [...prev, ...newTickets] : newTickets);
+      const statusResults = await Promise.allSettled(
+        newTickets.map((ticket) =>
+          ticket.ticketId
+            ? getSwapStatusByTicketId({ ticketId: ticket.ticketId })
+            : Promise.resolve({ swapId: null, status: 'CLOSED' })
+        )
+      );
+
+      const mergedTickets = newTickets.map((ticket, index) => {
+        const result = statusResults[index];
+        if (result?.status === 'fulfilled' && result.value) {
+          return {
+            ...ticket,
+            swapStatus: result.value.status,
+            swapId: result.value.swapId ?? ticket.swapId ?? null,
+          };
+        }
+        return {
+          ...ticket,
+          swapStatus: ticket.swapStatus || 'CLOSED',
+          swapId: ticket.swapId ?? null,
+        };
+      });
+
+      setTickets(prev => cursor ? [...prev, ...mergedTickets] : mergedTickets);
       setNextCursor(newCursor);
       setHasNext(newHasNext);
 
@@ -155,11 +178,24 @@ export function MyTicketsPage() {
 
     setExchangeLoadingKey(group.key);
     try {
+      if (activeTicket?.swapStatus === 'OPEN' && activeTicket?.swapId) {
+        navigate(paths.exchangeProcess(activeTicket.swapId), {
+          state: {
+            ...group,
+            tickets: groupTickets,
+            seats: groupTickets.map((ticket) => ticket.seat),
+            swapId: activeTicket.swapId,
+            performanceOptionId: activeTicket?.performanceOptionId ?? null,
+          },
+        });
+        return;
+      }
+
       const response = await toggleSwap({ ticketId, status: 'OPEN' });
       const swapId = response?.swapId ?? null;
 
       const nextTickets = groupTickets.map((ticket, index) =>
-        index === 0 ? { ...ticket, swapId } : ticket
+        index === 0 ? { ...ticket, swapId, swapStatus: 'OPEN' } : ticket
       );
 
       navigate(paths.exchangeProcess(swapId), {
