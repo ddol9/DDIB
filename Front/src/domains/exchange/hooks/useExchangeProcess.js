@@ -123,12 +123,13 @@ export function useExchangeProcess({ ticket = {}, swapIdParam = null } = {}) {
     if (Array.isArray(ticket.tickets) && ticket.tickets.length > 0) {
       seats = ticket.tickets
         .map((t) => {
-          const parsed = parseSeatString(t.seat);
+          const seatText = t.seat ?? t.seatPos ?? t.seatLabel ?? null;
+          const parsed = parseSeatString(seatText);
           return {
             ticketId: t.ticketId ?? t.id ?? null,
             swapId: t.swapId ?? null,
             zone: t.seatType || parsed?.zone || null,
-            row: t.seatLabel || parsed?.row || t.seat || null,
+            row: t.seatLabel || parsed?.row || seatText || null,
             number: t.seatNumber ?? parsed?.number ?? null,
           };
         })
