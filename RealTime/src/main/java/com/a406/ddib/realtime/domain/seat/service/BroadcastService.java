@@ -19,19 +19,19 @@ public class BroadcastService {
     public void broadcastToRoom(Long performanceId, Long optionId, Object message) {
         String destination = buildRoomDestination(performanceId, optionId);
         messagingTemplate.convertAndSend(destination, message);
-        log.debug("Broadcast to room {}: {}", destination, message.getClass().getSimpleName());
+        log.info("Broadcast to room {}: {}", destination, message.getClass().getSimpleName());
     }
 
     public void sendToUser(Long userId, Object message) {
         String userDestination = String.valueOf(userId);
         messagingTemplate.convertAndSendToUser(userDestination, USER_QUEUE, message);
-        log.debug("Send to user {}: {}", userId, message.getClass().getSimpleName());
+        log.info("Send to user {}: {}", userId, message.getClass().getSimpleName());
     }
 
     public void sendToUser(String sessionId, Long userId, Object message) {
         String userDestination = String.valueOf(userId);
         messagingTemplate.convertAndSendToUser(userDestination, USER_QUEUE, message);
-        log.debug("Send to user {} (session: {}): {}", userId, sessionId, message.getClass().getSimpleName());
+        log.info("Send to user {} (session: {}): {}", userId, sessionId, message.getClass().getSimpleName());
     }
 
     private String buildRoomDestination(Long performanceId, Long optionId) {
