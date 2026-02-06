@@ -55,7 +55,7 @@ class RedisTokenValidationTests {
 			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 			when(valueOperations.get(key)).thenReturn(Mono.just("100"));
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, 1000, List.of("A-1"));
 			PaymentTokenPayload result = tokenValidator.validateForPrepare(request);
 
 			assertThat(result.userId()).isEqualTo(100L);
@@ -70,7 +70,7 @@ class RedisTokenValidationTests {
 			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 			when(valueOperations.get(key)).thenReturn(Mono.just("{\"userId\":100,\"createdAt\":1770123153568}"));
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, 1000, List.of("A-1"));
 			PaymentTokenPayload result = tokenValidator.validateForPrepare(request);
 
 			assertThat(result.userId()).isEqualTo(100L);
@@ -83,7 +83,7 @@ class RedisTokenValidationTests {
 			String key = key(10L, 1L, tokenId);
 			when(redisTemplate.getExpire(key)).thenReturn(Mono.empty());
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, 1000, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
 				.isInstanceOf(CustomException.class)
@@ -98,7 +98,7 @@ class RedisTokenValidationTests {
 			String key = key(10L, 1L, tokenId);
 			setupTtl(key, Duration.ZERO);
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, 1000, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
 				.isInstanceOf(CustomException.class)
@@ -115,7 +115,7 @@ class RedisTokenValidationTests {
 			when(redisTemplate.opsForValue()).thenReturn(valueOperations);
 			when(valueOperations.get(key)).thenReturn(Mono.just("not-a-number"));
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 10L, 1L, 1000, List.of("A-1"));
 
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
 				.isInstanceOf(CustomException.class)
@@ -132,7 +132,7 @@ class RedisTokenValidationTests {
 			String wrongKey = key(999L, 1L, tokenId);
 			when(redisTemplate.getExpire(wrongKey)).thenReturn(Mono.empty());
 
-			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 999L, 1L, List.of("A-1"));
+			PaymentPrepareRequest request = new PaymentPrepareRequest(tokenId, 999L, 1L, 1000, List.of("A-1"));
 			assertThatThrownBy(() -> tokenValidator.validateForPrepare(request))
 				.isInstanceOf(CustomException.class)
 				.satisfies(ex -> assertThat(((CustomException) ex).getErrorCode())
