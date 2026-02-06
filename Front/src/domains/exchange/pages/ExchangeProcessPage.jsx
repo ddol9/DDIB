@@ -61,13 +61,6 @@ export function ExchangeProcessPage() {
     }
   };
 
-  const handleSendAndExit = async () => {
-    const ok = await handleSendRequest();
-    if (ok) {
-      navigate(paths.myTickets, { replace: true });
-    }
-  };
-
   return (
     <Layout currentPage="exchange">
       <div className="space-y-6">
@@ -285,7 +278,7 @@ export function ExchangeProcessPage() {
               <Button variant="outline" className="flex-1" onClick={() => setShowRequestModal(false)}>
                 취소
               </Button>
-              <Button className="flex-1" onClick={handleSendAndExit}>
+              <Button className="flex-1" onClick={handleSendRequest}>
                 요청 보내기
               </Button>
             </div>
