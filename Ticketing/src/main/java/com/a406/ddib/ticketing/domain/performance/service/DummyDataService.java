@@ -53,9 +53,11 @@ public class DummyDataService {
 
         // 1. Venue
         Venue seoulArtsCenter = createVenueIfAbsent("서울 예술의 전당", "서울특별시 서초구 남부순환로 2406", 2500);
+        Venue lotteCityTheater = createVenueIfAbsent("샤롯데시어터", "서울특별시 송파구 잠실동 40-1", 2500);
 
         // 2. Seats (Create if not exist)
         createSeatsForSeoulArtsCenter(seoulArtsCenter);
+        createSeatsForSeoulArtsCenter(lotteCityTheater);
 
         // 3. Performances Data Definition
         List<PerformanceData> performances = List.of(
@@ -80,38 +82,7 @@ public class DummyDataService {
                     new OptionData(LocalDateTime.of(2026, 2, 21, 19, 0), 2),
                     new OptionData(LocalDateTime.of(2026, 2, 22, 14, 0), 1),
                     new OptionData(LocalDateTime.of(2026, 2, 24, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 2, 24, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 2, 25, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 2, 25, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 2, 26, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 2, 26, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 2, 27, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 2, 27, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 2, 28, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 2, 28, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 1, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 3, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 3, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 4, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 4, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 5, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 5, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 6, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 6, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 7, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 7, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 8, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 10, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 10, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 11, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 11, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 12, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 12, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 13, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 13, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 14, 14, 0), 1),
-                    new OptionData(LocalDateTime.of(2026, 3, 14, 19, 0), 2),
-                    new OptionData(LocalDateTime.of(2026, 3, 15, 14, 0), 1)
+                    new OptionData(LocalDateTime.of(2026, 2, 24, 19, 0), 2)
                 ),
                 List.of(
                      new PriceData("A", "VIP", 150000),
@@ -141,9 +112,14 @@ public class DummyDataService {
                         new OptionData(LocalDateTime.of(2026, 3, 15, 17, 0), 1)
                     ),
                     List.of(
-                        new PriceData("MG", "M&G석", 253000),
-                        new PriceData("SC", "SOUND CHECK석", 220000),
-                        new PriceData("GEN", "일반석", 165000)
+                        new PriceData("A", "M&G석", 253000),
+                        new PriceData("B", "M&G석", 253000),
+                        new PriceData("C", "SOUND CHECK석", 220000),
+                        new PriceData("D", "SOUND CHECK석", 220000),
+                        new PriceData("E", "SOUND CHECK석", 220000),
+                        new PriceData("F", "일반석", 165000),
+                        new PriceData("G", "일반석", 165000),
+                        new PriceData("H", "일반석", 165000)
                     )
                 ),
 
@@ -177,95 +153,17 @@ public class DummyDataService {
                             new OptionData(LocalDateTime.of(2026, 2, 12, 19, 30), 1),
                             new OptionData(LocalDateTime.of(2026, 2, 13, 19, 30), 1),
                             new OptionData(LocalDateTime.of(2026, 2, 14, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 14, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 2, 15, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 15, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 2, 17, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 18, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 19, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 20, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 21, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 21, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 2, 22, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 22, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 2, 24, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 25, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 26, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 27, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 28, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 28, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 1, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 1, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 3, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 4, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 5, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 6, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 7, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 7, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 8, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 8, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 10, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 11, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 12, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 13, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 14, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 14, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 15, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 15, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 17, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 18, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 19, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 20, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 21, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 21, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 22, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 22, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 24, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 25, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 26, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 27, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 28, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 28, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 29, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 3, 29, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 3, 31, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 1, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 2, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 3, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 4, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 4, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 5, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 5, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 7, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 8, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 9, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 10, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 11, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 11, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 12, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 12, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 14, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 15, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 16, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 17, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 18, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 18, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 19, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 19, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 21, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 22, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 23, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 24, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 25, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 25, 18, 30), 2),
-                            new OptionData(LocalDateTime.of(2026, 4, 26, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 4, 26, 18, 30), 2)
+                            new OptionData(LocalDateTime.of(2026, 2, 14, 18, 30), 2)
                     ),
                     List.of(
-                        new PriceData("VIP", "VIP석", 130000),
-                        new PriceData("R", "R석", 110000),
-                        new PriceData("S", "S석", 80000),
-                        new PriceData("A", "A석", 60000)
+                        new PriceData("A", "VIP석", 130000),
+                        new PriceData("B", "VIP석", 130000),
+                        new PriceData("C", "R석", 110000),
+                        new PriceData("D", "R석", 110000),
+                        new PriceData("E", "S석", 80000),
+                        new PriceData("F", "S석", 80000),
+                        new PriceData("G", "A석", 60000),
+                        new PriceData("H", "A석", 60000)
                     )
                 ),
 
@@ -283,29 +181,6 @@ public class DummyDataService {
                     LocalDateTime.of(2025, 12, 1, 10, 0, 0),  // 예매 시작(실제 오픈일 필요 확인)
                     LocalDateTime.of(2026, 2, 28, 23, 59, 59),
                     List.of(
-                            new OptionData(LocalDateTime.of(2026, 2, 5, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 6, 19, 30), 1),
-
-                            new OptionData(LocalDateTime.of(2026, 2, 7, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 7, 19, 0), 2),
-                            new OptionData(LocalDateTime.of(2026, 2, 8, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 8, 19, 0), 2),
-
-                            new OptionData(LocalDateTime.of(2026, 2, 10, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 11, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 12, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 13, 19, 30), 1),
-
-                            new OptionData(LocalDateTime.of(2026, 2, 14, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 14, 19, 0), 2),
-                            new OptionData(LocalDateTime.of(2026, 2, 15, 14, 0), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 15, 19, 0), 2),
-
-                            new OptionData(LocalDateTime.of(2026, 2, 17, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 18, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 19, 19, 30), 1),
-                            new OptionData(LocalDateTime.of(2026, 2, 20, 19, 30), 1),
-
                             new OptionData(LocalDateTime.of(2026, 2, 21, 14, 0), 1),
                             new OptionData(LocalDateTime.of(2026, 2, 21, 19, 0), 2),
                             new OptionData(LocalDateTime.of(2026, 2, 22, 14, 0), 1),
@@ -321,10 +196,14 @@ public class DummyDataService {
                             new OptionData(LocalDateTime.of(2026, 3, 1, 14, 0), 1),
                             new OptionData(LocalDateTime.of(2026, 3, 1, 19, 0), 2)                    ),
                     List.of(
-                        new PriceData("VIP", "VIP석", 190000),
-                        new PriceData("R", "R석", 160000),
-                        new PriceData("S", "S석", 130000),
-                        new PriceData("A", "A석", 100000)
+                        new PriceData("A", "VIP석", 190000),
+                        new PriceData("B", "VIP석", 190000),
+                        new PriceData("C", "R석", 160000),
+                        new PriceData("D", "R석", 160000),
+                        new PriceData("E", "S석", 130000),
+                        new PriceData("F", "S석", 130000),
+                        new PriceData("G", "A석", 100000),
+                        new PriceData("H", "A석", 100000)
                     )
                 ),
 
@@ -340,40 +219,6 @@ public class DummyDataService {
                     LocalDateTime.of(2025, 10, 29, 14, 0, 0),  // 예매 오픈 첫 일정 (예시)
                     LocalDateTime.of(2026, 3, 22, 23, 59, 59),  // 공연 마지막 일자까지
                     List.of(
-                        new OptionData(LocalDateTime.of(2026, 1, 7, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 7, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 8, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 9, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 9, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 10, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 10, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 11, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 13, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 14, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 14, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 15, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 16, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 16, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 17, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 17, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 18, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 20, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 21, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 21, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 22, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 23, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 23, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 24, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 24, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 25, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 27, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 28, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 28, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 29, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 30, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 30, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 1, 31, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 1, 31, 19, 30), 2),
                         new OptionData(LocalDateTime.of(2026, 2, 1, 14, 0), 1),
                         new OptionData(LocalDateTime.of(2026, 2, 3, 19, 30), 1),
                         new OptionData(LocalDateTime.of(2026, 2, 4, 14, 0), 1),
@@ -409,42 +254,17 @@ public class DummyDataService {
                         new OptionData(LocalDateTime.of(2026, 2, 27, 14, 0), 1),
                         new OptionData(LocalDateTime.of(2026, 2, 27, 19, 30), 2),
                         new OptionData(LocalDateTime.of(2026, 2, 28, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 2, 28, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 1, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 3, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 4, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 4, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 5, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 6, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 6, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 7, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 7, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 8, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 10, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 11, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 11, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 12, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 13, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 13, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 14, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 14, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 15, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 17, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 18, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 18, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 19, 19, 30), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 20, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 20, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 21, 14, 0), 1),
-                        new OptionData(LocalDateTime.of(2026, 3, 21, 19, 30), 2),
-                        new OptionData(LocalDateTime.of(2026, 3, 22, 14, 0), 1)
+                        new OptionData(LocalDateTime.of(2026, 2, 28, 19, 30), 2)
                     ),
                     List.of(
-                        new PriceData("OP", "OP석", 190000),
-                        new PriceData("R", "R석", 190000),
-                        new PriceData("S", "S석", 160000),
-                        new PriceData("A", "A석", 130000),
-                        new PriceData("B", "B석", 90000)
+                        new PriceData("A", "VIP석", 190000),
+                        new PriceData("B", "VIP석", 190000),
+                        new PriceData("C", "R석", 190000),
+                        new PriceData("D", "R석", 190000),
+                        new PriceData("E", "S석", 160000),
+                        new PriceData("F", "S석", 160000),
+                        new PriceData("G", "A석", 130000),
+                        new PriceData("H", "B석", 90000)
                     )
                 ),
                 // 6. [Booking Now] Category: SPORTS
@@ -464,9 +284,14 @@ public class DummyDataService {
                     ),
                     List.of(
                         // 아래 가격은 예시이며 실제 페이지에서 정확히 확인해서 수정해야 함
-                        new PriceData("ST", "스탠딩석", 150000),
-                        new PriceData("RS", "R석", 120000),
-                        new PriceData("SS", "S석", 90000)
+                        new PriceData("A", "스탠딩석", 150000),
+                        new PriceData("B", "스탠딩석", 150000),
+                        new PriceData("C", "스탠딩석", 150000),
+                        new PriceData("D", "R석", 120000),
+                        new PriceData("E", "R석", 120000),
+                        new PriceData("F", "S석", 90000),
+                        new PriceData("G", "S석", 90000),
+                        new PriceData("H", "S석", 90000)
                     )
                 ),
                 //7
@@ -485,20 +310,26 @@ public class DummyDataService {
                         new OptionData(LocalDateTime.of(2026, 1, 19, 23, 59), 1)
                     ),
                     List.of(
-                        new PriceData("OP", "OP석", 180000),
-                        new PriceData("VIP", "VIP석", 180000),
-                        new PriceData("R", "R석", 150000),
-                        new PriceData("S", "S석", 120000),
-                        new PriceData("A", "A석", 90000)
+                        new PriceData("A", "OP석", 180000),
+                        new PriceData("B", "VIP석", 180000),
+                        new PriceData("C", "VIP석", 180000),
+                        new PriceData("D", "R석", 150000),
+                        new PriceData("E", "R석", 150000),
+                        new PriceData("F", "S석", 120000),
+                        new PriceData("G", "S석", 120000),
+                        new PriceData("H", "A석", 90000)
                     )
                 )
         );
 
         // 4. Create Performances, Options, and Prices
+        int index = 0;
         for (PerformanceData data : performances) {
             if (checkPerformanceExists(data.title)) continue;
 
-            Performance p = savePerformance(seoulArtsCenter, data.category, data.title, data.description,
+            Venue targetVenue = (index++ % 2 == 0) ? seoulArtsCenter : lotteCityTheater;
+
+            Performance p = savePerformance(targetVenue, data.category, data.title, data.description,
                     data.startDate, data.endDate, data.maxTickets, data.img,
                     data.bookingStart, data.bookingEnd);
 
