@@ -11,7 +11,6 @@ import java.util.Optional;
 public final class SeatRedisKey {
 
     // Key Prefixes & Patterns
-    private static final String PERFORMANCE = "performance";
     private static final String OPTION = "option";
     private static final String SEAT = "seat";
     private static final String LOCK = "lock";
@@ -26,45 +25,45 @@ public final class SeatRedisKey {
     // ==================== Key Builders ====================
 
     /**
-     * 공연-회차 prefix: performance:{id}:option:{id}
+     * 옵션 prefix: option:{id}
      */
-    public static String performanceOption(Long performanceId, Long optionId) {
-        return PERFORMANCE + ":" + performanceId + ":" + OPTION + ":" + optionId;
+    public static String optionPrefix(Long optionId) {
+        return OPTION + ":" + optionId;
     }
 
     /**
-     * 좌석 Lock 키: performance:{id}:option:{id}:seat:lock:{seatId}
+     * 좌석 Lock 키: option:{id}:seat:lock:{seatId}
      */
     public static String seatLock(Long performanceId, Long optionId, Long seatId) {
-        return performanceOption(performanceId, optionId) + ":" + SEAT + ":" + LOCK + ":" + seatId;
+        return optionPrefix(optionId) + ":" + SEAT + ":" + LOCK + ":" + seatId;
     }
 
     /**
-     * 점유 좌석 Set 키: performance:{id}:option:{id}:occupied:seats
+     * 점유 좌석 Set 키: option:{id}:occupied:seats
      */
     public static String occupiedSeats(Long performanceId, Long optionId) {
-        return performanceOption(performanceId, optionId) + ":" + OCCUPIED_SEATS;
+        return optionPrefix(optionId) + ":" + OCCUPIED_SEATS;
     }
 
     /**
-     * 판매 완료 좌석 Set 키: performance:{id}:option:{id}:sold:seats
+     * 판매 완료 좌석 Set 키: option:{id}:sold:seats
      */
     public static String soldSeats(Long performanceId, Long optionId) {
-        return performanceOption(performanceId, optionId) + ":" + SOLD_SEATS;
+        return optionPrefix(optionId) + ":" + SOLD_SEATS;
     }
 
     /**
-     * 큐 토큰 키: performance:{id}:option:{id}:queue_token:{tokenId}
+     * 큐 토큰 키: option:{id}:queueToken:{tokenId}
      */
     public static String queueToken(Long performanceId, Long optionId, String tokenId) {
-        return performanceOption(performanceId, optionId) + ":" + QUEUE_TOKEN + ":" + tokenId;
+        return optionPrefix(optionId) + ":" + QUEUE_TOKEN + ":" + tokenId;
     }
 
     /**
-     * 사용자 토큰 역인덱스 키: user:{userId}:performance:{id}:option:{id}:queue_token
+     * 사용자 토큰 역인덱스 키: user:{userId}:option:{id}:queueToken
      */
     public static String userQueueToken(Long userId, Long performanceId, Long optionId) {
-        return USER + ":" + userId + ":" + performanceOption(performanceId, optionId) + ":" + QUEUE_TOKEN;
+        return USER + ":" + userId + ":" + optionPrefix(optionId) + ":" + QUEUE_TOKEN;
     }
 
     // ==================== Key Parsing ====================
@@ -78,7 +77,7 @@ public final class SeatRedisKey {
 
     /**
      * 좌석 Lock 키에서 정보 추출
-     * 형식: performance:{id}:option:{id}:seat:lock:{seatId}
+     * 형식: option:{id}:seat:lock:{seatId}
      */
     public static Optional<ParsedSeatLockKey> parseSeatLockKey(String key) {
         if (key == null) {
@@ -86,21 +85,19 @@ public final class SeatRedisKey {
         }
 
         String[] parts = key.split(":");
-        // performance:1:option:2:seat:lock:5 = 7 parts
-        if (parts.length != 7) {
+        // option:2:seat:lock:5 = 5 parts
+        if (parts.length != 5) {
             return Optional.empty();
         }
 
-        if (!PERFORMANCE.equals(parts[0]) || !OPTION.equals(parts[2])
-                || !SEAT.equals(parts[4]) || !LOCK.equals(parts[5])) {
+        if (!OPTION.equals(parts[0]) || !SEAT.equals(parts[2]) || !LOCK.equals(parts[3])) {
             return Optional.empty();
         }
 
         try {
-            Long performanceId = Long.parseLong(parts[1]);
-            Long optionId = Long.parseLong(parts[3]);
-            Long seatId = Long.parseLong(parts[6]);
-            return Optional.of(new ParsedSeatLockKey(performanceId, optionId, seatId));
+            Long optionId = Long.parseLong(parts[1]);
+            Long seatId = Long.parseLong(parts[4]);
+            return Optional.of(new ParsedSeatLockKey(optionId, seatId));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
@@ -111,12 +108,10 @@ public final class SeatRedisKey {
      */
     @Getter
     public static class ParsedSeatLockKey {
-        private final Long performanceId;
         private final Long optionId;
         private final Long seatId;
 
-        public ParsedSeatLockKey(Long performanceId, Long optionId, Long seatId) {
-            this.performanceId = performanceId;
+        public ParsedSeatLockKey(Long optionId, Long seatId) {
             this.optionId = optionId;
             this.seatId = seatId;
         }
@@ -126,7 +121,7 @@ public final class SeatRedisKey {
 
     /**
      * queueToken 키인지 확인
-     * 형식: performance:{id}:option:{id}:queueToken:{tokenId}
+     * 형식: option:{id}:queueToken:{tokenId}
      */
     public static boolean isQueueTokenKey(String key) {
         return key != null && key.contains(":" + QUEUE_TOKEN + ":") && !key.startsWith(USER);
@@ -134,7 +129,7 @@ public final class SeatRedisKey {
 
     /**
      * queueToken 키에서 정보 추출
-     * 형식: performance:{id}:option:{id}:queueToken:{tokenId}
+     * 형식: option:{id}:queueToken:{tokenId}
      */
     public static Optional<ParsedQueueTokenKey> parseQueueTokenKey(String key) {
         if (key == null) {
@@ -142,20 +137,19 @@ public final class SeatRedisKey {
         }
 
         String[] parts = key.split(":");
-        // performance:1:option:2:queueToken:abc123 = 6 parts
-        if (parts.length != 6) {
+        // option:2:queueToken:abc123 = 4 parts
+        if (parts.length != 4) {
             return Optional.empty();
         }
 
-        if (!PERFORMANCE.equals(parts[0]) || !OPTION.equals(parts[2]) || !QUEUE_TOKEN.equals(parts[4])) {
+        if (!OPTION.equals(parts[0]) || !QUEUE_TOKEN.equals(parts[2])) {
             return Optional.empty();
         }
 
         try {
-            Long performanceId = Long.parseLong(parts[1]);
-            Long optionId = Long.parseLong(parts[3]);
-            String tokenId = parts[5];
-            return Optional.of(new ParsedQueueTokenKey(performanceId, optionId, tokenId));
+            Long optionId = Long.parseLong(parts[1]);
+            String tokenId = parts[3];
+            return Optional.of(new ParsedQueueTokenKey(optionId, tokenId));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
@@ -166,12 +160,10 @@ public final class SeatRedisKey {
      */
     @Getter
     public static class ParsedQueueTokenKey {
-        private final Long performanceId;
         private final Long optionId;
         private final String tokenId;
 
-        public ParsedQueueTokenKey(Long performanceId, Long optionId, String tokenId) {
-            this.performanceId = performanceId;
+        public ParsedQueueTokenKey(Long optionId, String tokenId) {
             this.optionId = optionId;
             this.tokenId = tokenId;
         }
@@ -181,7 +173,7 @@ public final class SeatRedisKey {
 
     /**
      * user:queueToken 키인지 확인
-     * 형식: user:{userId}:performance:{id}:option:{id}:queueToken
+     * 형식: user:{userId}:option:{id}:queueToken
      */
     public static boolean isUserQueueTokenKey(String key) {
         return key != null && key.startsWith(USER + ":") && key.endsWith(":" + QUEUE_TOKEN);
@@ -189,7 +181,7 @@ public final class SeatRedisKey {
 
     /**
      * user:queueToken 키에서 정보 추출
-     * 형식: user:{userId}:performance:{id}:option:{id}:queueToken
+     * 형식: user:{userId}:option:{id}:queueToken
      */
     public static Optional<ParsedUserQueueTokenKey> parseUserQueueTokenKey(String key) {
         if (key == null) {
@@ -197,20 +189,19 @@ public final class SeatRedisKey {
         }
 
         String[] parts = key.split(":");
-        // user:123:performance:1:option:2:queueToken = 7 parts
-        if (parts.length != 7) {
+        // user:123:option:2:queueToken = 5 parts
+        if (parts.length != 5) {
             return Optional.empty();
         }
 
-        if (!USER.equals(parts[0]) || !PERFORMANCE.equals(parts[2]) || !OPTION.equals(parts[4]) || !QUEUE_TOKEN.equals(parts[6])) {
+        if (!USER.equals(parts[0]) || !OPTION.equals(parts[2]) || !QUEUE_TOKEN.equals(parts[4])) {
             return Optional.empty();
         }
 
         try {
             Long userId = Long.parseLong(parts[1]);
-            Long performanceId = Long.parseLong(parts[3]);
-            Long optionId = Long.parseLong(parts[5]);
-            return Optional.of(new ParsedUserQueueTokenKey(userId, performanceId, optionId));
+            Long optionId = Long.parseLong(parts[3]);
+            return Optional.of(new ParsedUserQueueTokenKey(userId, optionId));
         } catch (NumberFormatException e) {
             return Optional.empty();
         }
@@ -222,12 +213,10 @@ public final class SeatRedisKey {
     @Getter
     public static class ParsedUserQueueTokenKey {
         private final Long userId;
-        private final Long performanceId;
         private final Long optionId;
 
-        public ParsedUserQueueTokenKey(Long userId, Long performanceId, Long optionId) {
+        public ParsedUserQueueTokenKey(Long userId, Long optionId) {
             this.userId = userId;
-            this.performanceId = performanceId;
             this.optionId = optionId;
         }
     }

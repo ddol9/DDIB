@@ -1,11 +1,10 @@
 package com.a406.ddib.realtime.domain.seat.scheduler;
 
-import com.a406.ddib.realtime.domain.seat.dto.event.SeatBroadcastEvent;
-import com.a406.ddib.realtime.domain.seat.dto.message.SeatExpiredMessage;
+import com.a406.ddib.realtime.domain.seat.enums.SeatMessageType;
 import com.a406.ddib.realtime.domain.seat.event.RedisEventPublisher;
-import com.a406.ddib.realtime.domain.seat.repository.SeatRedisKey;
 import com.a406.ddib.realtime.domain.seat.repository.SeatStore;
 import com.a406.ddib.realtime.global.util.TimeUtils;
+import com.a406.ddib.realtime.websocket.room.RoomManager;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.spring.annotation.SchedulerLock;
@@ -36,9 +35,10 @@ public class SeatLockCleanupScheduler {
     private final SeatStore seatStore;
     private final StringRedisTemplate stringRedisTemplate;
     private final RedisEventPublisher redisEventPublisher;
+    private final RoomManager roomManager;
 
-    // SCAN 패턴: performance:*:option:*:occupied:seats
-    private static final String OCCUPIED_SEATS_SCAN_PATTERN = "performance:*:option:*:occupied:seats";
+    // SCAN 패턴: option:*:occupied:seats
+    private static final String OCCUPIED_SEATS_SCAN_PATTERN = "option:*:occupied:seats";
 
     /**
      * queueToken이 만료된 사용자의 좌석을 정리
@@ -97,15 +97,15 @@ public class SeatLockCleanupScheduler {
      * @return 정리된 좌석 수
      */
     private int processOccupiedKey(String occupiedKey) {
-        // 형식: performance:{id}:option:{id}:occupied:seats
+        // 형식: option:{id}:occupied:seats
         String[] parts = occupiedKey.split(":");
-        if (parts.length != 6) {
+        if (parts.length != 4) {
             return 0;
         }
 
         try {
-            Long performanceId = Long.parseLong(parts[1]);
-            Long optionId = Long.parseLong(parts[3]);
+            Long optionId = Long.parseLong(parts[1]);
+            Long performanceId = roomManager.resolvePerformanceId(optionId);
 
             // 1단계: Lua 원자적 정합성 체크 - lock 키 없는 유령 좌석 제거
             Set<Long> cleanedOrphans = seatStore.cleanupOrphanedOccupiedSeats(performanceId, optionId);
@@ -151,15 +151,19 @@ public class SeatLockCleanupScheduler {
             List<Long> allCleaned = new ArrayList<>(cleanedOrphans);
             allCleaned.addAll(expiredSeats);
 
-            if (!allCleaned.isEmpty()) {
+            if (!allCleaned.isEmpty() && performanceId != null) {
                 String timestamp = TimeUtils.nowIsoString();
-                SeatExpiredMessage message = SeatExpiredMessage.of(allCleaned, timestamp);
                 redisEventPublisher.publishToRoom(
-                        SeatBroadcastEvent.EventType.SEAT_EXPIRED,
-                        performanceId, optionId, message);
+                        SeatMessageType.SEAT_EXPIRED,
+                        performanceId,
+                        optionId,
+                        allCleaned,
+                        timestamp);
 
                 log.info("Cleanup scheduler: performanceId={}, optionId={}, orphans={}, expired={}",
                         performanceId, optionId, cleanedOrphans, expiredSeats);
+            } else if (!allCleaned.isEmpty()) {
+                log.warn("PerformanceId missing for optionId={}, skip SEAT_EXPIRED broadcast", optionId);
             }
 
             return allCleaned.size();

@@ -24,15 +24,15 @@ public interface SeatStore {
     // ==================== Queue Token Operations (대기열 서버에서 저장, RealTime은 조회만) ====================
 
     /**
-     * 토큰 조회 (대기열 서버가 저장한 JSON 형식 파싱)
-     * 키: performance:{id}:option:{id}:queueToken:{tokenId}
-     * 값: {"userId":1,"createdAt":...}
+     * 토큰 조회
+     * 키: option:{id}:queueToken:{tokenId}
+     * 값: userId 문자열
      */
     Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId);
 
     /**
      * 유저의 토큰ID 조회
-     * 키: user:{userId}:performance:{id}:option:{id}:queueToken
+     * 키: user:{userId}:option:{id}:queueToken
      */
     Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId);
 

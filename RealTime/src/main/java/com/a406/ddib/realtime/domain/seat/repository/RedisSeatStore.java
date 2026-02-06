@@ -203,12 +203,16 @@ public class RedisSeatStore implements SeatStore {
             return Optional.empty();
         }
         try {
-            // 대기열 서버에서 JSON 형식으로 저장: {"userId":1,"createdAt":...}
-            JsonNode jsonNode = objectMapper.readTree(value);
-            Long userId = jsonNode.get("userId").asLong();
+            String trimmed = value.trim();
+            if (trimmed.startsWith("{")) {
+                JsonNode jsonNode = objectMapper.readTree(trimmed);
+                Long userId = jsonNode.get("userId").asLong();
+                return Optional.of(TokenInfo.builder().userId(userId).build());
+            }
+            Long userId = Long.parseLong(trimmed);
             return Optional.of(TokenInfo.builder().userId(userId).build());
         } catch (Exception e) {
-            log.error("Failed to parse token JSON: tokenId={}, value={}", tokenId, value, e);
+            log.error("Failed to parse token value: tokenId={}, value={}", tokenId, value, e);
             return Optional.empty();
         }
     }
@@ -385,8 +389,8 @@ public class RedisSeatStore implements SeatStore {
     public Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId) {
         String occupiedKey = SeatRedisKey.occupiedSeats(performanceId, optionId);
         String soldKey = SeatRedisKey.soldSeats(performanceId, optionId);
-        // Lock 키 prefix: performance:{id}:option:{id}:seat:lock:
-        String lockKeyPrefix = SeatRedisKey.performanceOption(performanceId, optionId) + ":seat:lock:";
+        // Lock 키 prefix: option:{id}:seat:lock:
+        String lockKeyPrefix = SeatRedisKey.optionPrefix(optionId) + ":seat:lock:";
 
         @SuppressWarnings("unchecked")
         List<Object> result = redisTemplate.execute(
@@ -418,7 +422,7 @@ public class RedisSeatStore implements SeatStore {
     @Override
     public Set<Long> cleanupOrphanedOccupiedSeats(Long performanceId, Long optionId) {
         String occupiedKey = SeatRedisKey.occupiedSeats(performanceId, optionId);
-        String lockKeyPrefix = SeatRedisKey.performanceOption(performanceId, optionId) + ":seat:lock:";
+        String lockKeyPrefix = SeatRedisKey.optionPrefix(optionId) + ":seat:lock:";
 
         @SuppressWarnings("unchecked")
         List<Object> result = redisTemplate.execute(
@@ -448,7 +452,7 @@ public class RedisSeatStore implements SeatStore {
 
     @Override
     public void setGoingToPayment(Long userId, Long performanceId, Long optionId) {
-        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        String key = "user:" + userId + ":option:" + optionId + ":goingToPayment";
         long ttl = getQueueTokenTtl(userId, performanceId, optionId);
         long effectiveTtl = ttl > 0 ? ttl : GOING_TO_PAYMENT_TTL_SECONDS;
         redisTemplate.opsForValue().set(key, "true", java.time.Duration.ofSeconds(effectiveTtl));
@@ -456,7 +460,7 @@ public class RedisSeatStore implements SeatStore {
 
     @Override
     public boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId) {
-        String key = "user:" + userId + ":performance:" + performanceId + ":option:" + optionId + ":goingToPayment";
+        String key = "user:" + userId + ":option:" + optionId + ":goingToPayment";
         String value = redisTemplate.opsForValue().getAndDelete(key);
         return "true".equals(value);
     }
