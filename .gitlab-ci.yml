@@ -180,7 +180,6 @@ deploy-payment:
     - when: never
   script: |
     set -e
-
     echo "Create / Update payment-secret"
     sudo kubectl create secret generic payment-secret \
       -n payment \
