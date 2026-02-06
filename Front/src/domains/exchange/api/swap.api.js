@@ -55,8 +55,8 @@ export const toggleSwap = async ({ ticketId, status } = {}) => {
   );
 };
 
-export const createSwapRequest = async ({ targetTicketId, offerTicketId, message } = {}) => {
-  if (!targetTicketId || !offerTicketId) {
+export const createSwapRequest = async ({ targetTicketId, targetSeatId, offerTicketId, message } = {}) => {
+  if (!offerTicketId || (!targetTicketId && !targetSeatId)) {
     throw new Error('교환 요청에 필요한 정보가 부족합니다.');
   }
   return requestJson(
@@ -66,6 +66,7 @@ export const createSwapRequest = async ({ targetTicketId, offerTicketId, message
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         targetTicketId,
+        targetSeatId,
         offerTicketId,
         message,
       }),
@@ -90,6 +91,17 @@ export const getSentRequests = async () => {
     '/swap/request/sent',
     { method: 'GET' },
     '보낸 요청 조회에 실패했습니다.'
+  );
+};
+
+export const getSwapStatusByTicketId = async ({ ticketId } = {}) => {
+  if (!ticketId) {
+    throw new Error('ticketId가 필요합니다.');
+  }
+  return requestJson(
+    `/swap/${ticketId}/status`,
+    { method: 'GET' },
+    '교환 상태 조회에 실패했습니다.'
   );
 };
 

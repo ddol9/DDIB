@@ -6,6 +6,9 @@ import com.a406.ddib.swap.domain.swap.entity.Swap;
 import com.a406.ddib.swap.domain.swap.entity.SwapStatus;
 import com.a406.ddib.swap.domain.swap.repository.SwapRepository;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapToggleResponse;
+import com.a406.ddib.swap.global.exception.CommonErrorCode;
+import com.a406.ddib.swap.global.exception.CustomException;
+import java.util.Objects;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -52,5 +55,17 @@ public class SwapToggleService {
             Swap saved = swapRepository.save(swap);
             return new SwapToggleResponse(saved.getSwapId(), saved.getTicketId(), saved.getStatus());
         }
+    }
+
+    @Transactional(readOnly = true)
+    public SwapToggleResponse getStatus(Long ticketId, Long ownerUserId) {
+        return swapRepository.findByTicketId(ticketId)
+                .map(swap -> {
+                    if (!Objects.equals(swap.getOwnerUserId(), ownerUserId)) {
+                        throw new CustomException(CommonErrorCode.FORBIDDEN);
+                    }
+                    return new SwapToggleResponse(swap.getSwapId(), swap.getTicketId(), swap.getStatus());
+                })
+                .orElseGet(() -> new SwapToggleResponse(null, ticketId, SwapStatus.CLOSED));
     }
 }

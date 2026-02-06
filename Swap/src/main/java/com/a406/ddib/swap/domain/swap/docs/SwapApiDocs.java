@@ -2,8 +2,8 @@ package com.a406.ddib.swap.domain.swap.docs;
 
 import com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestActionRequest;
 import com.a406.ddib.swap.domain.swap.controller.dto.SwapRequestCreateRequest;
-import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapNoticeResponse;
+import com.a406.ddib.swap.domain.swap.service.dto.SwapReceivedSummaryItem;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestActionResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestCreateResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapRequestListItem;
@@ -11,12 +11,12 @@ import com.a406.ddib.swap.domain.swap.service.dto.SwapSeatStatusResponse;
 import com.a406.ddib.swap.domain.swap.service.dto.SwapToggleResponse;
 import com.a406.ddib.swap.global.exception.ErrorResponse;
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.media.ArraySchema;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import io.swagger.v3.oas.annotations.media.Schema;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.enums.ParameterIn;
 import io.swagger.v3.oas.annotations.parameters.RequestBody;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.responses.ApiResponses;
@@ -33,17 +33,17 @@ public final class SwapApiDocs {
 
     @Target(ElementType.TYPE)
     @Retention(RetentionPolicy.RUNTIME)
-    @Tag(name = "Swap", description = "교환 요청 API")
+    @Tag(name = "Swap", description = "좌석 교환 API")
     public @interface SwapTag {
     }
 
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "교환 요청 토글",
-            description = "특정 티켓의 교환 요청 수신 여부를 OPEN 또는 CLOSED로 변경합니다."
+            summary = "좌석 교환 상태 변경",
+            description = "ticketId 기준으로 교환 상태(OPEN/CLOSED)를 변경합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapToggleResponse.class),
@@ -57,10 +57,27 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "교환 요청 생성",
-            description = "상대 티켓에 교환 요청을 생성합니다. (요청자는 본인의 티켓을 제안)"
+            summary = "좌석 교환 상태 조회",
+            description = "ticketId 기준으로 현재 교환 상태를 조회합니다. swap row가 없으면 swapId는 null이고 status는 CLOSED입니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "성공",
+                    content = @Content(schema = @Schema(implementation = SwapToggleResponse.class),
+                            examples = @ExampleObject(value = SwapExamples.TOGGLE_STATUS_RESPONSE))),
+            @ApiResponse(responseCode = "403", description = "접근 불가",
+                    content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
+    })
+    public @interface ToggleStatus {
+    }
+
+    @Target(ElementType.METHOD)
+    @Retention(RetentionPolicy.RUNTIME)
+    @Operation(
+            summary = "교환 요청 생성",
+            description = "targetSeatId가 있으면 우선 사용하며 seatId로 ticketId를 매핑합니다. targetSeatId가 없으면 targetTicketId를 사용합니다. 둘 다 있을 때 불일치하거나 매핑된 좌석이 hasTicket=false면 400입니다."
+    )
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @RequestBody(
             required = true,
             content = @Content(schema = @Schema(implementation = SwapRequestCreateRequest.class),
@@ -72,7 +89,7 @@ public final class SwapApiDocs {
                             examples = @ExampleObject(value = SwapExamples.CREATE_RESPONSE))),
             @ApiResponse(responseCode = "400", description = "잘못된 요청",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "요청 불가",
+            @ApiResponse(responseCode = "409", description = "요청 충돌",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public @interface CreateRequest {
@@ -81,10 +98,10 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "받은 교환 요청 요약 조회",
-            description = "현재 소유한 티켓 기준으로 받은 교환 요청 요약을 조회합니다."
+            summary = "받은 요청 요약 조회",
+            description = "사용자 기준으로 받은 교환 요청 요약을 조회합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = SwapReceivedSummaryItem.class)),
@@ -98,10 +115,10 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "받은 교환 요청 상세 조회",
-            description = "특정 좌석(swapId)에 달린 교환 요청 목록을 조회합니다."
+            summary = "받은 요청 상세 조회",
+            description = "swapId 기준으로 받은 교환 요청 상세를 조회합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = SwapRequestListItem.class)),
@@ -115,10 +132,10 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "보낸 교환 요청 목록 조회",
-            description = "본인이 보낸 교환 요청 목록을 조회합니다."
+            summary = "보낸 요청 목록 조회",
+            description = "사용자 기준으로 보낸 교환 요청 목록을 조회합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(array = @ArraySchema(schema = @Schema(implementation = SwapRequestListItem.class)),
@@ -132,12 +149,12 @@ public final class SwapApiDocs {
     @Target(ElementType.METHOD)
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
-            summary = "좌석 상태 맵 조회",
-            description = "교환 라운지 좌석 전체 상태(내 좌석/받은 요청/보낸 요청/교환 가능/불가)를 조회합니다."
+            summary = "좌석 교환 라운지 좌석 상태 조회",
+            description = "swapId 기준으로 좌석 상태(내 좌석/받은 요청/보낸 요청/교환 가능/불가)를 조회합니다."
     )
     @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @Parameter(name = "performanceOptionId", in = ParameterIn.QUERY, required = false,
-            description = "공연 옵션(회차) ID, 전달 시 불일치하면 400 반환")
+            description = "공연 옵션 ID, 전달 시 swap의 공연 옵션과 불일치하면 400")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapSeatStatusResponse.class),
@@ -146,9 +163,9 @@ public final class SwapApiDocs {
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
             @ApiResponse(responseCode = "403", description = "접근 불가",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "502", description = "Ticketing 연동 실패",
+            @ApiResponse(responseCode = "502", description = "Ticketing 오류",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "503", description = "Ticketing 연동 실패",
+            @ApiResponse(responseCode = "503", description = "Ticketing 오류",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public @interface GetSeatStatus {
@@ -158,9 +175,9 @@ public final class SwapApiDocs {
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
             summary = "교환 알림 조회",
-            description = "교환 요청/수락/거절 알림을 최신순으로 조회합니다."
+            description = "받은 요청/수락/거절 알림을 조회합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapNoticeResponse.class),
@@ -175,9 +192,9 @@ public final class SwapApiDocs {
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
             summary = "교환 요청 거절",
-            description = "받은 교환 요청을 거절 처리합니다."
+            description = "받은 교환 요청을 거절합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @RequestBody(
             required = true,
             content = @Content(schema = @Schema(implementation = SwapRequestActionRequest.class),
@@ -187,9 +204,9 @@ public final class SwapApiDocs {
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapRequestActionResponse.class),
                             examples = @ExampleObject(value = SwapExamples.ACTION_REJECT_RESPONSE))),
-            @ApiResponse(responseCode = "403", description = "권한 없음",
+            @ApiResponse(responseCode = "403", description = "접근 불가",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "처리 불가",
+            @ApiResponse(responseCode = "409", description = "요청 충돌",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public @interface RejectRequest {
@@ -199,9 +216,9 @@ public final class SwapApiDocs {
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
             summary = "교환 요청 수락",
-            description = "교환 요청을 수락 처리합니다."
+            description = "받은 교환 요청을 수락합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @RequestBody(
             required = true,
             content = @Content(schema = @Schema(implementation = SwapRequestActionRequest.class),
@@ -211,9 +228,9 @@ public final class SwapApiDocs {
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapRequestActionResponse.class),
                             examples = @ExampleObject(value = SwapExamples.ACTION_ACCEPT_RESPONSE))),
-            @ApiResponse(responseCode = "403", description = "권한 없음",
+            @ApiResponse(responseCode = "403", description = "접근 불가",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "처리 불가",
+            @ApiResponse(responseCode = "409", description = "요청 충돌",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public @interface AcceptRequest {
@@ -223,9 +240,9 @@ public final class SwapApiDocs {
     @Retention(RetentionPolicy.RUNTIME)
     @Operation(
             summary = "교환 요청 취소",
-            description = "보낸 교환 요청을 취소 처리합니다."
+            description = "보낸 교환 요청을 취소합니다."
     )
-    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "로컬 테스트용 사용자 ID")
+    @Parameter(name = "X-User-Id", in = ParameterIn.HEADER, required = true, description = "요청 사용자 ID")
     @RequestBody(
             required = true,
             content = @Content(schema = @Schema(implementation = SwapRequestActionRequest.class),
@@ -235,9 +252,9 @@ public final class SwapApiDocs {
             @ApiResponse(responseCode = "200", description = "성공",
                     content = @Content(schema = @Schema(implementation = SwapRequestActionResponse.class),
                             examples = @ExampleObject(value = SwapExamples.ACTION_CANCEL_RESPONSE))),
-            @ApiResponse(responseCode = "403", description = "권한 없음",
+            @ApiResponse(responseCode = "403", description = "접근 불가",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class))),
-            @ApiResponse(responseCode = "409", description = "처리 불가",
+            @ApiResponse(responseCode = "409", description = "요청 충돌",
                     content = @Content(schema = @Schema(implementation = ErrorResponse.class)))
     })
     public @interface CancelRequest {
