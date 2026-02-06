@@ -36,7 +36,9 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
+@Slf4j
 @Service
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
@@ -129,7 +131,7 @@ public class PerformanceService {
                 return redisInfo;
             } catch (JsonProcessingException e) {
                 // Log error and fall back to DB
-                // log.error("Redis JSON parsing error", e);
+                log.error("Redis JSON parsing error", e);
             }
         }
 

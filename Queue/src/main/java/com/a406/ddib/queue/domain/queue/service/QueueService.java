@@ -45,7 +45,10 @@ public class QueueService {
         long score = System.currentTimeMillis();
         // If user already has a token, remove it so a fresh token can be issued.
         return queueRepository.getUserQueueToken(userId, performanceId, optionId)
-                .flatMap(existingToken -> queueRepository.deleteQueueToken(performanceId, optionId, existingToken))
+                .flatMap(existingToken -> {
+                    log.info("User {} re-entering queue. Deleting existing token: {}", userId, existingToken);
+                    return queueRepository.deleteQueueToken(performanceId, optionId, existingToken);
+                })
                 .onErrorResume(e -> {
                     log.warn("Failed to clear existing queue token: userId={}, performanceId={}, optionId={}", userId, performanceId, optionId, e);
                     return Mono.empty();
@@ -89,8 +92,14 @@ public class QueueService {
                         .event(QueueConstants.SSE_EVENT_NAME)
                         .build())
                 .takeUntil(sse -> sse.data() != null && (sse.data().getRank() == -1L || sse.data().getRank() == 0L))
-                .doOnCancel(() -> log.info("SSE Connection Cancelled for User: {}.", userId))
-                .doOnError(e -> log.info("SSE Error for User: {}: {}", userId, e.getMessage()))
+                .doOnCancel(() -> {
+                    log.info("SSE Connection Cancelled for User: {}. Removing from waiting queue.", userId);
+                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                })
+                .doOnError(e -> {
+                    log.info("SSE Error for User: {}: {}", userId, e.getMessage());
+                    queueRepository.removeWaitQueue(waitingKey, String.valueOf(userId)).subscribe();
+                })
                 .onErrorResume(e -> Flux.empty());
     }
 
@@ -145,7 +154,6 @@ public class QueueService {
      * @param queueToken       토큰
      * @return Void
      */
-    //TODO: kafka에서 결제 완료 이번트 리스너에 추가해야함
     public Mono<Void> userLeft(Long performanceId, Long optionId, String queueToken) {
         return queueRepository.deleteQueueToken(performanceId, optionId, queueToken)
                 .then(replenishOne(performanceId, optionId));

@@ -17,3 +17,7 @@ spring:
   kafka:
     listener:
       auto-startup: false
+  data:
+    redis:
+      host: ${RESERVATION_REDIS_HOST:localhost}
+      port: ${RESERVATION_REDIS_PORT:6379}

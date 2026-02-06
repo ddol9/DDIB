@@ -1,6 +1,6 @@
 spring:
   data:
     redis:
-      cluster:
-        nodes:
-          - ${REALTIME_REDIS_HOST:redis.redis.svc.cluster.local:6379}
+      host: ${REALTIME_REDIS_HOST:redis.redis.svc.cluster.local}
+      port: ${REALTIME_REDIS_PORT:6379}
+      timeout: 3s
