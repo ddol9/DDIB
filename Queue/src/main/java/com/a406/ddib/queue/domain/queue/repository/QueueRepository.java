@@ -24,7 +24,6 @@ public class QueueRepository {
         local tokenKey = KEYS[1]
         local performanceId = ARGV[1]
         local optionId = ARGV[2]
-        local scopeTag = ARGV[3]
 
         local tokenJson = redis.call('GET', tokenKey)
         if not tokenJson then
@@ -36,7 +35,6 @@ public class QueueRepository {
             local userKey = "user:" .. tostring(data["userId"]) ..
                 ":performance:" .. performanceId ..
                 ":option:" .. optionId ..
-                ":" .. scopeTag ..
                 ":queueToken"
             redis.call('DEL', userKey)
         end
@@ -90,11 +88,10 @@ public class QueueRepository {
     // 토큰 삭제 (수동 삭제용)
     public Mono<Boolean> deleteQueueToken(Long performanceId, Long optionId, String queueToken) {
         String key = QueueKeyManager.getActiveTokenKey(performanceId, optionId, queueToken);
-        String scopeTag = QueueKeyManager.getScopeTag(performanceId, optionId);
         log.info("Redis Delete QueueToken (Lua): key={}", key);
         return reactiveRedisTemplate
                 .execute(DELETE_QUEUE_TOKEN_SCRIPT, List.of(key),
-                        String.valueOf(performanceId), String.valueOf(optionId), scopeTag)
+                        String.valueOf(performanceId), String.valueOf(optionId))
                 .next()
                 .map(result -> result != null && result > 0)
                 .defaultIfEmpty(false);
