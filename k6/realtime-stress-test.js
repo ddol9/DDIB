@@ -290,27 +290,21 @@ function waitQueueToken(userId, optionId, accessToken, startTs, apiBase) {
   if (HOST_HEADER) headers.Host = HOST_HEADER;
 
   const url = `${apiBase}/api/queue/status?performanceId=${PERFORMANCE_ID}&optionId=${optionId}`;
-  const deadline = Date.now() + QUEUE_SSE_MAX_WAIT_SEC * 1000;
+  const res = http.get(url, {
+    headers,
+    timeout: `${QUEUE_SSE_MAX_WAIT_SEC}s`,
+  });
 
-  while (Date.now() < deadline) {
-    const res = http.get(url, {
-      headers,
-      timeout: `${QUEUE_SSE_POLL_TIMEOUT_SEC}s`,
-    });
-
-    const body = res.body || '';
-    const parsed = extractQueueTokenFromSse(body);
-    if (parsed.status === 'ISSUED' && parsed.token) {
-      queueToTokenTime.add(Date.now() - startTs);
-      tokenIssued.add(1);
-      return parsed.token;
-    }
-    if (parsed.status === 'REJECT') {
-      tokenFailed.add(1);
-      return null;
-    }
-
-    if (QUEUE_SSE_RETRY_DELAY_SEC > 0) sleep(QUEUE_SSE_RETRY_DELAY_SEC);
+  const body = res.body || '';
+  const parsed = extractQueueTokenFromSse(body);
+  if (parsed.status === 'ISSUED' && parsed.token) {
+    queueToTokenTime.add(Date.now() - startTs);
+    tokenIssued.add(1);
+    return parsed.token;
+  }
+  if (parsed.status === 'REJECT') {
+    tokenFailed.add(1);
+    return null;
   }
 
   tokenFailed.add(1);
