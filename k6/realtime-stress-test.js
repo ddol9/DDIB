@@ -31,6 +31,7 @@ const MAX_VUS = __ENV.MAX_VUS ? parseInt(__ENV.MAX_VUS) : DEFAULT_MAX_VUS;
 const LOGIN_FAIL_DELAY_SEC = __ENV.LOGIN_FAIL_DELAY_SEC ? parseFloat(__ENV.LOGIN_FAIL_DELAY_SEC) : 2;
 const QUEUE_FAIL_DELAY_SEC = __ENV.QUEUE_FAIL_DELAY_SEC ? parseFloat(__ENV.QUEUE_FAIL_DELAY_SEC) : 2;
 const TOKEN_FAIL_DELAY_SEC = __ENV.TOKEN_FAIL_DELAY_SEC ? parseFloat(__ENV.TOKEN_FAIL_DELAY_SEC) : 3;
+const MAX_DURATION = __ENV.MAX_DURATION || '10m';
 
 // ==================== 메트릭 ====================
 // 로그인 / 대기열
@@ -72,15 +73,10 @@ const baseChoice = new Counter('base_choice');
 export const options = {
   scenarios: {
     seat_war: {
-      executor: 'ramping-vus',
-      startVUs: 0,
-      stages: [
-        { duration: '10s', target: Math.floor(MAX_VUS * 0.25) },
-        { duration: '10s', target: Math.floor(MAX_VUS * 0.5) },
-        { duration: '10s', target: MAX_VUS },
-        { duration: '60s', target: MAX_VUS },
-        { duration: '10s', target: 0 },
-      ],
+      executor: 'per-vu-iterations',
+      vus: MAX_VUS,
+      iterations: 1,
+      maxDuration: MAX_DURATION,
     },
   },
   thresholds: {
