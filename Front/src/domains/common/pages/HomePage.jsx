@@ -76,16 +76,6 @@ export function HomePage() {
         <div className="min-h-screen bg-gray-50/50">
             <Navigation currentPage="home" />
             <main className="w-full pb-8">
-                <div className="max-w-[1200px] mx-auto px-6 py-8">
-                    {/* Welcome Section */}
-                    <h1 className="text-3xl font-bold text-gray-900 mb-2">
-                        취향에 맞는 공연을 지금 바로 만나보세요
-                    </h1>
-                    <p className="text-gray-500">
-                        인기 공연과 추천작을 한 곳에서 빠르게 확인할 수 있어요.
-                    </p>
-                </div>
-
 
                 {/* Hero / Banner Section */}
                 <div className="max-w-[1200px] mx-auto px-6 py-8">
