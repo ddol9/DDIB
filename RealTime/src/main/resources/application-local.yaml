@@ -5,3 +5,9 @@ spring:
     redis:
       host: ${REALTIME_REDIS_HOST:localhost}
       port: ${REALTIME_REDIS_PORT:6379}
+
+realtime:
+  redis:
+    bus:
+      host: ${REALTIME_REDIS_BUS_HOST:localhost}
+      port: ${REALTIME_REDIS_BUS_PORT:6379}

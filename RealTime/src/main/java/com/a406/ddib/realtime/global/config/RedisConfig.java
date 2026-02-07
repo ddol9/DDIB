@@ -1,5 +1,6 @@
 package com.a406.ddib.realtime.global.config;
 
+import com.a406.ddib.realtime.global.config.properties.RedisBusProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -7,10 +8,15 @@ import lombok.extern.slf4j.Slf4j;
 import net.javacrumbs.shedlock.core.LockProvider;
 import net.javacrumbs.shedlock.provider.redis.spring.RedisLockProvider;
 import org.springframework.beans.factory.InitializingBean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.data.redis.connection.RedisConnection;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
+import org.springframework.data.redis.connection.RedisPassword;
+import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
+import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
+import org.springframework.data.redis.connection.RedisConnection;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.data.redis.listener.RedisMessageListenerContainer;
 import org.springframework.data.redis.serializer.GenericJackson2JsonRedisSerializer;
@@ -33,8 +39,48 @@ public class RedisConfig {
         return new GenericJackson2JsonRedisSerializer();
     }
 
+    @Bean(name = "redisBusConnectionFactory")
+    public RedisConnectionFactory redisBusConnectionFactory(RedisBusProperties properties) {
+        RedisStandaloneConfiguration config = new RedisStandaloneConfiguration();
+        config.setHostName(properties.getHost());
+        config.setPort(properties.getPort());
+        config.setDatabase(properties.getDatabase());
+        if (properties.getPassword() != null && !properties.getPassword().isBlank()) {
+            config.setPassword(RedisPassword.of(properties.getPassword()));
+        }
+
+        LettuceConnectionFactory factory = new LettuceConnectionFactory(config);
+        if (properties.isSsl()) {
+            factory.setUseSsl(true);
+        }
+        return factory;
+    }
+
+    @Bean(name = "redisBusTemplate")
+    public StringRedisTemplate redisBusTemplate(
+            @org.springframework.beans.factory.annotation.Qualifier("redisBusConnectionFactory")
+            RedisConnectionFactory connectionFactory) {
+        return new StringRedisTemplate(connectionFactory);
+    }
+
     @Bean
+    @Primary
+    public StringRedisTemplate stringRedisTemplate(RedisConnectionFactory connectionFactory) {
+        return new StringRedisTemplate(connectionFactory);
+    }
+
+    @Bean
+    @Primary
     public RedisMessageListenerContainer redisMessageListenerContainer(
+            RedisConnectionFactory connectionFactory) {
+        RedisMessageListenerContainer container = new RedisMessageListenerContainer();
+        container.setConnectionFactory(connectionFactory);
+        return container;
+    }
+
+    @Bean(name = "redisBusMessageListenerContainer")
+    public RedisMessageListenerContainer redisBusMessageListenerContainer(
+            @org.springframework.beans.factory.annotation.Qualifier("redisBusConnectionFactory")
             RedisConnectionFactory connectionFactory,
             com.a406.ddib.realtime.domain.seat.event.RedisEventSubscriber redisEventSubscriber) {
         RedisMessageListenerContainer container = new RedisMessageListenerContainer();
