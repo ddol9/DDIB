@@ -70,6 +70,7 @@ const seatSecured = new Counter('seat_secured');
 const seatDenied = new Counter('seat_denied');
 const seatReleased = new Counter('seat_released');
 const seatChangeMind = new Counter('seat_change_mind');
+const seatTimeout = new Counter('seat_timeout');
 const secureRate = new Rate('seat_secure_rate');
 const responseTime = new Trend('seat_response_ms');
 const concurrentUsers = new Counter('total_sessions');
@@ -428,6 +429,7 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barri
     const sold = new Set();
     const myLocked = new Set();
     let lockSentTime = 0;
+    let lockPending = false;
     let lockTargets = [];
     let actionCount = 0;
     const MAX_ACTIONS = 2;
@@ -501,6 +503,7 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barri
 
       if (msg.type === 'LOCK_SUCCESS') {
         responseTime.add(Date.now() - lockSentTime);
+        lockPending = false;
         seatSecured.add(1);
         secureRate.add(true);
         logDebug(`[VU ${__VU}] LOCK_SUCCESS seats=${msg.seatIds ? msg.seatIds.join(',') : ''}`);
@@ -530,6 +533,7 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barri
 
       if (msg.type === 'LOCK_FAILED') {
         responseTime.add(Date.now() - lockSentTime);
+        lockPending = false;
         seatDenied.add(1);
         secureRate.add(false);
         raceLost.add(1);
@@ -562,6 +566,7 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barri
       lockTargets = targets;
       seatRequests.add(1);
       lockSentTime = Date.now();
+      lockPending = true;
       sockjsSend(sock, createStompFrame('SEND', {
         destination: '/app/seats/lock',
       }, JSON.stringify({
@@ -594,10 +599,20 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barri
       if (!stompConnected) retryableFailure = true;
       const errMsg = e ? String(e) : 'unknown error';
       console.log(`[VU ${__VU}] [user ${userId}] WebSocket runtime error: ${errMsg} | ${url}`);
+      if (lockPending) {
+        responseTime.add(Date.now() - lockSentTime);
+        seatTimeout.add(1);
+        lockPending = false;
+      }
     });
 
     socket.setTimeout(function () {
       endedNormally = true;
+      if (lockPending) {
+        responseTime.add(Date.now() - lockSentTime);
+        seatTimeout.add(1);
+        lockPending = false;
+      }
       if (myLocked.size > 0) {
         sockjsSend(socket, createStompFrame('SEND', {
           destination: '/app/seats/release',
@@ -682,6 +697,7 @@ export function handleSummary(data) {
 
   const asNumber = (v, fallback = 0) => (typeof v === 'number' && isFinite(v) ? v : fallback);
   const formatMs = (v) => (typeof v === 'number' && isFinite(v) ? `${v.toFixed(1)}ms` : 'N/A');
+  const formatMsWithCount = (v, count) => (count > 0 ? formatMs(v) : 'N/A');
   const formatSec = (v) => (typeof v === 'number' && isFinite(v) ? `${(v / 1000).toFixed(1)}s` : 'N/A');
   const formatPercent = (v) => (typeof v === 'number' && isFinite(v) ? `${(v * 100).toFixed(1)}%` : 'N/A');
 
@@ -705,8 +721,10 @@ export function handleSummary(data) {
   const denied = asNumber(get('seat_denied').count);
   const released = asNumber(get('seat_released').count);
   const changeMind = asNumber(get('seat_change_mind').count);
+  const timeouts = asNumber(get('seat_timeout').count);
   const sr = get('seat_secure_rate').rate;
   const rt = get('seat_response_ms');
+  const rtCount = asNumber(rt.count);
 
   const sameSeat = asNumber(get('race_same_seat').count);
   const won = asNumber(get('race_won').count);
@@ -718,6 +736,7 @@ export function handleSummary(data) {
   const sessions = asNumber(get('total_sessions').count);
   const wsConnMetric = metrics.ws_connecting;
   const wsConn = (wsConnMetric && wsConnMetric.values) ? wsConnMetric.values : {};
+  const wsConnCount = asNumber(wsConn.count);
   const wsSessionsMetric = metrics.ws_sessions;
   const wsSessions = (wsSessionsMetric && wsSessionsMetric.values) ? wsSessionsMetric.values : {};
 
@@ -770,6 +789,7 @@ export function handleSummary(data) {
   lines.push(`- lock failed: ${denied}`);
   lines.push(`- released seats: ${released}`);
   lines.push(`- change mind: ${changeMind}`);
+  lines.push(`- lock timeout/error: ${timeouts}`);
   lines.push(`- secure rate: ${formatPercent(sr)}`);
   lines.push('');
   lines.push('[race]');
@@ -779,12 +799,12 @@ export function handleSummary(data) {
   lines.push(`- race win rate: ${formatPercent(rr)}`);
   lines.push('');
   lines.push('[latency]');
-  lines.push(`- seat response avg: ${formatMs(rt.avg)}`);
-  lines.push(`- seat response p50: ${formatMs(rt.med)}`);
-  lines.push(`- seat response p95: ${formatMs(rt['p(95)'])}`);
-  lines.push(`- seat response max: ${formatMs(rt.max)}`);
-  lines.push(`- ws connect avg: ${formatMs(wsConn.avg)}`);
-  lines.push(`- ws connect p95: ${formatMs(wsConn['p(95)'])}`);
+  lines.push(`- seat response avg: ${formatMsWithCount(rt.avg, rtCount)}`);
+  lines.push(`- seat response p50: ${formatMsWithCount(rt.med, rtCount)}`);
+  lines.push(`- seat response p95: ${formatMsWithCount(rt['p(95)'], rtCount)}`);
+  lines.push(`- seat response max: ${formatMsWithCount(rt.max, rtCount)}`);
+  lines.push(`- ws connect avg: ${formatMsWithCount(wsConn.avg, wsConnCount)}`);
+  lines.push(`- ws connect p95: ${formatMsWithCount(wsConn['p(95)'], wsConnCount)}`);
   lines.push('');
   lines.push('[stability]');
   lines.push(`- total session attempts: ${sessions}`);
