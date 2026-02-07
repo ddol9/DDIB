@@ -24,7 +24,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
@@ -34,7 +33,6 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class TicketCancelService {
 
 	private static final String SEAT_BROADCAST_CHANNEL = "seat:broadcast";
@@ -44,12 +42,27 @@ public class TicketCancelService {
 
 	private final TicketRepository ticketRepository;
 	private final RedisTemplate<String, String> redisTemplate;
-	@Qualifier("redisBusTemplate")
 	private final StringRedisTemplate redisBusTemplate;
 	private final QueueKeyManager queueKeyManager;
 	private final ObjectMapper objectMapper;
 	private final TicketOutboxEventPublisher ticketOutboxEventPublisher;
 	private final Clock clock;
+
+	public TicketCancelService(TicketRepository ticketRepository,
+							   RedisTemplate<String, String> redisTemplate,
+							   @Qualifier("redisBusTemplate") StringRedisTemplate redisBusTemplate,
+							   QueueKeyManager queueKeyManager,
+							   ObjectMapper objectMapper,
+							   TicketOutboxEventPublisher ticketOutboxEventPublisher,
+							   Clock clock) {
+		this.ticketRepository = ticketRepository;
+		this.redisTemplate = redisTemplate;
+		this.redisBusTemplate = redisBusTemplate;
+		this.queueKeyManager = queueKeyManager;
+		this.objectMapper = objectMapper;
+		this.ticketOutboxEventPublisher = ticketOutboxEventPublisher;
+		this.clock = clock;
+	}
 
 	@Transactional
 	public void cancelTickets(PaymentCanceledEvent event) {

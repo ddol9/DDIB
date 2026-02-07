@@ -4,7 +4,6 @@ import com.a406.ddib.realtime.domain.seat.dto.message.SeatBroadcastMessage;
 import com.a406.ddib.realtime.domain.seat.enums.SeatMessageType;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -16,14 +15,19 @@ import org.springframework.stereotype.Component;
  */
 @Slf4j
 @Component
-@RequiredArgsConstructor
 public class RedisEventPublisher {
 
-    @Qualifier("redisBusTemplate")
     private final StringRedisTemplate redisBusTemplate;
     private final ObjectMapper objectMapper;
 
     private static final String SEAT_BROADCAST_CHANNEL = "seat:broadcast";
+
+    public RedisEventPublisher(
+            @Qualifier("redisBusTemplate") StringRedisTemplate redisBusTemplate,
+            ObjectMapper objectMapper) {
+        this.redisBusTemplate = redisBusTemplate;
+        this.objectMapper = objectMapper;
+    }
 
     /**
      * 좌석 이벤트를 Redis Pub/Sub 채널로 발행
