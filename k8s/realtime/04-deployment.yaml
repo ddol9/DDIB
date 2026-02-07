@@ -36,7 +36,14 @@ spec:
                 secretKeyRef:
                   name: realtime-secret
                   key: REALTIME_REDIS_HOST
+            - name: REALTIME_REDIS_BUS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: realtime-secret
+                  key: REALTIME_REDIS_BUS_HOST
             - name: REALTIME_REDIS_PORT
+              value: "6379"
+            - name: REALTIME_REDIS_BUS_PORT
               value: "6379"
             - name: REALTIME_BROKER_MODE
               valueFrom:

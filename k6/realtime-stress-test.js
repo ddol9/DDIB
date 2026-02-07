@@ -39,6 +39,8 @@ const TOKEN_FAIL_DELAY_SEC = __ENV.TOKEN_FAIL_DELAY_SEC ? parseFloat(__ENV.TOKEN
 const QUEUE_SSE_POLL_TIMEOUT_SEC = __ENV.QUEUE_SSE_POLL_TIMEOUT_SEC ? parseFloat(__ENV.QUEUE_SSE_POLL_TIMEOUT_SEC) : 8;
 const QUEUE_SSE_MAX_WAIT_SEC = __ENV.QUEUE_SSE_MAX_WAIT_SEC ? parseFloat(__ENV.QUEUE_SSE_MAX_WAIT_SEC) : 120;
 const QUEUE_SSE_RETRY_DELAY_SEC = __ENV.QUEUE_SSE_RETRY_DELAY_SEC ? parseFloat(__ENV.QUEUE_SSE_RETRY_DELAY_SEC) : 0.2;
+const TOKEN_RETRY_MAX = __ENV.TOKEN_RETRY_MAX ? parseInt(__ENV.TOKEN_RETRY_MAX) : 2;
+const TOKEN_RETRY_DELAY_SEC = __ENV.TOKEN_RETRY_DELAY_SEC ? parseFloat(__ENV.TOKEN_RETRY_DELAY_SEC) : 2;
 // SockJS /ws/info 호출 및 STOMP 재연결/하트비트 설정
 const SOCKJS_INFO_TIMEOUT_SEC = __ENV.SOCKJS_INFO_TIMEOUT_SEC ? parseFloat(__ENV.SOCKJS_INFO_TIMEOUT_SEC) : 5;
 const RECONNECT_ATTEMPTS = __ENV.RECONNECT_ATTEMPTS ? parseInt(__ENV.RECONNECT_ATTEMPTS) : 2;
@@ -47,6 +49,8 @@ const HEARTBEAT_MS = __ENV.HEARTBEAT_MS ? parseInt(__ENV.HEARTBEAT_MS) : 4000;
 const DEBUG_LOG = (__ENV.DEBUG_LOG || '').toLowerCase() === 'true' || __ENV.DEBUG_LOG === '1';
 const DEBUG_VU = __ENV.DEBUG_VU ? parseInt(__ENV.DEBUG_VU) : null;
 const MAX_DURATION = __ENV.MAX_DURATION || '10m';
+const BARRIER_WAIT_SEC = __ENV.BARRIER_WAIT_SEC ? parseFloat(__ENV.BARRIER_WAIT_SEC) : 0;
+const BARRIER_START_AT = __ENV.BARRIER_START_AT ? parseInt(__ENV.BARRIER_START_AT) : null;
 
 // ==================== 메트릭 ====================
 // 로그인 / 대기열
@@ -288,7 +292,13 @@ export function setup() {
       seatIdsByOption[optionId] = ids;
     }
   });
-  return { seatIdsByOption };
+  let barrierAt = null;
+  if (Number.isFinite(BARRIER_START_AT) && BARRIER_START_AT > 0) {
+    barrierAt = BARRIER_START_AT;
+  } else if (Number.isFinite(BARRIER_WAIT_SEC) && BARRIER_WAIT_SEC > 0) {
+    barrierAt = Date.now() + Math.floor(BARRIER_WAIT_SEC * 1000);
+  }
+  return { seatIdsByOption, barrierAt };
 }
 
 function callSockJsInfo(baseUrl) {
@@ -376,7 +386,7 @@ function waitQueueToken(userId, optionId, accessToken, startTs, apiBase) {
   return null;
 }
 
-function seatSelection(userId, optionId, queueToken, seatIds) {
+function seatSelection(userId, optionId, queueToken, seatIds, barrierAt) {
   if (!queueToken) return;
 
   const baseUrl = chooseBaseUrl(userId);
@@ -384,13 +394,13 @@ function seatSelection(userId, optionId, queueToken, seatIds) {
 
   for (let attempt = 0; attempt <= RECONNECT_ATTEMPTS; attempt++) {
     if (attempt > 0) sleep(RECONNECT_DELAY_SEC);
-    const result = seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl);
+    const result = seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barrierAt);
     if (result.ok) return;
     if (!result.retry) return;
   }
 }
 
-function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl) {
+function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl, barrierAt) {
   concurrentUsers.add(1);
   peakVUs.add(__VU);
 
@@ -480,6 +490,11 @@ function seatSelectionOnce(userId, optionId, queueToken, seatIds, baseUrl) {
         if (msg.soldSeats) msg.soldSeats.forEach((id) => sold.add(id));
         if (msg.myLockedSeats) msg.myLockedSeats.forEach((id) => myLocked.add(id));
         logDebug(`[VU ${__VU}] INITIAL_STATE occupied=${occupied.size} sold=${sold.size} mine=${myLocked.size}`);
+        if (barrierAt && Date.now() < barrierAt) {
+          const waitSec = Math.max(0, (barrierAt - Date.now()) / 1000);
+          logDebug(`[VU ${__VU}] barrier wait ${waitSec.toFixed(2)}s before sending`);
+          sleep(waitSec);
+        }
         sleep(0.5 + Math.random() * 1.5);
         doLock(socket);
       }
@@ -627,6 +642,7 @@ export default function (data) {
   const optionId = chooseOptionId(__VU);
   const apiBase = chooseApiBase(userId);
   const seatIds = data && data.seatIdsByOption ? data.seatIdsByOption[optionId] : null;
+  const barrierAt = data && data.barrierAt ? data.barrierAt : null;
 
   // 로그인
   const accessToken = login(userId, apiBase);
@@ -635,15 +651,20 @@ export default function (data) {
     return;
   }
 
-  // 대기열 입장
-  const queued = joinQueue(userId, optionId, accessToken, apiBase);
-  if (!queued) {
-    sleep(QUEUE_FAIL_DELAY_SEC);
-    return;
+  let queueToken = null;
+  for (let attempt = 0; attempt <= TOKEN_RETRY_MAX; attempt++) {
+    if (attempt > 0) {
+      sleep(TOKEN_RETRY_DELAY_SEC);
+    }
+    const queued = joinQueue(userId, optionId, accessToken, apiBase);
+    if (!queued) {
+      sleep(QUEUE_FAIL_DELAY_SEC);
+      continue;
+    }
+    const queueStart = Date.now();
+    queueToken = waitQueueToken(userId, optionId, accessToken, queueStart, apiBase);
+    if (queueToken) break;
   }
-
-  const queueStart = Date.now();
-  const queueToken = waitQueueToken(userId, optionId, accessToken, queueStart, apiBase);
 
   if (!queueToken) {
     // test-seats-token.html과 동일하게 유효 토큰이 없으면 소켓 연결을 시도하지 않음
@@ -651,7 +672,7 @@ export default function (data) {
     return;
   }
 
-  seatSelection(userId, optionId, queueToken, seatIds);
+  seatSelection(userId, optionId, queueToken, seatIds, barrierAt);
 }
 
 // ==================== 결과 요약 ====================

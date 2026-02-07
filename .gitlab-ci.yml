@@ -366,6 +366,7 @@ deploy-realtime:
       -n realtime \
       --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=REALTIME_REDIS_HOST="$REALTIME_REDIS_HOST" \
+      --from-literal=REALTIME_REDIS_BUS_HOST="$REALTIME_REDIS_BUS_HOST" \
       --from-literal=REALTIME_BROKER_HOST="$REALTIME_BROKER_HOST" \
       --from-literal=REALTIME_BROKER_SYSTEM_LOGIN="$REALTIME_BROKER_SYSTEM_LOGIN" \
       --from-literal=REALTIME_BROKER_SYSTEM_PASSCODE="$REALTIME_BROKER_SYSTEM_PASSCODE" \
@@ -492,6 +493,7 @@ deploy-ticketing:
       --from-literal=TICKETING_DB_USERNAME="$TICKETING_DB_USERNAME" \
       --from-literal=TICKETING_DB_PASSWORD="$TICKETING_DB_PASSWORD" \
       --from-literal=TICKETING_REDIS_HOST="$TICKETING_REDIS_HOST" \
+      --from-literal=TICKETING_REDIS_BUS_HOST="$TICKETING_REDIS_BUS_HOST" \
       --from-literal=TICKETING_KAFKA_BOOTSTRAP_SERVERS="$TICKETING_KAFKA_BOOTSTRAP_SERVERS" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
