@@ -697,7 +697,7 @@ export function handleSummary(data) {
 
   const asNumber = (v, fallback = 0) => (typeof v === 'number' && isFinite(v) ? v : fallback);
   const formatMs = (v) => (typeof v === 'number' && isFinite(v) ? `${v.toFixed(1)}ms` : 'N/A');
-  const formatMsWithCount = (v, count) => (count > 0 ? formatMs(v) : 'N/A');
+  const formatMsIf = (v, ok) => (ok ? formatMs(v) : 'N/A');
   const formatSec = (v) => (typeof v === 'number' && isFinite(v) ? `${(v / 1000).toFixed(1)}s` : 'N/A');
   const formatPercent = (v) => (typeof v === 'number' && isFinite(v) ? `${(v * 100).toFixed(1)}%` : 'N/A');
 
@@ -724,7 +724,6 @@ export function handleSummary(data) {
   const timeouts = asNumber(get('seat_timeout').count);
   const sr = get('seat_secure_rate').rate;
   const rt = get('seat_response_ms');
-  const rtCount = asNumber(rt.count);
 
   const sameSeat = asNumber(get('race_same_seat').count);
   const won = asNumber(get('race_won').count);
@@ -736,7 +735,8 @@ export function handleSummary(data) {
   const sessions = asNumber(get('total_sessions').count);
   const wsConnMetric = metrics.ws_connecting;
   const wsConn = (wsConnMetric && wsConnMetric.values) ? wsConnMetric.values : {};
-  const wsConnCount = asNumber(wsConn.count);
+  const hasSeatLatency = Number.isFinite(rt.avg);
+  const hasWsLatency = Number.isFinite(wsConn.avg);
   const wsSessionsMetric = metrics.ws_sessions;
   const wsSessions = (wsSessionsMetric && wsSessionsMetric.values) ? wsSessionsMetric.values : {};
 
@@ -799,12 +799,12 @@ export function handleSummary(data) {
   lines.push(`- race win rate: ${formatPercent(rr)}`);
   lines.push('');
   lines.push('[latency]');
-  lines.push(`- seat response avg: ${formatMsWithCount(rt.avg, rtCount)}`);
-  lines.push(`- seat response p50: ${formatMsWithCount(rt.med, rtCount)}`);
-  lines.push(`- seat response p95: ${formatMsWithCount(rt['p(95)'], rtCount)}`);
-  lines.push(`- seat response max: ${formatMsWithCount(rt.max, rtCount)}`);
-  lines.push(`- ws connect avg: ${formatMsWithCount(wsConn.avg, wsConnCount)}`);
-  lines.push(`- ws connect p95: ${formatMsWithCount(wsConn['p(95)'], wsConnCount)}`);
+  lines.push(`- seat response avg: ${formatMsIf(rt.avg, hasSeatLatency)}`);
+  lines.push(`- seat response p50: ${formatMsIf(rt.med, hasSeatLatency)}`);
+  lines.push(`- seat response p95: ${formatMsIf(rt['p(95)'], hasSeatLatency)}`);
+  lines.push(`- seat response max: ${formatMsIf(rt.max, hasSeatLatency)}`);
+  lines.push(`- ws connect avg: ${formatMsIf(wsConn.avg, hasWsLatency)}`);
+  lines.push(`- ws connect p95: ${formatMsIf(wsConn['p(95)'], hasWsLatency)}`);
   lines.push('');
   lines.push('[stability]');
   lines.push(`- total session attempts: ${sessions}`);
