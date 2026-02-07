@@ -1,6 +1,7 @@
 package com.a406.ddib.realtime.global.config;
 
 import com.a406.ddib.realtime.global.config.properties.RedisBusProperties;
+import com.a406.ddib.realtime.global.config.properties.RedisDataProperties;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fasterxml.jackson.databind.SerializationFeature;
 import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
@@ -11,7 +12,6 @@ import org.springframework.beans.factory.InitializingBean;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.connection.RedisPassword;
 import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
@@ -43,7 +43,7 @@ public class RedisConfig {
 
     @Bean
     @Primary
-    public RedisConnectionFactory redisConnectionFactory(RedisProperties properties) {
+    public RedisConnectionFactory redisConnectionFactory(RedisDataProperties properties) {
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration();
         config.setHostName(properties.getHost());
         config.setPort(properties.getPort());
@@ -57,7 +57,7 @@ public class RedisConfig {
         if (properties.isSsl()) {
             builder.useSsl();
         }
-        if (properties.getTimeout() != null) {
+        if (properties.getTimeout() != null && !properties.getTimeout().isZero()) {
             builder.commandTimeout(properties.getTimeout());
         }
 
