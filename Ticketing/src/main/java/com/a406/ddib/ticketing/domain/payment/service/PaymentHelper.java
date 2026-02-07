@@ -15,19 +15,26 @@ import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 
-import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
-@RequiredArgsConstructor
 public class PaymentHelper {
 
     private final RedisTemplate<String, String> redisTemplate;
-    @Qualifier("redisBusTemplate")
     private final StringRedisTemplate redisBusTemplate;
     private final ObjectMapper objectMapper;
     private final QueueKeyManager queueKeyManager;
+
+    public PaymentHelper(RedisTemplate<String, String> redisTemplate,
+                         @Qualifier("redisBusTemplate") StringRedisTemplate redisBusTemplate,
+                         ObjectMapper objectMapper,
+                         QueueKeyManager queueKeyManager) {
+        this.redisTemplate = redisTemplate;
+        this.redisBusTemplate = redisBusTemplate;
+        this.objectMapper = objectMapper;
+        this.queueKeyManager = queueKeyManager;
+    }
 
     public void handlePaymentSuccess(PaymentSuccessEvent event) {
         // 1. Redis Publish: seat:broadcast
