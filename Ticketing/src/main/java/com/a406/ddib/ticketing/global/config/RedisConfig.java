@@ -1,8 +1,8 @@
 package com.a406.ddib.ticketing.global.config;
 
 import com.a406.ddib.ticketing.global.config.properties.RedisBusProperties;
+import com.a406.ddib.ticketing.global.config.properties.RedisDataProperties;
 import com.a406.ddib.ticketing.global.config.properties.RedisKeyProperties;
-import org.springframework.boot.autoconfigure.data.redis.RedisProperties;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Primary;
 import org.springframework.context.annotation.Bean;
@@ -37,7 +37,7 @@ public class RedisConfig {
 
     @Bean
     @Primary
-    public RedisConnectionFactory redisConnectionFactory(RedisProperties properties) {
+    public RedisConnectionFactory redisConnectionFactory(RedisDataProperties properties) {
         RedisStandaloneConfiguration config = new RedisStandaloneConfiguration();
         config.setHostName(properties.getHost());
         config.setPort(properties.getPort());
@@ -51,7 +51,7 @@ public class RedisConfig {
         if (properties.isSsl()) {
             builder.useSsl();
         }
-        if (properties.getTimeout() != null) {
+        if (properties.getTimeout() != null && !properties.getTimeout().isZero()) {
             builder.commandTimeout(properties.getTimeout());
         }
 
