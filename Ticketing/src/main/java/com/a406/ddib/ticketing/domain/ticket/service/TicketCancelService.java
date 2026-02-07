@@ -26,7 +26,9 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -42,6 +44,8 @@ public class TicketCancelService {
 
 	private final TicketRepository ticketRepository;
 	private final RedisTemplate<String, String> redisTemplate;
+	@Qualifier("redisBusTemplate")
+	private final StringRedisTemplate redisBusTemplate;
 	private final QueueKeyManager queueKeyManager;
 	private final ObjectMapper objectMapper;
 	private final TicketOutboxEventPublisher ticketOutboxEventPublisher;
@@ -179,7 +183,7 @@ public class TicketCancelService {
 
 		try {
 			String message = objectMapper.writeValueAsString(event);
-			redisTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, message);
+			redisBusTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, message);
 			log.info(
 				"SEAT_RELEASED 이벤트 발행: performanceId={}, optionId={}, seats={}",
 				performanceId,

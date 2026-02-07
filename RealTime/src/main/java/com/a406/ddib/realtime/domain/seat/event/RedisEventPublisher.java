@@ -6,6 +6,7 @@ import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Component;
 
@@ -18,7 +19,8 @@ import org.springframework.stereotype.Component;
 @RequiredArgsConstructor
 public class RedisEventPublisher {
 
-    private final StringRedisTemplate redisTemplate;
+    @Qualifier("redisBusTemplate")
+    private final StringRedisTemplate redisBusTemplate;
     private final ObjectMapper objectMapper;
 
     private static final String SEAT_BROADCAST_CHANNEL = "seat:broadcast";
@@ -30,7 +32,7 @@ public class RedisEventPublisher {
     public void publishSeatEvent(SeatBroadcastMessage event) {
         try {
             String message = objectMapper.writeValueAsString(event);
-            redisTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, message);
+            redisBusTemplate.convertAndSend(SEAT_BROADCAST_CHANNEL, message);
             log.info("Published seat event: type={}, performanceId={}, optionId={}, userId={}",
                     event.getType(), event.getPerformanceId(), event.getOptionId(), event.getUserId());
         } catch (JsonProcessingException e) {

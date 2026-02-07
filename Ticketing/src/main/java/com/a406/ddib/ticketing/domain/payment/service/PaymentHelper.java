@@ -4,7 +4,9 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
 
+import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.data.redis.core.RedisTemplate;
+import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
 import com.a406.ddib.ticketing.domain.payment.dto.PaymentSuccessEvent;
@@ -22,6 +24,8 @@ import lombok.extern.slf4j.Slf4j;
 public class PaymentHelper {
 
     private final RedisTemplate<String, String> redisTemplate;
+    @Qualifier("redisBusTemplate")
+    private final StringRedisTemplate redisBusTemplate;
     private final ObjectMapper objectMapper;
     private final QueueKeyManager queueKeyManager;
 
@@ -52,7 +56,7 @@ public class PaymentHelper {
 
         try {
             String message = objectMapper.writeValueAsString(seatSoldEvent);
-            redisTemplate.convertAndSend(channel, message);
+            redisBusTemplate.convertAndSend(channel, message);
             log.info("Published SEAT_SOLD event to channel {}: {}", channel, message);
         } catch (JsonProcessingException e) {
             log.error("Failed to serialize SeatBroadcastMessage", e);

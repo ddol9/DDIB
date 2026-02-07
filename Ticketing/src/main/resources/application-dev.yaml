@@ -4,3 +4,9 @@ spring:
       host: ${TICKETING_REDIS_HOST:redis.redis.svc.cluster.local}
       port: ${TICKETING_REDIS_PORT:6379}
       timeout: 3s
+
+ticketing:
+  redis:
+    bus:
+      host: ${TICKETING_REDIS_BUS_HOST:redis.redis.svc.cluster.local}
+      port: ${TICKETING_REDIS_BUS_PORT:6379}
