@@ -1,5 +1,5 @@
-export const ZONE_MAPPING = { VVIP: 'VIP', VIP: 'R', R: 'S' };
-export const ZONE_ORDER = ['VIP', 'R', 'S'];
+export const ZONE_MAPPING = {};
+export const ZONE_ORDER = ['VVIP', 'VIP', 'R', 'S', 'A', 'B'];
 
 export const mapSeatTypeToZone = (seatType) => ZONE_MAPPING[seatType] || seatType || '';
 
