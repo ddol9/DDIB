@@ -17,12 +17,6 @@ spring:
     username: ${TICKETING_DB_USERNAME:root}
     password: ${TICKETING_DB_PASSWORD:root}
     driver-class-name: com.mysql.cj.jdbc.Driver
-  data:
-    redis:
-      host: ${TICKETING_REDIS_HOST:localhost}
-      port: ${TICKETING_REDIS_PORT:6379}
-      refresh: auth:refresh:{userId}
-      blacklist: auth:blacklist:{tokenId}
   kafka:
     bootstrap-servers: ${TICKETING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -53,9 +47,13 @@ ticketing:
   events:
     ticket-swapped-topic: ${TICKETING_TICKET_SWAPPED_TOPIC:ticket.swapped}
     reservation-ticket-swapped-topic: ${TICKETING_RESERVATION_TICKET_SWAPPED_TOPIC:reservation.ticket-swapped}
+    reservation-ticket-refunded-topic: ${TICKETING_RESERVATION_TICKET_REFUNDED_TOPIC:reservation.ticket-refunded}
+    swap-ticket-refunded-topic: ${TICKETING_SWAP_TICKET_REFUNDED_TOPIC:swap.ticket-refunded}
     ticket-swapped-group: ${TICKETING_TICKET_SWAPPED_GROUP:ticketing}
     payment-succeeded-topic: ${TICKETING_PAYMENT_SUCCEEDED_TOPIC:payment.succeeded}
     payment-succeeded-group: ${TICKETING_PAYMENT_SUCCEEDED_GROUP:ticketing}
+    payment-canceled-topic: ${TICKETING_PAYMENT_CANCELED_TOPIC:payment.canceled}
+    payment-canceled-group: ${TICKETING_PAYMENT_CANCELED_GROUP:ticketing}
     ticket-issued-topic: ${TICKETING_TICKET_ISSUED_TOPIC:ticket.issued}
 
 server:

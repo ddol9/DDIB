@@ -1,0 +1,26 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: react
+  namespace: react
+  labels:
+    app: react
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: react
+  template:
+    metadata:
+      labels:
+        app: react
+    spec:
+      imagePullSecrets:
+        - name: regcred
+      containers:
+        - name: react
+          image: $DOCKERHUB_USERNAME/react:$IMAGE_TAG
+          imagePullPolicy: Always
+          ports:
+            - containerPort: 80
+    

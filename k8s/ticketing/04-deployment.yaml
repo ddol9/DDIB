@@ -51,7 +51,14 @@ spec:
                 secretKeyRef:
                   name: ticketing-secret
                   key: TICKETING_REDIS_HOST
+            - name: TICKETING_REDIS_BUS_HOST
+              valueFrom:
+                secretKeyRef:
+                  name: ticketing-secret
+                  key: TICKETING_REDIS_BUS_HOST
             - name: TICKETING_REDIS_PORT
+              value: "6379"
+            - name: TICKETING_REDIS_BUS_PORT
               value: "6379"
             - name: TICKETING_KAFKA_BOOTSTRAP_SERVERS
               valueFrom:

@@ -15,6 +15,7 @@ import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
 import com.a406.ddib.ticketing.global.model.constant.QueueKeyManager;
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -27,6 +28,11 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TicketIssueService {
 
+	private static final EnumSet<TicketStatus> ACTIVE_STATUSES = EnumSet.of(
+		TicketStatus.ISSUED,
+		TicketStatus.USED,
+		TicketStatus.EXPIRED
+	);
 
 	private final TicketRepository ticketRepository;
 	private final SeatRepository seatRepository;
@@ -49,7 +55,11 @@ public class TicketIssueService {
 
 		for (String seatIdValue : event.getSeatIds()) {
 			Long seatId = parseSeatId(seatIdValue);
-			if (ticketRepository.existsByPerformanceIdAndSeatId(performanceId, seatId)) {
+			if (ticketRepository.existsByPerformanceIdAndSeatIdAndStatusIn(
+				performanceId,
+				seatId,
+				ACTIVE_STATUSES
+			)) {
 				log.info("Ticket already issued: performanceId={}, seatId={}", performanceId, seatId);
 				continue;
 			}

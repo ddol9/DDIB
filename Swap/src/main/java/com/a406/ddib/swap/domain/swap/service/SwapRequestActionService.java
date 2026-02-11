@@ -202,8 +202,10 @@ public class SwapRequestActionService {
                         offerTicketId,
                         targetOwnerId,
                         request.getOfferPerformanceId(),
+                        request.getOfferPerformanceOptionId(),
                         request.getOfferSeatLabel(),
                         request.getOfferSeatType(),
+                        request.getOfferSeatNumber(),
                         request.getOfferSeatPrice(),
                         SwapStatus.CLOSED
                 )));

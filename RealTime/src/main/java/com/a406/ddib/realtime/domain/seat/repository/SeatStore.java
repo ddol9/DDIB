@@ -24,20 +24,23 @@ public interface SeatStore {
     // ==================== Queue Token Operations (대기열 서버에서 저장, RealTime은 조회만) ====================
 
     /**
-     * 토큰 조회 (대기열 서버가 저장한 JSON 형식 파싱)
-     * 키: performance:{id}:option:{id}:queueToken:{tokenId}
-     * 값: {"userId":1,"createdAt":...}
+     * 토큰 조회
+     * 키: option:{id}:queueToken:{tokenId}
+     * 값: userId 문자열
      */
     Optional<TokenInfo> findToken(Long performanceId, Long optionId, String tokenId);
 
     /**
      * 유저의 토큰ID 조회
-     * 키: user:{userId}:performance:{id}:option:{id}:queueToken
+     * 키: user:{userId}:option:{id}:queueToken
      */
     Optional<String> findTokenIdByUser(Long userId, Long performanceId, Long optionId);
 
     // ==================== Seat Lock Operations ====================
 
+    /**
+     * 좌석 Lock (TTL 없음 - queueToken 만료 이벤트로 해제)
+     */
     boolean lockSeat(Long performanceId, Long optionId, Long seatId, Long userId);
 
     boolean releaseSeat(Long performanceId, Long optionId, Long seatId, Long userId);
@@ -84,4 +87,24 @@ public interface SeatStore {
      * @return 해제된 좌석 ID 목록
      */
     Set<Long> forceReleaseAllSeatsForUser(Long userId, Long performanceId, Long optionId);
+
+    /**
+     * occupied:seats 정합성 체크 - seat:lock 키가 없는 유령 좌석 제거
+     * init 시점에 호출하여 깨끗한 상태 보장
+     * @return 정리된 좌석 ID 목록
+     */
+    Set<Long> cleanupOrphanedOccupiedSeats(Long performanceId, Long optionId);
+
+    // ==================== Payment Flag Operations ====================
+
+    /**
+     * 결제 페이지 이동 플래그 설정 (30초 TTL)
+     */
+    void setGoingToPayment(Long userId, Long performanceId, Long optionId);
+
+    /**
+     * 결제 페이지 이동 플래그 확인 및 삭제
+     * @return true면 결제 중, false면 아님
+     */
+    boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId);
 }

@@ -1,6 +1,6 @@
 import SockJS from 'sockjs-client';
 import { Client } from '@stomp/stompjs';
-
+import { API_BASE_URL } from '@/shared/api/httpClient';
 /**
  * RealTime WebSocket connection for seat management
  * Uses STOMP over SockJS
@@ -23,7 +23,7 @@ export const createSeatWebSocket = ({
   let roomSubscription = null;
   let userSubscription = null;
 
-  const wsUrl = `http://localhost:8087/ws?queueToken=${encodeURIComponent(queueToken)}&performanceId=${performanceId}&optionId=${optionId}`;
+  const wsUrl = `${API_BASE_URL}/ws?queueToken=${encodeURIComponent(queueToken)}&performanceId=${performanceId}&optionId=${optionId}`;
 
   stompClient = new Client({
     webSocketFactory: () => new SockJS(wsUrl),
@@ -140,6 +140,29 @@ export const createSeatWebSocket = ({
           optionId,
           seatIds,
         }),
+      });
+    },
+
+    /**
+     * 결제 페이지로 이동 전 호출 - 선점 유지를 위해 서버에 알림
+     * @returns {Promise<void>} 메시지가 서버에 처리되면 resolve
+     */
+    goingToPayment: () => {
+      return new Promise((resolve) => {
+        if (!stompClient?.connected) {
+          resolve();
+          return;
+        }
+
+        stompClient.publish({
+          destination: '/app/seats/going-to-payment',
+          body: '',
+        });
+
+        // 서버가 메시지를 처리할 시간을 줌 (300ms)
+        setTimeout(() => {
+          resolve();
+        }, 300);
       });
     },
 

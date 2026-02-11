@@ -44,6 +44,14 @@ public class JwtAuthGlobalFilter implements GlobalFilter {
             "/v3/api-docs/**",
             "/favicon.ico",
 
+            // ===== Ticket 조회 =====
+            "/api/ticketing/performances/**",
+            "/api/ticketing/performances",
+
+            // ===== Test =====
+            "/api/ticketing/test/**",
+            "/api/auth/test/**",
+
             // ===== Swagger (각 마이크로서비스) =====
             "/api/auth/v3/api-docs",
             "/api/users/v3/api-docs",

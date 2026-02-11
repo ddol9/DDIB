@@ -14,6 +14,7 @@ public class RoomManager {
     private final Map<String, Set<String>> roomSessions = new ConcurrentHashMap<>();
     private final Map<String, String> sessionToRoom = new ConcurrentHashMap<>();
     private final Map<String, Long> sessionToUser = new ConcurrentHashMap<>();
+    private final Map<Long, Long> optionToPerformance = new ConcurrentHashMap<>();
 
     public void joinRoom(Long performanceId, Long optionId, String sessionId, Long userId) {
         String roomKey = buildRoomKey(performanceId, optionId);
@@ -21,6 +22,7 @@ public class RoomManager {
         roomSessions.computeIfAbsent(roomKey, k -> ConcurrentHashMap.newKeySet()).add(sessionId);
         sessionToRoom.put(sessionId, roomKey);
         sessionToUser.put(sessionId, userId);
+        optionToPerformance.put(optionId, performanceId);
 
         log.info("Session {} joined room {} (userId: {})", sessionId, roomKey, userId);
     }
@@ -35,6 +37,8 @@ public class RoomManager {
                 sessions.remove(sessionId);
                 if (sessions.isEmpty()) {
                     roomSessions.remove(roomKey);
+                    Long[] parsed = parseRoomKey(roomKey);
+                    optionToPerformance.remove(parsed[1]);
                 }
             }
             log.info("Session {} left room {} (userId: {})", sessionId, roomKey, userId);
@@ -62,6 +66,10 @@ public class RoomManager {
 
     public boolean isInRoom(String sessionId) {
         return sessionToRoom.containsKey(sessionId);
+    }
+
+    public Long resolvePerformanceId(Long optionId) {
+        return optionToPerformance.get(optionId);
     }
 
     public static String buildRoomKey(Long performanceId, Long optionId) {

@@ -31,6 +31,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 @Transactional
 class SwapNoticeServiceTest {
 
+    private static final Long DEFAULT_PERFORMANCE_ID = 3001L;
+    private static final Long DEFAULT_PERFORMANCE_OPTION_ID = 4001L;
+    private static final Integer DEFAULT_SEAT_NUMBER = 1;
+    private static final Integer DEFAULT_SEAT_PRICE = 100000;
+    private static final String DEFAULT_SEAT_LABEL = "A-1";
+    private static final String DEFAULT_SEAT_TYPE = "R";
+
     @Autowired
     private SwapNoticeService swapNoticeService;
 
@@ -47,21 +54,21 @@ class SwapNoticeServiceTest {
     void should_return_notice_items_for_user() {
         Long currentUserId = 20L;
 
-        Swap receivedSwap = swapRepository.save(Swap.create(1001L, currentUserId, SwapStatus.OPEN));
-        SwapRequest receivedRequest = swapRequestRepository.save(SwapRequest.create(
+        Swap receivedSwap = swapRepository.save(createSwap(1001L, currentUserId, SwapStatus.OPEN));
+        SwapRequest receivedRequest = swapRequestRepository.save(createRequest(
                 receivedSwap,
                 1001L,
                 1L,
                 3001L,
                 30L,
-                "A-1",
-                "R",
-                100000,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_PRICE,
                 null
         ));
 
-        Swap rejectedSwap = swapRepository.save(Swap.create(1002L, 40L, SwapStatus.OPEN));
-        SwapRequest rejectedRequest = swapRequestRepository.save(SwapRequest.create(
+        Swap rejectedSwap = swapRepository.save(createSwap(1002L, 40L, SwapStatus.OPEN));
+        SwapRequest rejectedRequest = swapRequestRepository.save(createRequest(
                 rejectedSwap,
                 1002L,
                 1L,
@@ -74,8 +81,8 @@ class SwapNoticeServiceTest {
         ));
         swapRequestActionService.reject(rejectedSwap.getSwapId(), rejectedRequest.getSwapRequestId(), 40L);
 
-        Swap acceptedSwap = swapRepository.save(Swap.create(1003L, 50L, SwapStatus.OPEN));
-        SwapRequest acceptedRequest = swapRequestRepository.save(SwapRequest.create(
+        Swap acceptedSwap = swapRepository.save(createSwap(1003L, 50L, SwapStatus.OPEN));
+        SwapRequest acceptedRequest = swapRequestRepository.save(createRequest(
                 acceptedSwap,
                 1003L,
                 1L,
@@ -106,8 +113,8 @@ class SwapNoticeServiceTest {
     void should_return_cursor_when_more_than_size() {
         Long currentUserId = 21L;
 
-        Swap receivedSwap = swapRepository.save(Swap.create(2001L, currentUserId, SwapStatus.OPEN));
-        swapRequestRepository.save(SwapRequest.create(
+        Swap receivedSwap = swapRepository.save(createSwap(2001L, currentUserId, SwapStatus.OPEN));
+        swapRequestRepository.save(createRequest(
                 receivedSwap,
                 2001L,
                 1L,
@@ -118,8 +125,8 @@ class SwapNoticeServiceTest {
                 110000,
                 null
         ));
-        Swap rejectedSwap = swapRepository.save(Swap.create(2002L, 41L, SwapStatus.OPEN));
-        SwapRequest rejectedRequest = swapRequestRepository.save(SwapRequest.create(
+        Swap rejectedSwap = swapRepository.save(createSwap(2002L, 41L, SwapStatus.OPEN));
+        SwapRequest rejectedRequest = swapRequestRepository.save(createRequest(
                 rejectedSwap,
                 2002L,
                 1L,
@@ -132,8 +139,8 @@ class SwapNoticeServiceTest {
         ));
         swapRequestActionService.reject(rejectedSwap.getSwapId(), rejectedRequest.getSwapRequestId(), 41L);
 
-        Swap acceptedSwap = swapRepository.save(Swap.create(2003L, 51L, SwapStatus.OPEN));
-        SwapRequest acceptedRequest = swapRequestRepository.save(SwapRequest.create(
+        Swap acceptedSwap = swapRepository.save(createSwap(2003L, 51L, SwapStatus.OPEN));
+        SwapRequest acceptedRequest = swapRequestRepository.save(createRequest(
                 acceptedSwap,
                 2003L,
                 1L,
@@ -151,5 +158,45 @@ class SwapNoticeServiceTest {
         assertThat(response.items()).hasSize(2);
         assertThat(response.hasNext()).isTrue();
         assertThat(response.nextCursor()).isNotNull();
+    }
+
+    private Swap createSwap(Long ticketId, Long ownerUserId, SwapStatus status) {
+        return Swap.create(
+                ticketId,
+                ownerUserId,
+                DEFAULT_PERFORMANCE_ID,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_NUMBER,
+                DEFAULT_SEAT_PRICE,
+                status
+        );
+    }
+
+    private SwapRequest createRequest(
+            Swap swap,
+            Long targetTicketId,
+            Long offerPerformanceId,
+            Long offerTicketId,
+            Long offerOwnerUserId,
+            String offerSeatLabel,
+            String offerSeatType,
+            Integer offerSeatPrice,
+            String offerMessage
+    ) {
+        return SwapRequest.create(
+                swap,
+                targetTicketId,
+                offerPerformanceId,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                offerTicketId,
+                offerOwnerUserId,
+                offerSeatLabel,
+                offerSeatType,
+                DEFAULT_SEAT_NUMBER,
+                offerSeatPrice,
+                offerMessage
+        );
     }
 }

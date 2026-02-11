@@ -12,6 +12,36 @@ const mockTickets = [
   // ... existing mock data can remain as fallback or reference
 ];
 
+const normalizeCategory = (category) => {
+  if (!category) {
+    return null;
+  }
+
+  if (typeof category !== 'string') {
+    return null;
+  }
+
+  const trimmed = category.trim();
+  if (!trimmed) {
+    return null;
+  }
+
+  const upper = trimmed.toUpperCase();
+  if (upper === 'MUSICAL' || upper === 'CONCERT') {
+    return upper;
+  }
+
+  if (trimmed === '뮤지컬') {
+    return 'MUSICAL';
+  }
+
+  if (trimmed === '콘서트') {
+    return 'CONCERT';
+  }
+
+  return upper;
+};
+
 export function PerformanceListPage() {
   const navigate = useNavigate();
   const [activeTab, setActiveTab] = useState('all');
@@ -69,11 +99,15 @@ export function PerformanceListPage() {
       dateRange: item.dateRange || `${item.startDate || ''} - ${item.endDate || ''}`,
       image: item.performanceImg || 'https://images.unsplash.com/photo-1767468889316-a0739e14297b?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxtdXNpY2FsJTIwdGhlYXRlciUyMHN0YWdlfGVufDF8fHx8MTc2ODM1MTAyOHww&ixlib=rb-4.1.0&q=80&w=1080',
       status: statusMap[item.status] || getBookingStatus(item),
-      category: item.category || '뮤지컬',
+      category: normalizeCategory(item.category) || 'MUSICAL',
     }));
   }, [performances]);
 
-  const categories = ['all', '뮤지컬', '콘서트'];
+  const categories = [
+    { value: 'all', label: '전체' },
+    { value: 'CONCERT', label: '콘서트' },
+    { value: 'MUSICAL', label: '뮤지컬' },
+  ];
   const tabs = [
     { id: 'all', label: '전체' },
     { id: 'upcoming', label: '예매 예정' },
@@ -110,14 +144,14 @@ export function PerformanceListPage() {
           <div className="flex gap-2">
             {categories.map((cat) => (
               <button
-                key={cat}
-                onClick={() => setSelectedCategory(cat)}
-                className={`px-4 py-2 rounded-full transition-colors ${selectedCategory === cat
+                key={cat.value}
+                onClick={() => setSelectedCategory(cat.value)}
+                className={`px-4 py-2 rounded-full transition-colors ${selectedCategory === cat.value
                   ? 'bg-primary text-white'
                   : 'bg-secondary text-foreground hover:bg-muted'
                   }`}
               >
-                {cat === 'all' ? '전체' : cat}
+                {cat.label}
               </button>
             ))}
           </div>

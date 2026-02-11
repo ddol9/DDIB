@@ -1,0 +1,17 @@
+# Git
+.git
+.gitignore
+
+# Vite build output (로컬)
+dist
+build
+
+# Node
+node_modules
+npm-debug.log
+yarn.lock
+pnpm-lock.yaml
+
+# Env files (CI에서 주입)
+.env
+.env.*

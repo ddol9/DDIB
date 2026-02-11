@@ -8,6 +8,7 @@ import com.a406.ddib.swap.global.auth.annotation.UserId;
 import com.a406.ddib.swap.global.exception.CommonErrorCode;
 import com.a406.ddib.swap.global.exception.CustomException;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -37,6 +38,16 @@ public class SwapToggleController {
             throw new CustomException(CommonErrorCode.INVALID_REQUEST);
         }
         SwapToggleResponse response = swapToggleService.toggle(ticketId, swapStatus, ownerUserId);
+        return ResponseEntity.ok(response);
+    }
+
+    @GetMapping("/{ticketId}/status")
+    @SwapApiDocs.ToggleStatus
+    public ResponseEntity<SwapToggleResponse> getStatus(
+            @PathVariable Long ticketId,
+            @UserId Long ownerUserId
+    ) {
+        SwapToggleResponse response = swapToggleService.getStatus(ticketId, ownerUserId);
         return ResponseEntity.ok(response);
     }
 }

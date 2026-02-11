@@ -91,11 +91,11 @@ export function GuestLoginPage() {
                         )}
                     </div>
 
-                    <div className="h-px bg-border" />
+                    {/* <div className="h-px bg-border" /> */}
 
                     {/* Section 2: Guest Login */}
                     <div className="space-y-4">
-                        <h2 className="text-lg font-semibold">2. 게스트 로그인</h2>
+                        {/* <h2 className="text-lg font-semibold">2. 게스트 로그인</h2> */}
                         <div className="flex gap-2">
                             <input
                                 type="number"

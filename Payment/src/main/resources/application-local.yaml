@@ -14,3 +14,7 @@ spring:
     console:
       enabled: true
       path: /h2-console
+  data:
+    redis:
+      host: ${PAYMENT_REDIS_HOST:localhost}
+      port: ${PAYMENT_REDIS_PORT:6379}

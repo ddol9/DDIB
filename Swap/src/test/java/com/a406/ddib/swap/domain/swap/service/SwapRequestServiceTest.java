@@ -31,6 +31,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 @Transactional
 class SwapRequestServiceTest {
 
+    private static final Long DEFAULT_PERFORMANCE_ID = 3001L;
+    private static final Long DEFAULT_PERFORMANCE_OPTION_ID = 4001L;
+    private static final Integer DEFAULT_SEAT_NUMBER = 1;
+    private static final Integer DEFAULT_SEAT_PRICE = 100000;
+    private static final String DEFAULT_SEAT_LABEL = "A-1";
+    private static final String DEFAULT_SEAT_TYPE = "R";
+
     @Autowired
     private SwapRequestService swapRequestService;
 
@@ -42,10 +49,11 @@ class SwapRequestServiceTest {
 
     @Test
     void should_create_request_when_open() {
-        Swap swap = swapRepository.save(Swap.create(1001L, 10L, SwapStatus.OPEN));
+        Swap swap = swapRepository.save(createSwap(1001L, 10L, SwapStatus.OPEN));
 
         SwapRequestCreateResponse response = swapRequestService.create(
                 1001L,
+                null,
                 2001L,
                 "hello",
                 20L
@@ -57,9 +65,9 @@ class SwapRequestServiceTest {
 
     @Test
     void should_fail_when_target_closed() {
-        swapRepository.save(Swap.create(1002L, 10L, SwapStatus.CLOSED));
+        swapRepository.save(createSwap(1002L, 10L, SwapStatus.CLOSED));
 
-        assertThatThrownBy(() -> swapRequestService.create(1002L, 2002L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1002L, null, 2002L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_TARGET_CLOSED);
@@ -67,9 +75,9 @@ class SwapRequestServiceTest {
 
     @Test
     void should_fail_when_same_ticket() {
-        swapRepository.save(Swap.create(1003L, 10L, SwapStatus.OPEN));
+        swapRepository.save(createSwap(1003L, 10L, SwapStatus.OPEN));
 
-        assertThatThrownBy(() -> swapRequestService.create(1003L, 1003L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1003L, null, 1003L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_SAME_TICKET_NOT_ALLOWED);
@@ -77,21 +85,21 @@ class SwapRequestServiceTest {
 
     @Test
     void should_fail_when_duplicate_pending_request_exists() {
-        Swap swap = swapRepository.save(Swap.create(1004L, 10L, SwapStatus.OPEN));
-        SwapRequest existing = SwapRequest.create(
+        Swap swap = swapRepository.save(createSwap(1004L, 10L, SwapStatus.OPEN));
+        SwapRequest existing = createRequest(
                 swap,
                 1004L,
                 null,
                 2004L,
                 20L,
-                "A-1",
-                "R",
-                100000,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_PRICE,
                 null
         );
         swapRequestRepository.save(existing);
 
-        assertThatThrownBy(() -> swapRequestService.create(1004L, 2004L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1004L, null, 2004L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_DUPLICATE_REQUEST);
@@ -99,9 +107,9 @@ class SwapRequestServiceTest {
 
     @Test
     void should_fail_when_pending_limit_exceeded() {
-        Swap swap = swapRepository.save(Swap.create(1005L, 10L, SwapStatus.OPEN));
+        Swap swap = swapRepository.save(createSwap(1005L, 10L, SwapStatus.OPEN));
         for (int i = 0; i < 5; i++) {
-            SwapRequest request = SwapRequest.create(
+            SwapRequest request = createRequest(
                     swap,
                     1005L,
                     null,
@@ -115,9 +123,49 @@ class SwapRequestServiceTest {
             swapRequestRepository.save(request);
         }
 
-        assertThatThrownBy(() -> swapRequestService.create(1005L, 4001L, null, 20L))
+        assertThatThrownBy(() -> swapRequestService.create(1005L, null, 4001L, null, 20L))
                 .isInstanceOf(SwapException.class)
                 .extracting(ex -> ((SwapException) ex).getErrorCode())
                 .isEqualTo(SwapErrorCode.SWAP_REQUEST_LIMIT_EXCEEDED);
+    }
+
+    private Swap createSwap(Long ticketId, Long ownerUserId, SwapStatus status) {
+        return Swap.create(
+                ticketId,
+                ownerUserId,
+                DEFAULT_PERFORMANCE_ID,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                DEFAULT_SEAT_LABEL,
+                DEFAULT_SEAT_TYPE,
+                DEFAULT_SEAT_NUMBER,
+                DEFAULT_SEAT_PRICE,
+                status
+        );
+    }
+
+    private SwapRequest createRequest(
+            Swap swap,
+            Long targetTicketId,
+            Long offerPerformanceId,
+            Long offerTicketId,
+            Long offerOwnerUserId,
+            String offerSeatLabel,
+            String offerSeatType,
+            Integer offerSeatPrice,
+            String offerMessage
+    ) {
+        return SwapRequest.create(
+                swap,
+                targetTicketId,
+                offerPerformanceId,
+                DEFAULT_PERFORMANCE_OPTION_ID,
+                offerTicketId,
+                offerOwnerUserId,
+                offerSeatLabel,
+                offerSeatType,
+                DEFAULT_SEAT_NUMBER,
+                offerSeatPrice,
+                offerMessage
+        );
     }
 }

@@ -14,11 +14,13 @@ import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
+@Slf4j
 @RequiredArgsConstructor
 public class PaymentPrepareService {
 
@@ -31,14 +33,19 @@ public class PaymentPrepareService {
 	@Value("${payment.order.currency:KRW}")
 	private String currency;
 
-	@Value("${payment.order.success-url:https://example.com/payments/success}")
-	private String successUrl;
-
-	@Value("${payment.order.fail-url:https://example.com/payments/fail}")
-	private String failUrl;
+	private static final String SUCCESS_URL = "https://ddib.store/payment/success";
+	private static final String FAIL_URL = "https://ddib.store/payment/fail";
 
 	@Transactional
 	public PaymentPrepareResponse prepare(PaymentPrepareRequest request, Long userId) {
+		log.info(
+			"Payment prepare request: userId={}, tokenId={}, performanceId={}, optionId={}, seatIds={}",
+			userId,
+			request.tokenId(),
+			request.performanceId(),
+			request.optionId(),
+			request.seatIds()
+		);
 		List<String> seatIds = normalizeSeatIds(request.seatIds());
 		if (seatIds.isEmpty()) {
 			throw new CustomException(CommonErrorCode.INVALID_REQUEST);
@@ -48,7 +55,13 @@ public class PaymentPrepareService {
 		if (!payload.userId().equals(userId)) {
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
-		int amount = paymentAmountCalculator.calculateAmount(seatIds);
+		int amount = paymentAmountCalculator.calculateAmount(payload.amount(), request.amount(), seatIds);
+		log.info(
+			"Payment prepare normalized: tokenId={}, seatIds={}, amount={}",
+			request.tokenId(),
+			seatIds,
+			amount
+		);
 
 		return paymentRepository.findByTokenId(request.tokenId())
 			.map(payment -> {
@@ -95,8 +108,8 @@ public class PaymentPrepareService {
 			currency,
 			orderName,
 			customerKey,
-			successUrl,
-			failUrl,
+			SUCCESS_URL,
+			FAIL_URL,
 			expiresAt
 		);
 	}

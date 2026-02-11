@@ -31,19 +31,17 @@ public class SeatLockService {
 
         for (Long seatId : seatIds) {
             // Lua 스크립트가 sold 체크 + lock + occupied 추가를 원자적으로 처리
+            // 좌석 lock은 TTL 없음 - queueToken 만료 이벤트로 해제
             if (seatStore.lockSeat(performanceId, optionId, seatId, userId)) {
                 lockedSeats.add(seatId);
-                log.info("Seat locked: userId={}, performanceId={}, optionId={}, seatId={}",
-                        userId, performanceId, optionId, seatId);
             } else {
                 failedSeats.add(seatId);
-                log.info("Seat lock failed: performanceId={}, optionId={}, seatId={}",
-                        performanceId, optionId, seatId);
             }
         }
 
-        // queueToken TTL 기반으로 expiresAt 계산
-        long expiresAt = calculateExpiresAt(userId, performanceId, optionId);
+        // expiresAt 계산 (queueToken TTL 기반)
+        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
+        long expiresAt = ttl > 0 ? TimeUtils.nowEpochSeconds() + ttl : TimeUtils.nowEpochSeconds();
 
         return SeatLockResult.builder()
                 .performanceId(performanceId)
@@ -55,17 +53,12 @@ public class SeatLockService {
     }
 
     /**
-     * queueToken TTL 기반으로 expiresAt 계산
+     * 유효한 QueueToken이 존재하는지 확인
+     * @return true면 토큰이 살아있음 (결제 중일 수 있음), false면 토큰 없음/만료
      */
-    private long calculateExpiresAt(Long userId, Long performanceId, Long optionId) {
+    public boolean hasValidQueueToken(Long userId, Long performanceId, Long optionId) {
         long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
-        if (ttl > 0) {
-            return TimeUtils.nowEpochSeconds() + ttl;
-        }
-        // 토큰이 없거나 만료된 경우 (이론적으로 발생하지 않아야 함)
-        log.warn("QueueToken not found for expiresAt calculation: userId={}, performanceId={}, optionId={}",
-                userId, performanceId, optionId);
-        return TimeUtils.nowEpochSeconds();
+        return ttl > 0;
     }
 
     public SeatReleaseResult releaseSeats(Long userId, Long performanceId, Long optionId, List<Long> seatIds) {
@@ -77,15 +70,10 @@ public class SeatLockService {
 
             if (released) {
                 releasedSeats.add(seatId);
-                log.info("Seat released: userId={}, performanceId={}, optionId={}, seatId={}",
-                        userId, performanceId, optionId, seatId);
             } else {
                 // lock이 이미 만료된 경우에도 성공으로 처리
-                // (프론트에서 "내 좌석"으로 보이지만 실제로는 만료된 경우)
                 if (!seatStore.isSeatLocked(performanceId, optionId, seatId)) {
                     releasedSeats.add(seatId);
-                    log.info("Seat already expired: userId={}, performanceId={}, optionId={}, seatId={}",
-                            userId, performanceId, optionId, seatId);
                 }
             }
         }
@@ -138,13 +126,19 @@ public class SeatLockService {
         Long expiresAt = null;
 
         // queueToken TTL로 만료 시간 계산
-        if (!myLockedSeats.isEmpty()) {
-            long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
-            if (ttl > 0) {
-                expiresAt = TimeUtils.nowEpochSeconds() + ttl;
-            }
+        long ttl = seatStore.getQueueTokenTtl(userId, performanceId, optionId);
+        if (ttl > 0) {
+            expiresAt = TimeUtils.nowEpochSeconds() + ttl;
         }
 
         return InitialStateMessage.of(performanceId, optionId, occupiedSeats, soldSeats, myLockedSeats, expiresAt, timestamp);
+    }
+
+    public void setGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        seatStore.setGoingToPayment(userId, performanceId, optionId);
+    }
+
+    public boolean checkAndClearGoingToPayment(Long userId, Long performanceId, Long optionId) {
+        return seatStore.checkAndClearGoingToPayment(userId, performanceId, optionId);
     }
 }

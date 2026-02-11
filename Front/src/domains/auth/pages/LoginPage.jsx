@@ -26,8 +26,9 @@ export function LoginPage() {
             <Button
               variant="outline"
               className="w-full py-6 text-base relative hover:bg-gray-50 transition-colors"
-              onClick={() => {
-                window.location.href = getOAuthLoginUrl('google');
+              onClick={async () => {
+                const url = await getOAuthLoginUrl('google');
+                window.location.href = url;
               }}
             >
               <svg className="w-5 h-5 absolute left-6" viewBox="0 0 24 24">
@@ -42,8 +43,9 @@ export function LoginPage() {
             <Button
               variant="outline"
               className="w-full py-6 text-base relative hover:bg-gray-50 transition-colors"
-              onClick={() => {
-                window.location.href = getOAuthLoginUrl('kakao');
+              onClick={async () => {
+                const url = await getOAuthLoginUrl('kakao');
+                window.location.href = url;
               }}
             >
               <svg className="w-5 h-5 absolute left-6" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">

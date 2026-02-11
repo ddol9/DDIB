@@ -1,5 +1,6 @@
 package com.a406.ddib.auth.domain.auth.controller;
 
+import com.a406.ddib.auth.domain.auth.dto.SocialLoginUrlResponse;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -37,14 +38,13 @@ public class AuthController implements AuthApiDocs {
 
     @Override
     @GetMapping("/login/{provider}/url")
-    public ResponseEntity<Void> loginUrl(@PathVariable("provider") String provider) {
+    public ResponseEntity<SocialLoginUrlResponse> loginUrl(@PathVariable("provider") String provider) {
         String url = authService.getLoginUrl(provider);
-        return ResponseEntity.status(HttpStatus.FOUND)
-                .header(HttpHeaders.LOCATION, url)
-                .build();
+        return ResponseEntity.ok(SocialLoginUrlResponse.of(url));
     }
 
     @Override
+    @PostMapping("/refresh")
     public TokenResponse refresh(@Validated @RequestBody TokenRefreshRequest request) {
         return authService.refresh(request.refreshToken());
     }

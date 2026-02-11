@@ -15,6 +15,7 @@ import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketHistoryEventType
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketHistoryRepository;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
+import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketSwapRequestLogRepository;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedEvent;
 import com.a406.ddib.ticketing.domain.ticket.event.TicketSwappedReservationEvent;
 import com.a406.ddib.ticketing.global.outbox.OutboxStatus;
@@ -44,6 +45,9 @@ class TicketSwapServiceTest {
 
     @Autowired
     private TicketHistoryRepository ticketHistoryRepository;
+
+    @Autowired
+    private TicketSwapRequestLogRepository ticketSwapRequestLogRepository;
 
     @Autowired
     private SeatRepository seatRepository;
@@ -175,6 +179,30 @@ class TicketSwapServiceTest {
         assertEquals(101L, updatedA.getPaymentId());
         assertEquals(202L, updatedB.getPaymentId());
         assertEquals(0, ticketHistoryRepository.count());
+    }
+
+    @Test
+    void swapIdempotent_shouldReturnSameResponse_onDuplicateRequest() {
+        Seat seatA = seatRepository.save(Seat.create(1L, "A", 1));
+        Seat seatB = seatRepository.save(Seat.create(1L, "B", 1));
+
+        Ticket ticketA = saveTicket(1L, 101L, 10000, 10L, 100L, seatA.getId());
+        Ticket ticketB = saveTicket(2L, 202L, 10000, 10L, 100L, seatB.getId());
+
+        TicketSwapRequest request = new TicketSwapRequest(
+                125L, ticketA.getId(), ticketB.getId(), "swap-125"
+        );
+
+        TicketSwapResponse first = ticketSwapService.swap(request);
+        TicketSwapResponse second = ticketSwapService.swap(request);
+
+        assertEquals(first.getResult(), second.getResult());
+        assertEquals(first.getSwappedAt(), second.getSwappedAt());
+        assertEquals(first.getReason(), second.getReason());
+
+        assertEquals(2, ticketHistoryRepository.count());
+        assertEquals(2, outboxRepository.count());
+        assertEquals(1, ticketSwapRequestLogRepository.count());
     }
 
     private Ticket saveTicket(Long owner, Long paymentId, int price, long performanceId,

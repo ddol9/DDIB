@@ -21,10 +21,7 @@ spring:
         default_batch_fetch_size: 100
         dialect: org.hibernate.dialect.MySQLDialect
 
-  data:
-    redis:
-      host: ${RESERVATION_REDIS_HOST:localhost}
-      port: ${RESERVATION_REDIS_PORT:6379}
+
   kafka:
     bootstrap-servers: ${RESERVATION_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     consumer:
@@ -42,6 +39,8 @@ reservation:
     ticket-swapped-topic: ${RESERVATION_TICKET_SWAPPED_TOPIC:reservation.ticket-swapped}
     ticket-swapped-group: ${RESERVATION_TICKET_SWAPPED_GROUP:reservation-ticket-swapped}
     ticket-issued-group: ${RESERVATION_TICKET_ISSUED_GROUP:reservation-ticket-issued}
+    ticket-refunded-topic: ${RESERVATION_TICKET_REFUNDED_TOPIC:reservation.ticket-refunded}
+    ticket-refunded-group: ${RESERVATION_TICKET_REFUNDED_GROUP:reservation-ticket-refunded}
 ticketing:
   events:
     ticket-issued-topic: ${TICKETING_TICKET_ISSUED_TOPIC:ticket.issued}

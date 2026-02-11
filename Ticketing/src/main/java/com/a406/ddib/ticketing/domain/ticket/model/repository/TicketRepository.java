@@ -4,6 +4,7 @@ import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import jakarta.persistence.LockModeType;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Page;
@@ -26,13 +27,17 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
     @Query("select t from Ticket t where t.id in :ids order by t.id asc")
     List<Ticket> findAllByIdForUpdate(@Param("ids") List<Long> ids);
 
-	boolean existsByPerformanceIdAndSeatId(Long performanceId, Long seatId);
+    boolean existsByPerformanceIdAndSeatIdAndStatusIn(Long performanceId, Long seatId, Collection<TicketStatus> statuses);
+
+    List<Ticket> findAllByPaymentId(Long paymentId);
+
+    List<Ticket> findAllByPerformanceOptionIdAndStatus(Long performanceOptionId, TicketStatus status);
 
     @Query(
             value = "select t.id as ticketId, t.status as status, t.price as price, "
                     + "t.seatId as seatId, s.seatLabel as seatLabel, s.seatNumber as seatNumber, "
                     + "t.performanceId as performanceId, t.performanceOptionId as optionId, "
-                    + "p.title as performanceTitle, po.startAt as optionStartAt, "
+                    + "p.title as performanceTitle, p.performanceImg as performanceImg, po.startAt as optionStartAt, "
                     + "t.createdAt as issuedAt "
                     + "from Ticket t "
                     + "join Seat s on s.id = t.seatId "
@@ -60,7 +65,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             "select t.id as ticketId, t.status as status, t.price as price, t.paymentId as paymentId, "
                     + "t.seatId as seatId, s.seatLabel as seatLabel, s.seatNumber as seatNumber, "
                     + "t.seatType as seatType, t.performanceId as performanceId, "
-                    + "p.title as performanceTitle, p.startDate as performanceStartDate, "
+                    + "p.title as performanceTitle, p.performanceImg as performanceImg, p.startDate as performanceStartDate, "
                     + "p.endDate as performanceEndDate, t.performanceOptionId as optionId, "
                     + "po.startAt as optionStartAt, v.name as venueName, v.address as venueAddress, "
                     + "t.createdAt as issuedAt "
@@ -80,7 +85,7 @@ public interface TicketRepository extends JpaRepository<Ticket, Long> {
             value = "select t.id as ticketId, t.status as status, t.price as price, "
                     + "t.seatId as seatId, s.seatLabel as seatLabel, s.seatNumber as seatNumber, "
                     + "t.performanceId as performanceId, t.performanceOptionId as optionId, "
-                    + "p.title as performanceTitle, po.startAt as optionStartAt, "
+                    + "p.title as performanceTitle, p.performanceImg as performanceImg, po.startAt as optionStartAt, "
                     + "t.createdAt as issuedAt "
                     + "from Ticket t "
                     + "join Seat s on s.id = t.seatId "

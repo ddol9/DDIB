@@ -3,6 +3,7 @@ package com.a406.ddib.payment.domain.payment.service;
 import com.a406.ddib.payment.domain.payment.dto.PaymentPrepareRequest;
 import com.a406.ddib.payment.domain.payment.entity.Payment;
 import com.a406.ddib.payment.domain.payment.exception.PaymentErrorCode;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Duration;
 import java.time.Instant;
@@ -20,9 +21,10 @@ public class PaymentTokenValidator {
 
 	/**
 	 * REDIS_KEYS.md 기준
-	 * performance:{performanceId}:option:{optionId}:queueToken:{queueToken} -> userId
+	 * option:{optionId}:queueToken:{queueToken} -> userId (string)
 	 */
-	private static final String TOKEN_KEY_TEMPLATE = "performance:%d:option:%d:queueToken:%s";
+	private static final String TOKEN_KEY_TEMPLATE = "option:%d:queueToken:%s";
+	private static final ObjectMapper OBJECT_MAPPER = new ObjectMapper();
 
 	private final ReactiveStringRedisTemplate redisTemplate;
 
@@ -69,9 +71,16 @@ public class PaymentTokenValidator {
 		}
 
 		try {
-			Long userId = Long.parseLong(value);
-			return new PaymentTokenPayload(userId);
-		} catch (NumberFormatException exception) {
+			String trimmedValue = value.trim();
+			if (trimmedValue.startsWith("{")) {
+				PaymentTokenPayload payload = OBJECT_MAPPER.readValue(trimmedValue, PaymentTokenPayload.class);
+				validateTokenPayload(payload);
+				return payload;
+			}
+
+			Long userId = Long.parseLong(trimmedValue);
+			return new PaymentTokenPayload(userId, null);
+		} catch (Exception exception) {
 			log.warn("queueToken 값 파싱 실패: tokenKey={}, value={}", tokenKey, value);
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
@@ -94,9 +103,9 @@ public class PaymentTokenValidator {
 	}
 
 	private String generateTokenKey(Long performanceId, Long optionId, String tokenId) {
-		if (performanceId == null || optionId == null || tokenId == null || tokenId.isBlank()) {
+		if (optionId == null || tokenId == null || tokenId.isBlank()) {
 			throw new CustomException(PaymentErrorCode.TOKEN_MISMATCH);
 		}
-		return TOKEN_KEY_TEMPLATE.formatted(performanceId, optionId, tokenId);
+		return TOKEN_KEY_TEMPLATE.formatted(optionId, tokenId);
 	}
 }

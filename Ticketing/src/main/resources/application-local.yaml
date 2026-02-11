@@ -14,3 +14,13 @@ spring:
     open-in-view: false
     hibernate:
       ddl-auto: ${AUTH_SPRING_JPA_DDL_AUTO:update}
+  data:
+    redis:
+      host: ${TICKETING_REDIS_HOST:localhost}
+      port: ${TICKETING_REDIS_PORT:6379}
+
+ticketing:
+  redis:
+    bus:
+      host: ${TICKETING_REDIS_BUS_HOST:localhost}
+      port: ${TICKETING_REDIS_BUS_PORT:6379}

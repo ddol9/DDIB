@@ -1,5 +1,9 @@
 package com.a406.ddib.realtime.websocket.handler;
 
+import com.a406.ddib.realtime.domain.seat.dto.SeatReleaseResult;
+import com.a406.ddib.realtime.domain.seat.service.SeatEventService;
+import com.a406.ddib.realtime.domain.seat.service.SeatLockService;
+import com.a406.ddib.realtime.domain.seat.service.TokenValidationService;
 import com.a406.ddib.realtime.websocket.interceptor.TokenAuthInterceptor;
 import com.a406.ddib.realtime.websocket.room.RoomManager;
 import lombok.RequiredArgsConstructor;
@@ -18,6 +22,9 @@ import java.util.Map;
 public class WebSocketEventHandler {
 
     private final RoomManager roomManager;
+    private final SeatLockService seatLockService;
+    private final SeatEventService seatEventService;
+    private final TokenValidationService tokenValidationService;
 
     @EventListener
     public void handleSessionConnected(SessionConnectedEvent event) {
@@ -33,7 +40,6 @@ public class WebSocketEventHandler {
         Long userId = (Long) attributes.get(TokenAuthInterceptor.ATTR_USER_ID);
         Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
         Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
-
         if (userId == null || performanceId == null || optionId == null) {
             log.warn("Session connected but missing attributes: {}", sessionId);
             return;
@@ -47,11 +53,8 @@ public class WebSocketEventHandler {
 
     /**
      * WebSocket 연결 종료 시 처리
-     *
-     * 좌석 Lock은 즉시 해제하지 않고 TTL에 맡김
-     * - 결제 페이지 이동 시: 연결 끊어지지만 Lock 유지 (TTL까지)
-     * - 새로고침/창 닫기: Lock은 TTL 만료 시 자동 해제
-     * - 명시적 해제: /app/seats/release 메시지로 처리
+     * - goingToPayment 플래그가 있으면 선점 유지 (결제 페이지 이동)
+     * - 플래그가 없으면 선점 해제 (새로고침/뒤로가기)
      */
     @EventListener
     public void handleSessionDisconnect(SessionDisconnectEvent event) {
@@ -65,13 +68,41 @@ public class WebSocketEventHandler {
         }
 
         Long userId = (Long) attributes.get(TokenAuthInterceptor.ATTR_USER_ID);
+        Long performanceId = (Long) attributes.get(TokenAuthInterceptor.ATTR_PERFORMANCE_ID);
+        Long optionId = (Long) attributes.get(TokenAuthInterceptor.ATTR_OPTION_ID);
+        String tokenId = (String) attributes.get(TokenAuthInterceptor.ATTR_TOKEN_ID);
+        Boolean goingToPayment = (Boolean) attributes.get("goingToPayment");
 
-        // disconnect 시 좌석 즉시 해제하지 않음 (TTL에 맡김)
-        // 결제 페이지 이동 등을 고려하여 Lock은 TTL까지 유지
+        if (userId != null && performanceId != null && optionId != null) {
+            boolean keepSeats = Boolean.TRUE.equals(goingToPayment);
+            boolean redisFlag = seatLockService.checkAndClearGoingToPayment(userId, performanceId, optionId);
+            log.info("Disconnect check: sessionFlag={}, redisFlag={}, userId={}", goingToPayment, redisFlag, userId);
+            if (redisFlag) {
+                keepSeats = true;
+            }
+            if (keepSeats) {
+                // 결제 페이지로 이동 중 - 선점 유지
+                log.info("Session disconnected - seats kept (going to payment): sessionId={}, userId={}",
+                        sessionId, userId);
+            } else {
+                // 새로고침/뒤로가기 - 선점 해제
+                if (tokenId != null) {
+                    tokenValidationService.invalidateToken(performanceId, optionId, tokenId);
+                    log.info("Session disconnected - token invalidated: sessionId={}, userId={}, tokenId={}",
+                            sessionId, userId, tokenId);
+                }
+                SeatReleaseResult result = seatLockService.releaseAllSeatsForUser(userId, performanceId, optionId);
+                if (result.hasReleasedSeats()) {
+                    seatEventService.publishReleaseResult(result);
+                    log.info("Session disconnected - released seats: sessionId={}, userId={}, seats={}",
+                            sessionId, userId, result.getReleasedSeats());
+                } else {
+                    log.info("Session disconnected - no seats to release: sessionId={}, userId={}",
+                            sessionId, userId);
+                }
+            }
+        }
 
         roomManager.leaveRoom(sessionId);
-
-        log.info("Session disconnected: sessionId={}, userId={} (seats remain locked until TTL)",
-                 sessionId, userId);
     }
 }

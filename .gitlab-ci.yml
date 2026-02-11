@@ -57,14 +57,15 @@ deploy-auth:
       --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=KAKAO_CLIENT_ID="$KAKAO_CLIENT_ID" \
       --from-literal=KAKAO_CLIENT_SECRET="$KAKAO_CLIENT_SECRET" \
+      --from-literal=KAKAO_REDIRECT_URL="$KAKAO_REDIRECT_URL" \
       --from-literal=GOOGLE_CLIENT_ID="$GOOGLE_CLIENT_ID" \
       --from-literal=GOOGLE_CLIENT_SECRET="$GOOGLE_CLIENT_SECRET" \
+      --from-literal=GOOGLE_REDIRECT_URL="$GOOGLE_REDIRECT_URL" \
       --from-literal=JWT_SECRET="$JWT_SECRET" \
       --from-literal=AUTH_DB_URL="$AUTH_DB_URL" \
       --from-literal=AUTH_DB_USERNAME="$AUTH_DB_USERNAME" \
       --from-literal=AUTH_DB_PASSWORD="$AUTH_DB_PASSWORD" \
       --from-literal=AUTH_REDIS_HOST="$AUTH_REDIS_HOST" \
-      --from-literal=AUTH_REDIS_PORT="$AUTH_REDIS_PORT" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
     sudo kubectl create secret docker-registry regcred \
       -n auth \
@@ -179,7 +180,6 @@ deploy-payment:
     - when: never
   script: |
     set -e
-
     echo "Create / Update payment-secret"
     sudo kubectl create secret generic payment-secret \
       -n payment \
@@ -188,10 +188,8 @@ deploy-payment:
       --from-literal=PAYMENT_DB_USERNAME="$PAYMENT_DB_USERNAME" \
       --from-literal=PAYMENT_DB_PASSWORD="$PAYMENT_DB_PASSWORD" \
       --from-literal=PAYMENT_REDIS_HOST="$PAYMENT_REDIS_HOST" \
-      --from-literal=PAYMENT_REDIS_PORT="$PAYMENT_REDIS_PORT" \
       --from-literal=PAYMENT_KAFKA_BOOTSTRAP_SERVERS="$PAYMENT_KAFKA_BOOTSTRAP_SERVERS" \
       --from-literal=TOSS_SECRET_KEY="$TOSS_SECRET_KEY" \
-      --from-literal=VITE_TOSS_CLIENT_KEY="$VITE_TOSS_CLIENT_KEY" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
     sudo kubectl create secret docker-registry regcred \
@@ -309,8 +307,8 @@ deploy-swap:
       --from-literal=SWAP_DB_USERNAME="$SWAP_DB_USERNAME" \
       --from-literal=SWAP_DB_PASSWORD="$SWAP_DB_PASSWORD" \
       --from-literal=SWAP_REDIS_HOST="$SWAP_REDIS_HOST" \
-      --from-literal=SWAP_REDIS_PORT="$SWAP_REDIS_PORT" \
       --from-literal=SWAP_KAFKA_BOOTSTRAP_SERVERS="$SWAP_KAFKA_BOOTSTRAP_SERVERS" \
+      --from-literal=TICKETING_ROUTE_URL="$TICKETING_ROUTE_URL" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
     sudo kubectl create secret docker-registry regcred \
@@ -368,6 +366,7 @@ deploy-realtime:
       -n realtime \
       --from-literal=SPRING_PROFILES_ACTIVE="$SPRING_PROFILES_ACTIVE" \
       --from-literal=REALTIME_REDIS_HOST="$REALTIME_REDIS_HOST" \
+      --from-literal=REALTIME_REDIS_BUS_HOST="$REALTIME_REDIS_BUS_HOST" \
       --from-literal=REALTIME_BROKER_HOST="$REALTIME_BROKER_HOST" \
       --from-literal=REALTIME_BROKER_SYSTEM_LOGIN="$REALTIME_BROKER_SYSTEM_LOGIN" \
       --from-literal=REALTIME_BROKER_SYSTEM_PASSCODE="$REALTIME_BROKER_SYSTEM_PASSCODE" \
@@ -433,7 +432,6 @@ deploy-reservation:
       --from-literal=RESERVATION_DB_USERNAME="$RESERVATION_DB_USERNAME" \
       --from-literal=RESERVATION_DB_PASSWORD="$RESERVATION_DB_PASSWORD" \
       --from-literal=RESERVATION_REDIS_HOST="$RESERVATION_REDIS_HOST" \
-      --from-literal=RESERVATION_REDIS_PORT="$RESERVATION_REDIS_PORT" \
       --from-literal=RESERVATION_KAFKA_BOOTSTRAP_SERVERS="$RESERVATION_KAFKA_BOOTSTRAP_SERVERS" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
@@ -495,6 +493,7 @@ deploy-ticketing:
       --from-literal=TICKETING_DB_USERNAME="$TICKETING_DB_USERNAME" \
       --from-literal=TICKETING_DB_PASSWORD="$TICKETING_DB_PASSWORD" \
       --from-literal=TICKETING_REDIS_HOST="$TICKETING_REDIS_HOST" \
+      --from-literal=TICKETING_REDIS_BUS_HOST="$TICKETING_REDIS_BUS_HOST" \
       --from-literal=TICKETING_KAFKA_BOOTSTRAP_SERVERS="$TICKETING_KAFKA_BOOTSTRAP_SERVERS" \
       --dry-run=client -o yaml | sudo kubectl apply -f -
 
@@ -510,3 +509,51 @@ deploy-ticketing:
     sed -i "s|image:.*|image: $DOCKERHUB_USERNAME/ticketing:$IMAGE_TAG|" k8s/ticketing/04-deployment.yaml
     sudo kubectl apply -f k8s/ticketing/
     sudo kubectl rollout status deployment/ticketing -n ticketing
+
+# =========================
+# BUILD FRONT
+# =========================
+build-react:
+  stage: build
+  tags: [k3s, docker]
+  rules:
+    - changes:
+        - Front/**/*
+        - k8s/frontend/**/*
+        - .gitlab-ci.yml
+      when: on_success
+    - when: never
+  script:
+    - set -e
+    - echo "Building React image"
+
+    - docker login -u "$DOCKERHUB_USERNAME" -p "$DOCKERHUB_PASSWORD"
+
+    # ARM 빌드 보장 (OCI A1 Flex)
+    - docker buildx create --use || true
+
+    - docker buildx build --platform linux/arm64 --build-arg VITE_API_BASE_URL=$VITE_API_BASE_URL --build-arg VITE_TOSS_CLIENT_KEY=$VITE_TOSS_CLIENT_KEY -t $DOCKERHUB_USERNAME/react:$IMAGE_TAG -t $DOCKERHUB_USERNAME/react:latest --push Front
+
+# =========================
+# DEPLOY REACT
+# =========================
+deploy-react:
+  stage: deploy
+  tags: [k3s, docker]
+  needs: [build-react]
+  rules:
+    - changes:
+        - Front/**/*
+        - k8s/frontend/**/*
+        - .gitlab-ci.yml
+      when: on_success
+    - when: never  
+  script: |
+    set -e
+
+    echo "Deploy React"
+
+    sed -i "s|image:.*|image: $DOCKERHUB_USERNAME/react:$IMAGE_TAG|" k8s/frontend/04-deployment.yaml
+
+    sudo kubectl apply -f k8s/frontend/
+    sudo kubectl rollout status deployment/react -n react

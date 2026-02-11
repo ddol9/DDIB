@@ -97,6 +97,6 @@ class PaymentControllerConfirmTests {
 				.contentType(MediaType.APPLICATION_JSON)
 				.content(objectMapper.writeValueAsString(request)))
 			.andExpect(status().isBadRequest())
-			.andExpect(jsonPath("$.errorCode").value("P2001"));
+			.andExpect(jsonPath("$.errorCode").value("C1001"));
 	}
 }

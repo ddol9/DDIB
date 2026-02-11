@@ -24,6 +24,7 @@ public class MyTicketSummaryResponse {
     private Long performanceId;
     private Long optionId;
     private String performanceTitle;
+    private String performanceImg;
     private LocalDateTime optionStartAt;
     private LocalDateTime issuedAt;
 
@@ -38,6 +39,7 @@ public class MyTicketSummaryResponse {
                 .performanceId(view.getPerformanceId())
                 .optionId(view.getOptionId())
                 .performanceTitle(view.getPerformanceTitle())
+                .performanceImg(view.getPerformanceImg())
                 .optionStartAt(view.getOptionStartAt())
                 .issuedAt(view.getIssuedAt())
                 .build();

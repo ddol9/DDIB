@@ -1,7 +1,6 @@
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL
-  || (import.meta.env.DEV ? '/api' : 'http://localhost:8080/api');
+export const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'https://api.ddib.store';
 
-export const buildApiUrl = (path) => `${API_BASE_URL}${path}`;
+export const buildApiUrl = (path) => `${API_BASE_URL}/api${path}`;
 
 export const httpClient = {
   get: (path, options = {}) => fetch(buildApiUrl(path), options),

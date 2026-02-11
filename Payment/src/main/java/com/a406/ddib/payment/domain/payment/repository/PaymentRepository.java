@@ -16,4 +16,8 @@ public interface PaymentRepository extends JpaRepository<Payment, Long> {
 	boolean existsByTokenId(String tokenId);
 
 	List<Payment> findByStatus(PaymentStatus status);
+
+	List<Payment> findByUserIdAndStatusOrderByCreatedAtDesc(Long userId, PaymentStatus status);
+
+	List<Payment> findByUserIdOrderByCreatedAtDesc(Long userId);
 }

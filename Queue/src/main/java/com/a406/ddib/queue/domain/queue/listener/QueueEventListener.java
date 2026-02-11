@@ -24,16 +24,15 @@ public class QueueEventListener implements MessageListener {
             String key = new String(message.getBody(), StandardCharsets.UTF_8);
             log.debug("Redis Key Expired/Deleted Event: key={}", key);
             
-            // key format: performance:{performanceId}:option:{optionId}:token:{tokenId}
-            if (key.startsWith("performance:")) {
+            // key format: option:{optionId}:queueToken:{tokenId}
+            if (key.startsWith("option:")) {
                 String[] parts = key.split(":");
 
-                if (parts.length >= 6) {
-                    Long performanceId = Long.parseLong(parts[1]);
-                    Long optionId = Long.parseLong(parts[3]);
-                    String tokenId = parts[5];
-                    queueService.userLeft(performanceId, optionId, tokenId)
-                        .doOnError(e -> log.error("Error handling user left for performance {} option {} user {}", performanceId, optionId, tokenId, e))
+                if (parts.length >= 4) {
+                    Long optionId = Long.parseLong(parts[1]);
+                    String tokenId = parts[3];
+                    queueService.userLeft(null, optionId, tokenId)
+                        .doOnError(e -> log.error("Error handling user left for option {} token {}", optionId, tokenId, e))
                         .subscribe();
                 }
             }

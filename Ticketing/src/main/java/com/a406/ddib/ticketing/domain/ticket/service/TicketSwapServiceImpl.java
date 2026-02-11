@@ -9,11 +9,13 @@ import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapRequest;
 import com.a406.ddib.ticketing.domain.ticket.model.dto.TicketSwapResponse;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.Ticket;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketHistory;
+import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketSwapRequestLog;
 import com.a406.ddib.ticketing.domain.ticket.model.entity.TicketStatus;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketHistoryRepository;
 import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketRepository;
-import com.a406.ddib.ticketing.domain.ticket.outbox.TicketingOutboxEventPublisher;
-import com.a406.ddib.ticketing.global.outbox.event.TicketingEventType;
+import com.a406.ddib.ticketing.domain.ticket.model.repository.TicketSwapRequestLogRepository;
+import com.a406.ddib.ticketing.domain.ticket.event.TicketEventType;
+import com.a406.ddib.ticketing.domain.ticket.outbox.TicketOutboxEventPublisher;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.LockTimeoutException;
@@ -31,6 +33,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.slf4j.MDC;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.dao.PessimisticLockingFailureException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,9 +49,10 @@ public class TicketSwapServiceImpl implements TicketSwapService {
 
     private final TicketRepository ticketRepository;
     private final TicketHistoryRepository ticketHistoryRepository;
+    private final TicketSwapRequestLogRepository ticketSwapRequestLogRepository;
     private final SeatRepository seatRepository;
     private final ObjectMapper objectMapper;
-    private final TicketingOutboxEventPublisher ticketingOutboxEventPublisher;
+    private final TicketOutboxEventPublisher ticketOutboxEventPublisher;
 
     @Override
     @Transactional
@@ -61,6 +65,14 @@ public class TicketSwapServiceImpl implements TicketSwapService {
         }
 
         try {
+            TicketSwapResponse cachedResponse = findCachedResponse(request);
+
+            // 비관적 락을 획득한 직후, 혹시 그 사이에 다른 스레드에서 처리가 끝났는지 최종 확인
+            if (cachedResponse != null) {
+                logSwapResult(request, cachedResponse.getResult(), parseReasonCode(cachedResponse.getReason()),
+                        cachedResponse.getSwappedAt());
+                return cachedResponse;
+            }
         // 시작 로그
         logSwapStarted(request);
 
@@ -78,6 +90,13 @@ public class TicketSwapServiceImpl implements TicketSwapService {
 
             // 정렬된 ID 순서대로 락 획득 시도 (비관적 락)
             List<Ticket> lockedTickets = ticketRepository.findAllByIdForUpdate(sortedIds);
+
+            TicketSwapResponse cachedAfterLock = findCachedResponse(request);
+            if (cachedAfterLock != null) {
+                logSwapResult(request, cachedAfterLock.getResult(), parseReasonCode(cachedAfterLock.getReason()),
+                        cachedAfterLock.getSwappedAt());
+                return cachedAfterLock;
+            }
 
             // 두 티켓 존재 여부 확인
             if (lockedTickets.size() != 2) {
@@ -197,7 +216,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
             );
 
             // 이벤트를 Outbox 테이블에 저장
-            ticketingOutboxEventPublisher.publishTicketSwapped(String.valueOf(ticketA.getId()), ticketSwappedEvent);
+            ticketOutboxEventPublisher.publishSwappedToPayment(String.valueOf(ticketA.getId()), ticketSwappedEvent);
 
             // Reservation 이벤트 payload 생성
             TicketSwappedReservationEvent reservationEvent = createReservationTicketSwappedEvent(
@@ -209,13 +228,14 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                     ownerB
             );
 
-            ticketingOutboxEventPublisher.publishReservationTicketSwapped(
+            ticketOutboxEventPublisher.publishSwappedToReservation(
                     String.valueOf(ticketA.getId()),
                     reservationEvent
             );
 
             // 성공 응답 반환 및 로그
             TicketSwapResponse response = TicketSwapResponse.completed(swappedAt);
+            storeSwapResultIfAbsent(request, response);
             logSwapResult(request, response.getResult(), null, response.getSwappedAt());
             return response;
         } catch (PessimisticLockException | LockTimeoutException | PessimisticLockingFailureException ex) {
@@ -265,7 +285,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
 
         return new TicketSwappedEvent(
                 eventId,
-                TicketingEventType.TICKET_SWAPPED.code(),
+                TicketEventType.SWAPPED.code(),
                 occurredAt,
                 correlationId,
                 swapId,
@@ -302,7 +322,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
         // 공연 정보와 함께 좌석 매핑 리스트(2건)를 담은 이벤트 객체 생성
         return new TicketSwappedReservationEvent(
                 eventId,
-                TicketingEventType.TICKET_SWAPPED.code(),
+                TicketEventType.SWAPPED.code(),
                 occurredAt,
                 correlationId,
                 ticketA.getPerformanceId(),
@@ -325,6 +345,7 @@ public class TicketSwapServiceImpl implements TicketSwapService {
     // 실패 응답 생성 및 로깅 헬퍼
     private TicketSwapResponse reject(TicketSwapRequest request, TicketSwapReason reason, String message) {
         TicketSwapResponse response = TicketSwapResponse.rejected(reason, message);
+        storeSwapResultIfAbsent(request, response);
         logSwapResult(request, response.getResult(), reason, response.getSwappedAt());
         return response;
     }
@@ -364,6 +385,38 @@ public class TicketSwapServiceImpl implements TicketSwapService {
                 reason != null ? reason.name() : null,
                 swappedAt
         );
+    }
+
+    // 문자열 형태의 거절 사유 코드를 Enum 객체(TicketSwapReason)로 변환
+    private TicketSwapReason parseReasonCode(String reasonCode) {
+        if (reasonCode == null || reasonCode.isBlank()) {
+            return null;
+        }
+        try {
+            return TicketSwapReason.valueOf(reasonCode);
+        } catch (IllegalArgumentException ex) {
+            return null;
+        }
+    }
+
+    // 요청 로그 테이블에서 현재 요청이 이전에 처리된 적이 있는지 확인
+    private TicketSwapResponse findCachedResponse(TicketSwapRequest request) {
+        return ticketSwapRequestLogRepository.findByRefSwapRequestId(request.getRefSwapRequestId())
+                .map(TicketSwapRequestLog::toResponse)
+                .orElse(null);
+    }
+
+    // 교환의 성공 또는 실패 결과를 로그 테이블에 기록하여 나중에 중복 요청이 올 때 활용
+    private void storeSwapResultIfAbsent(TicketSwapRequest request, TicketSwapResponse response) {
+        if (ticketSwapRequestLogRepository.findByRefSwapRequestId(request.getRefSwapRequestId()).isPresent()) {
+            return;
+        }
+        TicketSwapRequestLog log = TicketSwapRequestLog.create(request, response);
+        try {
+            ticketSwapRequestLogRepository.save(log);
+        } catch (DataIntegrityViolationException ex) {
+            // Another request already saved the result.
+        }
     }
 
     // 실제 교환 진행 메서드

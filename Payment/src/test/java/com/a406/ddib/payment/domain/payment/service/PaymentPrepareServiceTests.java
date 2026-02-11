@@ -53,8 +53,6 @@ class PaymentPrepareServiceTests {
 			paymentAmountCalculator
 		);
 		ReflectionTestUtils.setField(paymentPrepareService, "currency", "KRW");
-		ReflectionTestUtils.setField(paymentPrepareService, "successUrl", "https://success");
-		ReflectionTestUtils.setField(paymentPrepareService, "failUrl", "https://fail");
 	}
 
 	@Test
@@ -63,14 +61,16 @@ class PaymentPrepareServiceTests {
 			"paytok_abc123",
 			10L,
 			123L,
+			120000,
 			List.of("12", "13")
 		);
-		PaymentTokenPayload payload = new PaymentTokenPayload(456L);
+		PaymentTokenPayload payload = new PaymentTokenPayload(456L, null);
 		Payment payment = readyPayment();
 
 		when(paymentTokenValidator.validateForPrepare(request)).thenReturn(payload);
 		when(paymentTokenValidator.resolveExpiresAt(10L, 123L, "paytok_abc123", NOW)).thenReturn(NOW.plusSeconds(300));
-		when(paymentAmountCalculator.calculateAmount(request.seatIds())).thenReturn(120000);
+		when(paymentAmountCalculator.calculateAmount(payload.amount(), request.amount(), request.seatIds()))
+			.thenReturn(120000);
 		when(paymentRepository.findByTokenId("paytok_abc123")).thenReturn(Optional.of(payment));
 
 		PaymentPrepareResponse response = paymentPrepareService.prepare(request, 456L);
@@ -87,6 +87,7 @@ class PaymentPrepareServiceTests {
 			"paytok_expired",
 			10L,
 			123L,
+			120000,
 			List.of("12")
 		);
 

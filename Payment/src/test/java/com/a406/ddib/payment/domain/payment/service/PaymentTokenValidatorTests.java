@@ -36,10 +36,11 @@ class PaymentTokenValidatorTests {
 			"token-expired",
 			1L,
 			2L,
+			1000,
 			List.of("A-1")
 		);
 
-		when(redisTemplate.getExpire("performance:1:option:2:queueToken:token-expired"))
+		when(redisTemplate.getExpire("option:2:queueToken:token-expired"))
 			.thenReturn(Mono.just(Duration.ZERO));
 
 		assertThatThrownBy(() -> paymentTokenValidator.validateForPrepare(request))

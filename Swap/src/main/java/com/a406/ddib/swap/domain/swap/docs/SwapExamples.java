@@ -13,11 +13,19 @@ public final class SwapExamples {
             }
             """;
 
+    public static final String TOGGLE_STATUS_RESPONSE = """
+            {
+              "swapId": 1,
+              "ticketId": 1001,
+              "status": "OPEN"
+            }
+            """;
+
     public static final String CREATE_REQUEST = """
             {
-              "targetTicketId": 1001,
+              "targetSeatId": 502,
               "offerTicketId": 2001,
-              "message": "좌석 변경 가능할까요?"
+              "message": "교환 요청드립니다."
             }
             """;
 
@@ -47,6 +55,7 @@ public final class SwapExamples {
                 "performanceId": 3001,
                 "targetTicketId": 1001,
                 "targetSeatLabel": "A-1",
+                "targetSeatNumber": 1,
                 "targetSeatType": "R",
                 "targetSeatPrice": 120000,
                 "swapStatus": "OPEN",
@@ -56,10 +65,11 @@ public final class SwapExamples {
                 "offerTicketId": 2001,
                 "offerUserId": 20,
                 "offerSeatLabel": "B-1",
+                "offerSeatNumber": 1,
                 "offerSeatType": "S",
                 "offerSeatPrice": 110000,
                 "requestStatus": "PENDING",
-                "offerMessage": "좌석 변경 가능할까요?"
+                "offerMessage": "교환 요청드립니다."
               }
             ]
             """;
@@ -71,6 +81,7 @@ public final class SwapExamples {
                 "performanceId": 3001,
                 "targetTicketId": 1001,
                 "targetSeatLabel": "A-1",
+                "targetSeatNumber": 1,
                 "targetSeatType": "R",
                 "targetSeatPrice": 120000,
                 "swapStatus": "OPEN",
@@ -80,10 +91,11 @@ public final class SwapExamples {
                 "offerTicketId": 2001,
                 "offerUserId": 20,
                 "offerSeatLabel": "B-1",
+                "offerSeatNumber": 1,
                 "offerSeatType": "S",
                 "offerSeatPrice": 110000,
                 "requestStatus": "PENDING",
-                "offerMessage": "좌석 변경 가능할까요?"
+                "offerMessage": "교환 요청드립니다."
               }
             ]
             """;
@@ -138,6 +150,40 @@ public final class SwapExamples {
             {
               "requestId": 10,
               "requestStatus": "CANCELED"
+            }
+            """;
+
+    public static final String SEAT_STATUS_RESPONSE = """
+            {
+              "swapId": 1,
+              "performanceId": 3001,
+              "performanceOptionId": 4001,
+              "myTicketId": 1001,
+              "mySeat": {
+                "seatId": 501,
+                "seatLabel": "A",
+                "seatNumber": 5,
+                "seatType": "VIP",
+                "price": 120000
+              },
+              "seats": [
+                {
+                  "seatId": 501,
+                  "seatLabel": "A",
+                  "seatNumber": 5,
+                  "seatType": "VIP",
+                  "price": 120000,
+                  "status": "ME"
+                },
+                {
+                  "seatId": 502,
+                  "seatLabel": "A",
+                  "seatNumber": 6,
+                  "seatType": "VIP",
+                  "price": 120000,
+                  "status": "AVAILABLE"
+                }
+              ]
             }
             """;
 }
