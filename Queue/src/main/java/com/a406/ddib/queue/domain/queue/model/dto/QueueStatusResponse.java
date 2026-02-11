@@ -12,6 +12,8 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 public class QueueStatusResponse {
     private Long rank;
+    private Long initialOrder;
+    private Long totalWaiting;
     private String queueToken;
     private QueueRequestStatus status;
 }
