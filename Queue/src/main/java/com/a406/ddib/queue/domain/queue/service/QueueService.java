@@ -1,6 +1,8 @@
 package com.a406.ddib.queue.domain.queue.service;
 
 import java.time.Duration;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 import org.springframework.http.codec.ServerSentEvent;
 import org.springframework.stereotype.Service;
@@ -23,9 +25,8 @@ import reactor.core.publisher.Sinks;
 public class QueueService {
     private final QueueRepository queueRepository;
 
-    // 1. 내부 이벤트 버스 생성 (Sinks)
-    // 멀티캐스트: 여러 구독자에게 보낼 수 있음 (확장성을 위해)
-    private final Sinks.Many<String> tokenIssuanceSink = Sinks.many().multicast().onBackpressureBuffer();
+    // 1. 사용자별 이벤트 버스 관리 (Key: userId, Value: Sink)
+    private final Map<Long, Sinks.Many<QueueStatusResponse>> userSinks = new ConcurrentHashMap<>();
 
     /**
      * 대기열에 사용자를 등록합니다.
@@ -73,14 +74,11 @@ public class QueueService {
                 .startWith(0L)
                 .flatMap(tick -> checkRankOrQueueToken(waitingKey, userId));
         // Stream B: token issuance events
-        Flux<QueueStatusResponse> eventStream = tokenIssuanceSink.asFlux()
-                .filter(issuedUserId -> issuedUserId.equals(String.valueOf(userId)))
-                .flatMap(issuedUserId -> queueRepository.getUserQueueToken(Long.valueOf(issuedUserId), optionId))
-                .map(queueToken -> QueueStatusResponse.builder()
-                        .rank(0L)
-                        .queueToken(queueToken)
-                        .status(QueueRequestStatus.ISSUED)
-                        .build());
+        Sinks.Many<QueueStatusResponse> userSink = Sinks.many().unicast().onBackpressureBuffer();
+        userSinks.put(userId, userSink);
+
+        Flux<QueueStatusResponse> eventStream = userSink.asFlux()
+                .doFinally(signalType -> userSinks.remove(userId));
         // Merge status streams and stop when issued/rejected
         // intervalStream이 3초마다 이벤트를 보내므로 별도 keep-alive 불필요
         // ISSUED(rank=0) 또는 REJECT(rank=-1) 수신 시 takeUntil로 스트림 완료 → SSE 연결 종료
@@ -134,7 +132,6 @@ public class QueueService {
      * 스케줄러(QueueScheduler)에 의해 호출되어 토큰 발급을 시도합니다.
      * 1초에 최대 100명까지 발급합니다.
      *
-     * @param performanceId 공연 ID
      * @param optionId      옵션 ID
      * @return Void
      */
@@ -159,7 +156,6 @@ public class QueueService {
     /**
      * (QueueEventListener) 활성 사용자 퇴장 시 1명의 대기자를 입장시킵니다.
      *
-     * @param performanceId 공연 ID
      * @param optionId      옵션 ID
      * @return Void
      */
@@ -189,7 +185,6 @@ public class QueueService {
      * 실제 토큰 발급 로직을 처리합니다.
      * 활성 토큰 수를 확인하고 여유 공간만큼 대기열에서 사용자를 꺼내 토큰을 발급합니다.
      *
-     * @param performanceId 공연 ID
      * @param optionId      옵션 ID
      * @param maxCount      최대 발급 가능 수
      * @return Void
@@ -226,7 +221,16 @@ public class QueueService {
                                         .doOnSuccess(v -> {
                                             // 단일 서버: 로컬 Sink 방출
                                             log.info("실제 Redis 저장 완료: userId={}, token={}", userId, queueToken);
-                                            tokenIssuanceSink.tryEmitNext(userId);
+                                            long userIdLong = Long.parseLong(userId);
+                                            Sinks.Many<QueueStatusResponse> targetSink = userSinks.get(userIdLong);
+
+                                            if (targetSink != null) {
+                                                targetSink.tryEmitNext(QueueStatusResponse.builder()
+                                                        .rank(0L)
+                                                        .queueToken(queueToken)
+                                                        .status(QueueRequestStatus.ISSUED)
+                                                        .build());
+                                            }
 
                                             // 다중 서버(Scale-out) 환경일 경우:
                                             // redisTemplate.convertAndSend("queue:token-issued", userId); 로 대체 필요
